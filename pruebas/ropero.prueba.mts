@@ -12,6 +12,8 @@ j.ajustes.modo = 'choques'; j.jugar(); await m.pasar(0.5);
 {
 	const yo = j.yo, sano = () => { yo.vida = 100; yo.protegido = 2; }, libre = (t: string) => j.p.carros.find((c: { clase: string; vuelve: number; gente: number[] }) => c.clase === t && c.vuelve <= 0 && !c.gente.some(Boolean));
 	assert.equal(j.p.jugadores.length, 10); assert.equal(j.p.mundo.datos.id, 'chatarra'); assert.ok(yo.armas.includes('bazuca'));
+	// Los bots esperan mientras tanto: si no, a veces te ganan el carro.
+	const bots = j.bots.splice(0);
 	for (const t of ['pickup', 'tanque']) {
 		const q = libre(t), l = t === 'pickup' ? 1.9 : 2.3;
 		Object.assign(yo, { x: q.x + l * Math.cos(q.giro), z: q.z - l * Math.sin(q.giro), vx: 0, vz: 0 }); await m.pasar(0.15, sano);
@@ -22,7 +24,7 @@ j.ajustes.modo = 'choques'; j.jugar(); await m.pasar(0.5);
 		if (t === 'tanque') { m.clic(0); await m.pasar(0.1, sano); m.clic(0, false); assert.ok(j.hud.carro.carga < 1, 'el cañón dispara'); }
 		m.tecla('KeyF'); m.tecla('KeyF', false); await m.pasar(0.3, sano); assert.equal(yo.en, 0); assert.equal(j.hud.carro, null);
 	}
-	yo.protegido = 0; await m.pasar(20); assert.ok(j.p.jugadores.some((q: { en: number }) => q.en) || j.p.puntos[0] + j.p.puntos[1] > 0, 'los bots pelean y manejan');
+	j.bots.push(...bots); yo.protegido = 0; await m.pasar(20); assert.ok(j.p.jugadores.some((q: { en: number }) => q.en) || j.p.puntos[0] + j.p.puntos[1] > 0, 'los bots pelean y manejan');
 }
 paso('choques: te subes al pickup y al tanque, manejas, disparas y te bajas');
 
