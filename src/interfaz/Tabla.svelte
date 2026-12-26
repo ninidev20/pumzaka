@@ -5,13 +5,14 @@
 	/** Con `j` salen los botones para callar y reportar a la gente. */
 	let { filas, j }: { filas: Fila[]; j?: Juego } = $props();
 	let abierta = $state(0);
+	const mio = $derived(filas.find((f) => f.yo)?.equipo ?? -1);
 	const color = (n: number) => '#' + ASPECTOS[n % 8].colores[0].toString(16).padStart(6, '0');
 </script>
 
 <table>
 	<thead><tr><th>Jugador</th><th>Bajas</th><th>Caídas</th></tr></thead>
 	<tbody>
-		{#each filas as f, i (f.id)}<tr class={{ yo: f.yo }}><td><div><b>{i + 1}</b><i style:background={color(f.aspecto)}></i><span>{f.nombre}</span>{#if f.bot}<small>bot</small>{:else if j?.red && !f.yo}<button class="mas" aria-expanded={abierta === f.id} aria-label="Opciones de {f.nombre}" onclick={() => (abierta = abierta === f.id ? 0 : f.id)}>···</button>{/if}</div></td><td>{f.bajas}</td><td>{f.muertes}</td></tr>
+		{#each filas as f, i (f.id)}<tr class={{ yo: f.yo, corte: f.equipo >= 0 && i > 0 && filas[i - 1].equipo !== f.equipo, nuestro: f.equipo >= 0 && f.equipo === mio }}><td><div><b>{f.equipo >= 0 ? '' : i + 1}</b><i style:background={color(f.aspecto)}></i><span>{f.nombre}</span>{#if f.bot}<small>bot</small>{:else if j?.red && !f.yo}<button class="mas" aria-expanded={abierta === f.id} aria-label="Opciones de {f.nombre}" onclick={() => (abierta = abierta === f.id ? 0 : f.id)}>···</button>{/if}</div></td><td>{f.bajas}</td><td>{f.muertes}</td></tr>
 			{#if j?.red && abierta === f.id}<tr class="opciones"><td colspan="3"><div>
 				<button onclick={() => j.callar(f.id)}>{j.callados.includes(f.id) ? 'Volver a oírlo' : 'Callar'}</button>
 				{#if j.reportados.includes(f.id)}<span>Gracias, lo revisamos</span>{:else}<span>Reportar por:</span>{#each MOTIVOS as m, n}<button onclick={() => j.reportar(f.id, n)}>{m}</button>{/each}{/if}
@@ -35,6 +36,7 @@
 	.opciones div { flex-wrap: wrap; } .opciones td { border-radius: 7px; } .opciones button { border: 0; background: var(--crema); color: var(--tinta); border-radius: 6px; padding: 5px 10px; font-size: 15px; min-height: 34px; }
 	span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	small { font-size: 13px; color: #a99bb0; }
+	.nuestro td { background: #1f3f7ac4; } .corte td { border-top: 8px solid transparent; background-clip: padding-box; }
 	.yo td { background: var(--amarillo); color: var(--tinta); }
 	.yo b { color: var(--tinta); }
 	@media (max-width: 380px) { th:nth-child(2) { width: 54px; } th:nth-child(3) { width: 66px; } td, th { padding-left: 7px; padding-right: 7px; } }

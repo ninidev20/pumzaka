@@ -123,7 +123,7 @@ export function patio(): DatosMapa {
 			{ x: 25.5, y: 0, z: -1.5, giro: g / 2 }, { x: -2, y: 0, z: 6, giro: 0 }
 		],
 		trampolines: [{ x: 23.6, y: 0.3, z: 3.6, r: 0.95, vx: -5.9, vy: 17.4, vz: 4.1 }],
-		lugares: {},
+		lugares: { bases: [{ x: -26, y: 0, z: 1, giro: -g / 2 }, { x: 25.8, y: 0, z: -1.2, giro: g / 2 }], bola: [{ x: 1.4, y: 0, z: 4 }] },
 		sol: [-0.52, 0.5, 0.62]
 	};
 }

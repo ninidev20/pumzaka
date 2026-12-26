@@ -16,15 +16,18 @@
 	{#each j.heridas as q (q.k)}<div class="herida" style:transform="rotate({q.giro}rad)"><i></i></div>{/each}
 
 	<div class="arriba">
-		<div class="marcador"><b class={{ gana: h.puesto === 1 }}>{h.puesto}.º</b><span><strong>{h.bajas}</strong> / {h.meta}</span><time class={{ poco: h.queda <= 30 }}>{reloj}</time></div>
+		<div class="marcador">{#if h.equipos}<span class="nos" aria-label="Nosotros">{h.nuestros}</span><span class="meta">a {h.meta}</span><span class="ellos" aria-label="Ellos">{h.ellos}</span>{:else}<b class={{ gana: h.puesto === 1 }}>{h.puesto}.º</b><span><strong>{h.bajas}</strong> / {h.meta}</span>{/if}<time class={{ poco: h.queda <= 30 }}>{reloj}</time></div>
 	</div>
+	{#if j.pistas && !h.muerto}<div class="lema">{h.lema}</div>{/if}
+	{#each j.marcas as m (m.k)}<div class={['marca', m.tipo, { mio: m.mio, borde: m.borde }]} style:left="{m.x}%" style:top="{m.y}%">{#if m.tipo === 'aliado'}{m.texto}{:else}<i></i><span>{m.texto} <small>{m.lejos} m</small></span>{/if}</div>{/each}
+	<ul class="avisos" aria-live="polite">{#each j.avisos as q (q.k)}<li class={{ bueno: q.bueno }}>{q.texto}</li>{/each}</ul>
 	<ul class="feed">
 		{#each j.feed as f (f.k)}<li class={{ mio: f.mio, mia: f.mia }}>{#if f.de !== f.a}<span>{f.de}</span>{/if}<Arma n={f.arma} alto={12} />{#if f.cabeza}<em>cabeza</em>{/if}<span>{f.a}</span></li>{/each}
 	</ul>
 
 	{#if !h.muerto && !h.baile}
-		{#if !h.lupa && !(h.mira > 0.5 && h.armas[h.arma] !== 'metralleta' && !tacto)}
-			<div class={['cruz', { sobre: h.objetivo }]} style:--a="{Math.max(3, h.cruz)}px" style:opacity={h.armas[h.arma] === 'metralleta' && h.mira > 0.6 ? 0.25 : 1}>
+		{#if !h.lupa && !(h.mira > 0.5 && !['metralleta', 'rifle', 'pistola', 'escopeta'].includes(h.armas[h.arma]) && !tacto) && h.carga !== 'bola'}
+			<div class={['cruz', { sobre: h.objetivo }]} style:--a="{Math.max(3, h.cruz)}px" style:opacity={h.mira > 0.6 && h.armas[h.arma] !== 'bazuca' ? 0.2 : 1}>
 				{#if h.armas[h.arma] === 'bazuca'}<s></s>{:else}<i></i><i></i><i></i><i></i>{/if}<u></u>
 			</div>
 		{/if}
@@ -43,11 +46,11 @@
 
 	<div class={['vida', { baja: h.vida < 35 }]}><strong>{h.vida}</strong><div><i style:transform="scaleX({h.vida / 100})"></i></div></div>
 	<div class="armas">
-		<div class={['balas', { pocas: h.balas <= h.cargador * 0.2 }]}><strong>{h.balas}</strong><span>/ {h.cargador}</span></div>
+		<div class={['balas', { pocas: h.balas <= h.cargador * 0.2 }]}>{#if h.granadas && !tacto}<span class="bombas"><kbd>G</kbd> <Arma n="granada" alto={18} /> {h.granadas}</span>{/if}<strong>{h.balas}</strong><span>/ {h.cargador}</span></div>
 		<ol>{#each h.armas as a, i (a)}<li class={{ puesta: i === h.arma }}>{#if !tacto}<small>{i + 1}</small>{/if}<Arma n={a} alto={15} />{#if i === h.arma && !tacto}<span>{ARMAS[a].nombre}</span>{/if}</li>{/each}</ol>
 	</div>
 	{#if j.pistas && !tacto && !h.muerto}
-		<div class="pistas">{#if j.aparato === 'control'}<span>Gatillo derecho dispara</span><span>Gatillo izquierdo apunta</span><span>B se barre</span><span>Y cambia de arma</span>{:else}<span><kbd>WASD</kbd> corre</span><span><kbd>Mayús</kbd> se barre</span><span><kbd>Clic der.</kbd> apunta</span><span><kbd>1 2 3</kbd> cambia de arma</span><span><kbd>T</kbd> baila</span>{#if j.red}<span><kbd>V</kbd> dice algo</span>{/if}{/if}</div>
+		<div class="pistas">{#if j.aparato === 'control'}<span>Gatillo derecho dispara</span><span>Gatillo izquierdo apunta</span><span>B se barre</span><span>Y cambia de arma</span><span>LB tira granada</span>{:else}<span><kbd>WASD</kbd> corre</span><span><kbd>Mayús</kbd> se barre</span><span><kbd>Clic der.</kbd> apunta</span><span><kbd>1 2 3</kbd> cambia de arma</span><span><kbd>G</kbd> tira granada</span><span><kbd>T</kbd> baila</span>{#if j.red}<span><kbd>V</kbd> dice algo</span>{/if}{/if}</div>
 	{/if}
 	{#if j.red}
 		{#if j.red.estado === 'volviendo'}<div class="red">Se cayó la red. Volviendo a tu partida…</div>{:else if j.red.ping > 220}<div class="red">Red lenta: {j.red.ping} ms</div>{/if}
@@ -62,6 +65,14 @@
 	.marcador { display: flex; align-items: center; gap: 14px; background: #1a1622b8; border-radius: 10px; padding: 4px 14px 5px; font-size: 19px; font-variant-numeric: tabular-nums; text-shadow: none; }
 	.marcador b { font: 400 21px/1 var(--letrero); color: var(--crema); } .marcador b.gana { color: var(--amarillo); }
 	.marcador strong { font-size: 23px; } .marcador time.poco { color: #ff8f7a; }
+	.marcador .nos { font: 400 23px/1 var(--letrero); color: #6fb0ff; } .marcador .ellos { font: 400 23px/1 var(--letrero); color: #ff7a66; } .marcador .meta { font-size: 15px; color: #c9bccf; }
+	.lema { position: absolute; left: 0; right: 0; top: calc(var(--arriba) + 50px); text-align: center; font-size: 18px; padding: 0 var(--orilla); }
+	.marca { position: absolute; transform: translate(-50%, -100%); display: grid; justify-items: center; font-size: 15px; white-space: nowrap; } .marca.aliado { color: #9cc8ff; font-size: 14px; opacity: .85; }
+	.marca i { width: 17px; height: 17px; transform: rotate(45deg); background: #ff5a44; border: 3px solid #1a1622; } .marca.mio i { background: #4f9bff; } .marca.bola i { border-radius: 50%; background: var(--amarillo); } .marca.base i { background: #4f9bff; border-radius: 4px; } .marca.borde { transform: translate(-50%, -50%); } .marca.borde span { display: none; }
+	.marca small { font-size: 13px; opacity: .85; }
+	.avisos { position: absolute; left: 0; right: 0; top: calc(var(--arriba) + 78px); margin: 0; padding: 0; list-style: none; display: grid; justify-items: center; gap: 4px; font-size: 18px; }
+	.avisos li { background: #a8221ce0; border-radius: 8px; padding: 3px 14px 5px; text-shadow: none; animation: entra .16s ease-out; } .avisos .bueno { background: #1f5fc0e0; }
+	.bombas { display: flex; align-items: center; gap: 5px; margin-right: 8px; }
 	.feed { position: absolute; top: calc(var(--arriba) + 2px); right: var(--orillad); margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; justify-items: end; font-size: 16px; }
 	.feed li { display: flex; align-items: center; gap: 8px; background: #1a162299; border-radius: 6px; padding: 2px 9px 3px; text-shadow: none; animation: entra .16s ease-out; max-width: 60vw; white-space: nowrap; }
 	.feed li > * { flex: none; margin-left: 0; } .feed li :global(* + *) { margin-left: 2px; }

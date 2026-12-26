@@ -1,10 +1,12 @@
 // Une todo: el reloj, la partida, los controles, el sonido y lo que muestra la interfaz.
 import { Bot, NIVELES } from '../nucleo/bot';
 import { Caminos } from '../nucleo/caminos';
-import { ARMAS, DT, NOMBRES, VIDA, type TipoArma } from '../nucleo/datos';
+import { ARMAS, DT, mochila, NOMBRES, VIDA, type TipoArma } from '../nucleo/datos';
 import { Mundo } from '../nucleo/mapa';
-import { MAPAS } from '../nucleo/mapas';
-import { altoOjos, apertura, armaDe, avanzar, contraCuerpo, crearPartida, meter, rumbo, tabla, TODOS, type Entrada, type Jugador, type Partida } from '../nucleo/partida';
+import { MAPAS, mapasDe } from '../nucleo/mapas';
+import { cargaDe, enCasa } from '../nucleo/objetivos';
+import { MODOS } from '../nucleo/reglas';
+import { altoOjos, apertura, armaDe, avanzar, contraCuerpo, crearPartida, enemigos, meter, rumbo, tabla, TODOS, type Entrada, type Jugador, type Partida } from '../nucleo/partida';
 import { giroCorto, hacia, mezclar, topar } from '../motor/mates';
 import { detalles, lejania } from '../motor/modelos';
 import { Pintor, type Camara } from '../motor/pintor';
@@ -20,7 +22,9 @@ import luzPatio from '../arte/luz-patio.webp';
 
 const LUCES: Record<string, string> = { patio: luzPatio };
 export type Pantalla = 'cargando' | 'menu' | 'entrando' | 'jugando' | 'pausa' | 'fin' | 'error';
-export interface Fila { id: number; nombre: string; bajas: number; muertes: number; yo: boolean; aspecto: number; bot: boolean }
+export interface Fila { id: number; nombre: string; bajas: number; muertes: number; yo: boolean; aspecto: number; bot: boolean; equipo: number }
+/** Algo que se señala en pantalla aunque esté detrás de una pared. */
+export interface Marca { k: string; x: number; y: number; tipo: 'aliado' | 'bandera' | 'bola' | 'base'; mio: boolean; lejos: number; texto: string; borde: boolean }
 const POR_QUE: Record<string, string> = { red: 'Se perdió la conexión con el servidor.', version: 'Hay una versión nueva. Recarga la página para jugar en línea.', llena: 'Esa partida ya está llena.', 'no-existe': 'Esa partida ya no existe.', lleno: 'El servidor está lleno. Prueba en un rato.', mal: 'El servidor no entendió a tu navegador. Recarga la página.', quieto: 'Saliste de la partida por estar quieto un buen rato.' };
 const SERIES = ['', '', 'Doble pum', 'Triple pum', '¡PUMZAKA!'];
 
@@ -31,8 +35,12 @@ export class Juego {
 	ajustes = $state<Ajustes>(cargarAjustes());
 	hud = $state({
 		vida: 100, balas: 0, cargador: 1, arma: 0, armas: [] as TipoArma[], recarga: 0, bajas: 0, puesto: 1, meta: 25, queda: 0, mejor: 0,
-		cruz: 8, mira: 0, lupa: false, objetivo: '', muerto: false, vuelve: 0, verdugo: '', con: '', baile: false, celebra: false, protegido: false, agachado: false
+		cruz: 8, mira: 0, lupa: false, objetivo: '', muerto: false, vuelve: 0, verdugo: '', con: '', baile: false, celebra: false, protegido: false, agachado: false, granadas: 0, equipos: false, nuestros: 0, ellos: 0, lema: '', cuenta: 'bajas', carga: '', modo: 'todos'
 	});
+	marcas = $state.raw<Marca[]>([]);
+	/** Avisos del objetivo: quién agarró qué. */
+	avisos = $state<{ k: number; texto: string; bueno: boolean }[]>([]);
+	ganaron = $state(0);
 	feed = $state<{ k: number; de: string; a: string; arma: string; cabeza: boolean; mio: boolean; mia: boolean }[]>([]);
 	golpes = $state<{ k: number; cabeza: boolean; mata: boolean }[]>([]);
 	numeros = $state<{ k: number; n: number; x: number; y: number; cabeza: boolean }[]>([]);
@@ -108,19 +116,26 @@ export class Juego {
 		requestAnimationFrame((t) => this.vuelta(t));
 	}
 
+	private mapa = '';
+	private mundos = new Map<string, Caminos>();
 	private ponerMapa(id: string) {
-		const m = new Mundo(MAPAS[id]());
+		if (id === this.mapa) return;
+		this.mapa = id;
+		const m = this.caminosDe(id).mundo;
 		this.pintor.ponerMapa(m);
-		this.caminos = new Caminos(m);
+		this.caminos = this.caminosDe(id);
 		const img = new Image();
-		img.onload = () => this.pintor.ponerLuz(img);
+		img.onload = () => { if (this.mapa === id) this.pintor.ponerLuz(img); };
 		img.src = LUCES[id];
 		// La ciudad y los adornos llegan un instante después del primer cuadro.
 		setTimeout(() => { this.pintor.extra = this.pintor.malla(detalles()); this.pintor.fondo = this.pintor.malla(lejania()); }, 30);
 	}
 
+	private caminosDe(id: string) { let c = this.mundos.get(id); if (!c) this.mundos.set(id, (c = new Caminos(new Mundo(MAPAS[id]())))); return c; }
+
 	/** El menú: tú al frente y, detrás, bots que ya están peleando. */
 	private nuevaVitrina() {
+		this.ponerMapa('patio');
 		this.p = crearPartida(this.caminos.mundo, { ...TODOS, meta: 9999, segundos: 1e9 }, this.semilla++);
 		this.esc.limpiar();
 		this.bots = [];
@@ -133,7 +148,7 @@ export class Juego {
 	}
 	private meterBot(i: number, dif: Ajustes['dificultad'] = 'normal') {
 		const usados = this.p.jugadores.map((j) => j.nombre), z = this.p.azar;
-		const j = meter(this.p, z.de(NOMBRES.filter((n) => !usados.includes(n))), true, i % 8);
+		const j = meter(this.p, z.de(NOMBRES.filter((n) => !usados.includes(n))), true, i % 8, mochila([z.de(['metralleta', 'metralleta', 'rifle', 'escopeta'] as const), z.de(['sniper', 'bazuca', 'escopeta'] as const), 'pistola']));
 		// Mezcla: casi todos del nivel escogido y alguno distinto, para que no se sientan clones.
 		const orden = ['suave', 'normal', 'bravo'] as const, n = topar(orden.indexOf(dif) + (i % 4 === 3 ? -1 : 0), 0, 2);
 		this.bots.push(new Bot(j.id, NIVELES[orden[n]], this.semilla * 31 + i));
@@ -144,11 +159,13 @@ export class Juego {
 		this.colgar();
 		this.inicioJugar = performance.now();
 		this.medida.tiro = 0;
-		this.p = crearPartida(this.caminos.mundo, TODOS, this.semilla++);
+		const modo = this.ajustes.modo, l = mapasDe(modo);
+		this.ponerMapa(l.includes(this.ajustes.mapa) ? this.ajustes.mapa : l[this.semilla % l.length]);
+		this.p = crearPartida(this.caminos.mundo, MODOS[modo], this.semilla++);
 		this.esc.limpiar();
 		this.esc.vitrina = null;
 		this.bots = [];
-		this.yo = meter(this.p, this.ajustes.nombre.trim() || 'Tú', false, this.ajustes.aspecto);
+		this.yo = meter(this.p, this.ajustes.nombre.trim() || 'Tú', false, this.ajustes.aspecto, this.ajustes.armas);
 		for (let i = 0; i < 7; i++) this.meterBot((this.ajustes.aspecto + 1 + i) % 8 === this.ajustes.aspecto ? i + 2 : this.ajustes.aspecto + 1 + i, this.ajustes.dificultad);
 		this.arrancar();
 	}
@@ -156,6 +173,8 @@ export class Juego {
 	private arrancar() {
 		const yo = this.yo!;
 		this.feed = []; this.golpes = []; this.numeros = []; this.heridas = []; this.cartel = null; this.origenes = [];
+		this.avisos = []; this.marcas = []; this.pistas = true;
+		Object.assign(this.hud, { equipos: this.p.reglas.equipos, lema: this.p.reglas.lema, cuenta: this.p.reglas.cuenta, modo: this.p.reglas.id });
 		this.serie = 0; this.verdugo = 0; this.verTabla = false; this.tercera = 0;
 		this.mirarComo(yo);
 		this.acumulado = 0;
@@ -177,10 +196,11 @@ export class Juego {
 		this.callados = []; this.reportados = []; this.dichos = [];
 		// El mouse se pide aquí porque el navegador solo lo presta justo después de un clic.
 		this.controles.atrapar();
-		const l: Linea = new Linea(enchufar(this.hayServidor), { nombre: this.ajustes.nombre.trim(), aspecto: this.ajustes.aspecto, ...como }, () => this.caminos.mundo, {
+		const l: Linea = new Linea(enchufar(this.hayServidor), { nombre: this.ajustes.nombre.trim(), aspecto: this.ajustes.aspecto, armas: $state.snapshot(this.ajustes.armas) as TipoArma[], modo: this.ajustes.modo, ...como }, (mapa) => this.caminosDe(mapa).mundo, {
 			empieza: () => {
 				if (this.linea !== l) return;
 				this.p = l.p; this.yo = l.yo; this.bots = [];
+				this.ponerMapa(l.p.mundo.datos.id);
 				this.esc.limpiar(); this.esc.vitrina = null;
 				Object.assign(this.red!, { sala: l.sala, privada: l.privada });
 				if (l.privada) history.replaceState(null, '', '#sala=' + l.sala);
@@ -276,7 +296,7 @@ export class Juego {
 			if (yo) c.usado();
 			this.esc.eventos(this.p, yo?.id ?? -1, this.cam);
 			this.contar();
-			if (e) { e.arma = -1; e.recargar = false; e.bailar = false; }
+			if (e) { e.arma = -1; e.recargar = false; e.bailar = false; e.lanzar = false; }
 			if (this.p.fin && (this.pantalla === 'jugando' || this.pantalla === 'pausa')) { this.terminar(); break; }
 		}
 		this.k = this.acumulado / DT;
@@ -296,7 +316,7 @@ export class Juego {
 		let mejor: { id: number; g: number; a: number } | null = null, cerca = 0.11;
 		const oy = yo.y + this.ojos;
 		for (const j of this.p.jugadores) {
-			if (j === yo || !j.vivo) continue;
+			if (!j.vivo || !enemigos(yo, j)) continue;
 			const dx = j.x - yo.x, dy = j.y + j.alto * 0.66 - oy, dz = j.z - yo.z, h = Math.hypot(dx, dz);
 			if (h > 45) continue;
 			const g = Math.atan2(-dx, -dz), a = Math.atan2(dy, h), d = Math.hypot(giroCorto(g - c.giro), a - c.alza);
@@ -330,6 +350,7 @@ export class Juego {
 		const lejano = yo ? 1 : 0.3;
 		for (const e of p.eventos) switch (e.tipo) {
 			case 'disparo':
+				if (e.eco) break;
 				sonar(e.arma, (e.id === yo?.id ? 0.55 : 0.95) * lejano, e.id === yo?.id ? undefined : e);
 				if (e.id === yo?.id) {
 					const a = ARMAS[e.arma], q = yo.mira;
@@ -370,6 +391,15 @@ export class Juego {
 				if (e.a === yo.id) { this.verdugo = e.de === yo.id ? 0 : e.de; this.hud.verdugo = e.de === yo.id ? '' : n(e.de); this.hud.con = e.arma; this.serie = 0; sonar('muerte', 0.6); }
 				break;
 			}
+			case 'cohete': if (e.granada) sonar('lanza', e.de === yo?.id ? 0.4 : 0.5, e.de === yo?.id ? undefined : e); break;
+			case 'cosa': {
+				if (!yo) break;
+				const quien = n(e.id), nuestra = e.equipo === yo.equipo, suyo = p.jugadores.find((j) => j.id === e.id)?.equipo === yo.equipo, cual = e.cual === 'bola' ? 'la bola' : nuestra ? 'nuestra bandera' : 'su bandera';
+				const [texto, bueno] = e.que === 'toma' ? [`${quien} ${quien === 'Tú' ? 'tienes' : 'tiene'} ${cual}`, suyo] : e.que === 'suelta' ? [`${quien} ${quien === 'Tú' ? 'soltaste' : 'soltó'} ${cual}`, !suyo] : e.que === 'vuelve' ? [`${cual[0].toUpperCase()}${cual.slice(1)} volvió a su sitio`, nuestra] : [`${quien} ${quien === 'Tú' ? 'anotaste' : 'anotó'}`, suyo];
+				if (e.que !== 'vuelve' || nuestra || e.cual === 'bola') { this.avisos = [...this.avisos.slice(-1), { k: this.k0++, texto, bueno }]; const k = this.k0 - 1; setTimeout(() => (this.avisos = this.avisos.filter((q) => q.k !== k)), 3200); }
+				sonar(e.que === 'anota' ? 'anota' : bueno ? 'racha' : 'alarma', 0.4);
+				break;
+			}
 			case 'explosion': sonar('explosion', 1.15 * lejano, e); break;
 			case 'recarga': if (e.id === yo?.id) { const d = armaDe(yo).recarga * 1000; sonar('saleCargador', 0.4); setTimeout(() => this.yo?.recarga && sonar('entraCargador', 0.45), d * 0.64); setTimeout(() => this.yo?.recarga && sonar('sacar', 0.35), d * 0.85); } break;
 			case 'saca': if (e.id === yo?.id) sonar('sacar', 0.35); break;
@@ -393,7 +423,7 @@ export class Juego {
 		return [50 + (der / prof / t / a) * 50, 50 - (arr / prof / t) * 50];
 	}
 
-	private hacerTabla() { this.filas = tabla(this.p).map((j) => ({ id: j.id, nombre: j === this.yo ? `${j.nombre}` : j.nombre, bajas: j.bajas, muertes: j.muertes, yo: j === this.yo, aspecto: j.aspecto, bot: j.bot })); }
+	private hacerTabla() { this.filas = tabla(this.p).map((j) => ({ id: j.id, nombre: j === this.yo ? `${j.nombre}` : j.nombre, bajas: j.bajas, muertes: j.muertes, yo: j === this.yo, aspecto: j.aspecto, bot: j.bot, equipo: j.equipo })).sort((a, b) => (a.equipo === b.equipo ? 0 : a.equipo === this.yo?.equipo ? -1 : 1)); const y = this.yo?.equipo ?? 0; if (y >= 0) { const [a, b] = this.p.puntos; this.ganaron = Math.sign(y ? b - a : a - b); } }
 
 	private terminar() {
 		this.hacerTabla();
@@ -403,7 +433,9 @@ export class Juego {
 		this.controles.soltarTodo();
 		sonar('fin', 0.6);
 		// Podio: los tres primeros, bailando frente al bus.
-		const t = tabla(this.p).slice(0, 3);
+		const mejor = this.p.puntos[1] > this.p.puntos[0] ? 1 : 0, t = tabla(this.p).filter((j) => j.equipo < 0 || j.equipo === mejor).slice(0, 3);
+		this.p.cosas = [];
+		this.marcas = [];
 		this.p.jugadores.forEach((j) => { if (!t.includes(j)) { j.vivo = false; j.y = -50; this.esc.vista(j).caido = -1; } });
 		t.forEach((j, i) => { Object.assign(j, { vivo: true, x: [0, -1.5, 1.5][i], y: 0, z: [2.8, 2.3, 2.3][i], vx: 0, vy: 0, vz: 0, giro: Math.PI, alza: 0, baile: 0.1 + i * 0.4, suelo: true, barre: 0, alto: 1.8, protegido: 0 }); const v = this.esc.vista(j); Object.assign(v, { ax: j.x, ay: j.y, az: j.z, ag: j.giro, aa: 0, caido: -1 }); });
 		this.podio = t;
@@ -472,12 +504,36 @@ export class Juego {
 			h.recarga = yo.recarga > 0 ? 1 - yo.recarga / dentro.recarga : 0; h.bajas = yo.bajas; h.meta = this.p.reglas.meta; h.queda = Math.ceil(this.p.queda);
 			h.cruz = Math.round((Math.tan(apertura(yo)) / Math.tan(c.fov / 2)) * alto * 0.5 * 10) / 10; h.mira = Math.round(z * 20) / 20; h.lupa = yo.vivo && yo.armas[yo.arma] === 'sniper' && z > 0.82;
 			h.muerto = !yo.vivo; h.vuelve = Math.max(0, Math.ceil(yo.vuelve * 10) / 10); h.baile = yo.baile > 0; h.celebra = yo.celebra; h.protegido = yo.protegido > 0; h.agachado = yo.alto < 1.5;
+			h.granadas = yo.granadas; h.carga = this.p.cosas.length ? (cargaDe(this.p, yo)?.clase ?? '') : '';
+			if (h.equipos) { h.nuestros = this.p.puntos[yo.equipo]; h.ellos = this.p.puntos[1 - yo.equipo]; this.marcar(yo); }
 			if (this.cuadro % 10 === 0) { const t = tabla(this.p); h.puesto = t.indexOf(yo) + 1; h.mejor = Math.max(...this.p.jugadores.filter((j) => j !== yo).map((j) => j.bajas)); if (this.verTabla) this.hacerTabla(); }
 			if (this.origenes.length) { this.origenes = this.origenes.filter((o) => (o.t -= dt) > 0); this.heridas = this.origenes.map((o) => ({ k: o.k, giro: giroCorto(c.giro - Math.atan2(-(o.x - c.x), -(o.z - c.z))) })); } else if (this.heridas.length) this.heridas = [];
 			if (this.pistas && this.p.t > 60 * 14) this.pistas = false;
 		}
 		oir(c.x, c.y, c.z, c.giro);
 		this.pintor.cuadro(this.esc.escena(this.p, this.k, c, yo ?? undefined, propia, gris));
+	}
+	/** Nombres de tu equipo y flechas hacia banderas y bola. */
+	private marcar(yo: Jugador) {
+		const l: Marca[] = [], c = this.cam;
+		const pon = (k: string, x: number, y: number, z: number, m: Omit<Marca, 'k' | 'x' | 'y' | 'lejos' | 'borde'>, siempre: boolean) => {
+			const lejos = Math.round(Math.hypot(x - yo.x, y - yo.y, z - yo.z));
+			let q = this.proyectar(x, y, z), borde = false;
+			if (!q || q[0] < 5 || q[0] > 95 || q[1] < 12 || q[1] > 84) {
+				if (!siempre) return;
+				// Fuera de la vista: se pega a la orilla por donde hay que voltear.
+				const g = giroCorto(Math.atan2(-(x - c.x), -(z - c.z)) - c.giro), a = Math.abs(g) > 1.2 || !q ? (g > 0 ? 6 : 94) : topar(q[0], 6, 94);
+				q = [a, topar(q ? q[1] : 50, 22, 76)]; borde = true;
+			}
+			l.push({ k, x: Math.round(q[0] * 10) / 10, y: Math.round(q[1] * 10) / 10, lejos, borde, ...m });
+		};
+		for (const j of this.p.jugadores) if (j !== yo && j.vivo && j.equipo === yo.equipo) { const v = this.esc.vista(j); pon('j' + j.id, v.x, v.y + j.alto + 0.35, v.z, { tipo: 'aliado', mio: true, texto: j.nombre }, false); }
+		this.p.cosas.forEach((q, i) => {
+			const mio = q.equipo === yo.equipo, d = q.lleva ? this.p.jugadores.find((j) => j.id === q.lleva) : undefined, y = q.y + (q.clase === 'bola' ? 1.1 : 2.7);
+			if (q.lleva !== yo.id) pon('c' + i, q.x, y, q.z, { tipo: q.clase, mio: q.clase === 'bola' ? d?.equipo === yo.equipo : mio, texto: q.clase === 'bola' ? (d ? (d.equipo === yo.equipo ? 'Cuídalo' : 'Quítasela') : 'Agárrala') : mio ? (enCasa(q) ? 'Defiende' : 'Recupérala') : d ? 'Cuídalo' : 'Róbala' }, true);
+			else if (q.clase === 'bandera') { const b = this.p.cosas.find((o) => o.equipo === yo.equipo); if (b) pon('b' + i, b.bx, b.by + 2, b.bz, { tipo: 'base', mio: true, texto: 'Llévala aquí' }, true); }
+		});
+		this.marcas = l;
 	}
 	/** Quién está bajo la cruz: sale su nombre y, en el celular, dispara solo. */
 	private mirarQue(yo: Jugador, propia: boolean) {
@@ -486,7 +542,7 @@ export class Juego {
 		if (propia && yo.vivo) {
 			const [dx, dy, dz] = rumbo(this.controles.giro, this.controles.alza), oy = yo.y + altoOjos(yo), m = this.p.mundo.rayo(yo.x, oy, yo.z, dx, dy, dz, 90);
 			let d = m ? m.d : 90;
-			for (const j of this.p.jugadores) { if (j === yo || !j.vivo) continue; const g = contraCuerpo(j, yo.x, oy, yo.z, dx, dy, dz, d); if (g) { d = g.d; n = j.nombre; } }
+			for (const j of this.p.jugadores) { if (!j.vivo || !enemigos(yo, j)) continue; const g = contraCuerpo(j, yo.x, oy, yo.z, dx, dy, dz, d); if (g) { d = g.d; n = j.nombre; } }
 		}
 		if (n !== this.hud.objetivo) this.hud.objetivo = n;
 	}

@@ -61,6 +61,7 @@
 	<div class="armas">{#each h.armas as a, i (a)}<button class={{ puesta: i === h.arma }} aria-label={a} {...toca(() => (d.arma = i))}><Arma n={a} alto={15} /></button>{/each}</div>
 	<button class="pausa" aria-label="Pausa" {...toca(() => j.pausar())}>II</button>
 	<button class="baila" aria-label="Bailar" {...toca(() => (d.bailar = true))}>Bailar</button>
+	{#if h.granadas}<button class="bomba" aria-label="Tirar granada" {...toca(() => (d.lanzar = true))}><Arma n="granada" alto={20} /><small>{h.granadas}</small></button>{/if}
 	{#if j.red}<button class="habla" aria-label="Decir algo" {...toca(() => (j.verFrases = !j.verFrases))}>Decir</button>{/if}
 </div>
 
@@ -78,6 +79,7 @@
 	.barre { right: calc(var(--orillad) + 6px); bottom: var(--abajo); width: 60px; height: 60px; }
 	.recarga { right: calc(var(--orillad) + 156px); bottom: calc(var(--abajo) + 26px); width: 60px; height: 60px; align-content: center; line-height: 1; }
 	.recarga b { font: 400 21px/1 var(--letrero); } .recarga .pocas { color: #ff8f7a; } .recarga small { font-size: 12px; }
+	.bomba { right: calc(var(--orillad) + 158px); bottom: calc(var(--abajo) + 94px); width: 50px; height: 50px; align-content: center; justify-items: center; line-height: 1; } .bomba small { font-size: 13px; }
 	.armas { position: absolute; right: calc(var(--orillad) + 74px); bottom: calc(var(--abajo) + 156px); display: flex; gap: 6px; }
 	.armas button { position: static; width: 54px; height: 42px; border-radius: 10px; } .armas .puesta { background: var(--amarillo); color: var(--tinta); }
 	.pausa { left: var(--orilla); top: calc(var(--arriba) + 44px); width: 44px; height: 44px; border-radius: 10px; font: 400 16px var(--letrero); }

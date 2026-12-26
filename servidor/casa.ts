@@ -2,8 +2,9 @@
 import { Caminos } from '../src/nucleo/caminos';
 import { TICS } from '../src/nucleo/datos';
 import { Mundo } from '../src/nucleo/mapa';
-import { MAPAS } from '../src/nucleo/mapas';
+import { MAPAS, mapasDe } from '../src/nucleo/mapas';
 import { Lee, leerEntradas, TIPO, VERSION, type DelNavegador, type DelServidor } from '../src/red/cable';
+import { esModo, type Modo } from '../src/nucleo/reglas';
 import { Sala, type Mandar, type Persona } from './sala';
 
 const LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -41,14 +42,15 @@ export class Visita {
 				this.casa.fichas.delete(m.ficha as string);
 			}
 			let s: Sala | null;
-			if (m.crear) { s = this.casa.abrir(true); if (!s) { this.no('lleno'); return; } }
+			const modo: Modo = esModo(m.modo) ? m.modo : 'todos';
+			if (m.crear) { s = this.casa.abrir(true, modo); if (!s) { this.no('lleno'); return; } }
 			else if (typeof m.sala === 'string' && m.sala) {
 				s = this.casa.salas.get(m.sala.toUpperCase()) ?? null;
 				if (!s) { this.no('no-existe'); return; }
 				if (!s.cabe) { this.no('llena'); return; }
-			} else { s = this.casa.buscar(); if (!s) { this.no('lleno'); return; } }
+			} else { s = this.casa.buscar(modo); if (!s) { this.no('lleno'); return; } }
 			this.sala = s;
-			this.persona = s.entrar(this.casa.nuevaFicha(s), m.nombre, m.aspecto, this.mandar);
+			this.persona = s.entrar(this.casa.nuevaFicha(s), m.nombre, m.aspecto, m.armas, this.mandar);
 			this.casa.visitas.set(this.persona, this);
 			return;
 		}
@@ -71,20 +73,21 @@ export class Casa {
 	constructor(private topes: Topes = { salas: 40 }, private azar: () => number = () => crypto.getRandomValues(new Uint32Array(1))[0], private anota: (que: string, datos: object) => void = () => {}) {}
 
 	visita(mandar: Mandar, cerrar: () => void) { return new Visita(this, mandar, cerrar); }
-	private caminos(mapa: string) { let c = this.mundos.get(mapa); if (!c) this.mundos.set(mapa, (c = new Caminos(new Mundo(MAPAS[mapa]())))); return c; }
-	abrir(privada: boolean, mapa = 'patio'): Sala | null {
+	private caminos = (mapa: string) => { let c = this.mundos.get(mapa); if (!c) this.mundos.set(mapa, (c = new Caminos(new Mundo(MAPAS[mapa]())))); return c; };
+	abrir(privada: boolean, modo: Modo = 'todos', mapa?: string): Sala | null {
 		if (this.salas.size >= this.topes.salas) return null;
 		let c = '';
+		const l = mapasDe(modo);
 		do { c = ''; for (let i = 0; i < 5; i++) c += LETRAS[this.azar() % LETRAS.length]; } while (this.salas.has(c));
-		const s = new Sala(c, privada, mapa, this.caminos(mapa), this.azar() & 0x7fffffff, this.anota);
+		const s = new Sala(c, privada, modo, mapa ?? l[this.azar() % l.length], this.caminos, l, this.azar() & 0x7fffffff, this.anota);
 		this.salas.set(c, s);
 		return s;
 	}
 	/** La sala abierta con más gente y un puesto libre; si no hay, una nueva. */
-	buscar(): Sala | null {
+	buscar(modo: Modo = 'todos'): Sala | null {
 		let mejor: Sala | null = null;
-		for (const s of this.salas.values()) if (!s.privada && s.cabe && (!mejor || s.personas.size > mejor.personas.size)) mejor = s;
-		return mejor ?? this.abrir(false);
+		for (const s of this.salas.values()) if (!s.privada && s.modo === modo && s.cabe && (!mejor || s.personas.size > mejor.personas.size)) mejor = s;
+		return mejor ?? this.abrir(false, modo);
 	}
 	nuevaFicha(s: Sala) { const f = [0, 0, 0, 0].map(() => this.azar().toString(36).padStart(7, '0')).join(''); this.fichas.set(f, s); return f; }
 	/** La misma persona entró desde otra pestaña: la vieja se suelta. */

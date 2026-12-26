@@ -1,9 +1,10 @@
 // Un bot juega con las mismas manos que una persona: devuelve una Entrada y no toca el estado.
 // Ve solo lo que tiene delante, tarda en reaccionar y su puntería tiembla según el nivel.
 import { Azar } from './azar';
-import { ARMAS } from './datos';
+import { ARMAS, GRANADA, type TipoArma } from './datos';
+import { cargaDe, enCasa } from './objetivos';
 import type { Caminos } from './caminos';
-import { altoOjos, armaDe, QUIETO, type Entrada, type Jugador, type Partida } from './partida';
+import { altoOjos, armaDe, enemigos, QUIETO, type Entrada, type Jugador, type Partida } from './partida';
 
 export interface Nivel {
 	/** Segundos en darse cuenta. */
@@ -41,10 +42,14 @@ export class Bot {
 	private piensa: number;
 	private salta = 0;
 	private bailara = 0;
+	private bombas = 0;
+	/** En los modos con objetivo, unos atacan y otros cuidan. */
+	private cuida: boolean;
 
 	constructor(readonly id: number, public nivel: Nivel, semilla: number) {
 		this.azar = new Azar(semilla);
 		this.piensa = id % 10;
+		this.cuida = this.azar.n() < 0.35;
 	}
 
 	decidir(p: Partida, c: Caminos): Entrada {
@@ -110,23 +115,39 @@ export class Bot {
 		// Armas.
 		const w = armaDe(j), tipo = j.armas[j.arma];
 		if (o && ve) {
-			const quiere = d > 26 && j.armas.includes('sniper') ? 'sniper' : d > 6.5 && d < 20 && this.id % 3 === 0 && j.armas.includes('bazuca') ? 'bazuca' : 'metralleta';
-			if (quiere !== tipo && j.enfria <= 0 && this.visto < 0.5 && j.armas.includes(quiere)) e.arma = j.armas.indexOf(quiere);
-			e.apuntar = tipo === 'sniper' || (tipo === 'metralleta' && d > 14);
+			const quiere = this.escoger(j, d);
+			if (quiere !== tipo && j.enfria <= 0 && this.visto < 0.5) e.arma = j.armas.indexOf(quiere);
+			e.apuntar = tipo === 'sniper' || (tipo !== 'bazuca' && tipo !== 'escopeta' && d > 14);
 			const listo = this.visto > this.nivel.reaccion && Math.abs(corto(g - this.giro)) < 0.05 + 0.5 / d && (tipo !== 'sniper' || j.mira > 0.95);
 			this.pausa -= dt;
 			if (listo && this.pausa <= 0) {
-				if (tipo === 'bazuca' && d < 4) e.arma = 0;
-				else e.disparar = true;
+				const otra = j.armas.findIndex((q) => q !== 'bazuca');
+				if (tipo === 'bazuca' && d < 4 && otra >= 0) e.arma = otra;
+				else e.disparar = w.seguido || p.t % 8 < 4;
 				this.rafaga += dt;
-				if (this.rafaga > (tipo === 'metralleta' ? 0.55 + this.azar.n() * 0.02 : 0.1)) { this.rafaga = 0; this.pausa = this.nivel.pausa * (0.6 + z.n() * 0.8); }
+				if (this.rafaga > (tipo === 'metralleta' || tipo === 'rifle' || tipo === 'pistola' ? 0.55 + this.azar.n() * 0.02 : 0.1)) { this.rafaga = 0; this.pausa = this.nivel.pausa * (0.6 + z.n() * 0.8); }
 			}
 		} else {
 			this.rafaga = 0;
 			if (j.balas[j.arma] < w.cargador * 0.5) e.recargar = true;
-			else if (tipo !== 'metralleta' && p.t % 90 === this.piensa && j.armas.includes('metralleta')) e.arma = j.armas.indexOf('metralleta');
+			else if (p.t % 90 === this.piensa) { const a = j.armas.indexOf(this.escoger(j, 13)); if (a !== j.arma) e.arma = a; }
+			// Se le escondió: una granada por donde lo vio.
+			if (o && this.perdido > 0.35 && this.perdido < 1.4 && j.granadas > 0 && j.enfria <= 0) {
+				const l = Math.hypot(this.donde.x - j.x, this.donde.z - j.z);
+				if (l > 7 && l < 21) {
+					if (!this.bombas) this.bombas = z.n() < 0.35 ? 1 : 2;
+					if (this.bombas === 1) { const g2 = Math.atan2(-(this.donde.x - j.x), -(this.donde.z - j.z)); this.giro = g2; e.giro = g2; e.alza = Math.min(0.7, 0.5 * Math.asin(Math.min(1, (l * 20) / GRANADA.v ** 2))) - 0.02; e.lanzar = true; this.bombas = 2; }
+				}
+			}
 		}
+		if (ve) this.bombas = 0;
 		return e;
+	}
+
+	/** El arma que más conviene a esa distancia, de las que trae. */
+	private escoger(j: Jugador, d: number): TipoArma {
+		const nota = (a: TipoArma) => a === 'sniper' ? (d > 26 ? 9 : 1) : a === 'bazuca' ? (d > 6.5 && d < 20 && this.id % 3 === 0 ? 8 : 0.5) : a === 'escopeta' ? (d < 8 ? 7 : d < 12 ? 3 : 0.8) : a === 'rifle' ? (d > 13 ? 6 : 4.6) : a === 'metralleta' ? (d < 24 ? 5 : 3.5) : 2;
+		return j.armas.reduce((m, a) => (nota(a) > nota(m) ? a : m));
 	}
 
 	private buscar(p: Partida, j: Jugador, ojos: number) {
@@ -166,7 +187,7 @@ export class Bot {
 			else { wx = dx / (l || 1); wz = dz / (l || 1); }
 			if (s.modo === 1 && j.suelo && l < 1.9) e.saltar = p.t % 6 < 3;
 		}
-		if (o && ve) {
+		if (o && ve && !(p.cosas.length && cargaDe(p, j))) {
 			this.cambiaLado -= dt;
 			if (this.cambiaLado <= 0) { this.lado = z.n() < 0.5 ? -1 : 1; this.cambiaLado = 0.35 + z.n() * 0.9; if (z.n() < 0.16) this.salta = 0.1; }
 			const dx = (o.x - j.x) / (d || 1), dz = (o.z - j.z) / (d || 1), sniper = j.armas[j.arma] === 'sniper';
@@ -183,14 +204,32 @@ export class Bot {
 		e.mz = wz;
 	}
 
+	/** Adónde ir por el objetivo del modo, o null para pelear por ahí. */
+	private mision(p: Partida, j: Jugador): { x: number; y: number; z: number } | null {
+		const z = this.azar, mia = cargaDe(p, j), cerca = (q: { x: number; y: number; z: number }, r: number) => ({ x: q.x + z.entre(-r, r), y: q.y, z: q.z + z.entre(-r, r) });
+		if (p.reglas.cosa === 'bola') {
+			const b = p.cosas[0], d = p.jugadores.find((q) => q.id === b.lleva);
+			if (mia) { const s = z.de(p.mundo.datos.aparecer); return s; }
+			if (d && d.equipo === j.equipo) return z.n() < 0.7 ? cerca(d, 6) : null;
+			return b;
+		}
+		const propia = p.cosas.find((q) => q.equipo === j.equipo), ajena = p.cosas.find((q) => q.equipo !== j.equipo);
+		if (!propia || !ajena) return null;
+		if (mia) return enCasa(propia) || z.n() < 0.5 ? { x: propia.bx, y: propia.by, z: propia.bz } : propia;
+		if (!enCasa(propia) && (this.cuida || z.n() < 0.4)) return propia;
+		if (this.cuida) return z.n() < 0.6 ? cerca({ x: propia.bx, y: propia.by, z: propia.bz }, 9) : null;
+		if (ajena.lleva) { const a = p.jugadores.find((q) => q.id === ajena.lleva); if (a) return cerca(a, 4); }
+		return z.n() < 0.85 ? ajena : null;
+	}
+
 	/** A la bulla: donde suena o donde lo vio por última vez; si no, a cualquier parte. */
 	private elegir(p: Partida, c: Caminos, j: Jugador, o?: Jugador): number {
-		const z = this.azar;
+		const z = this.azar, va = p.cosas.length ? this.mision(p, j) : null;
+		if (va) return c.cercano(va.x, va.y, va.z);
 		if (o || this.perdido > 0) if (Math.hypot(this.donde.x - j.x, this.donde.z - j.z) > 3) return c.cercano(this.donde.x, this.donde.y, this.donde.z);
 		const vivos = p.jugadores.filter((q) => q !== j && q.vivo && enemigos(j, q));
 		if (vivos.length && z.n() < 0.55) { const q = z.de(vivos); return c.cercano(q.x + z.entre(-6, 6), q.y, q.z + z.entre(-6, 6)); }
 		return z.entero(c.nodos.length);
 	}
 }
-export const enemigos = (a: Jugador, b: Jugador) => a !== b;
 const corto = (a: number) => { a = (a + Math.PI) % (Math.PI * 2); return (a < 0 ? a + Math.PI * 2 : a) - Math.PI; };

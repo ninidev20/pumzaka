@@ -2,9 +2,10 @@
 // respondan al instante, y cuando llega la foto del servidor se vuelve a empezar desde ella con lo que
 // todavía no ha visto. A los demás se les ve un pelo atrás, siempre entre dos fotos, para que anden parejo.
 import { giroCorto } from '../motor/mates';
-import { ARMAS, CUERPO, DT } from '../nucleo/datos';
+import { ARMAS, CUERPO, DT, GRANADA, type TipoArma } from '../nucleo/datos';
 import type { Mundo } from '../nucleo/mapa';
-import { actuar, crearPartida, empujar, jugadorNuevo, QUIETO, TODOS, volar, type Entrada, type Evento, type Jugador, type Partida } from '../nucleo/partida';
+import { MODOS, type Modo } from '../nucleo/reglas';
+import { actuar, crearPartida, empujar, jugadorNuevo, QUIETO, volar, type Entrada, type Evento, type Jugador, type Partida } from '../nucleo/partida';
 import { CADA, Escribe, escribirEntradas, Lee, leerFoto, redondear, resta16, TIPO, VERSION, type Ajeno, type DelNavegador, type DelServidor, type Foto, type Orden, type Quien } from './cable';
 
 export interface Enchufe { enviar(d: string | Uint8Array<ArrayBuffer>): void; cerrar(): void }
@@ -58,7 +59,7 @@ export class Linea {
 	private w = new Escribe(600);
 	private intento = 0;
 
-	constructor(private conectar: Conectar, private saludo: { nombre: string; aspecto: number; sala?: string; crear?: boolean }, private mundoDe: (mapa: string) => Mundo, private avisos: Avisos, private luego: (f: () => void, ms: number) => void = (f, ms) => void setTimeout(f, ms)) {
+	constructor(private conectar: Conectar, private saludo: { nombre: string; aspecto: number; armas?: TipoArma[]; modo?: Modo; sala?: string; crear?: boolean }, private mundoDe: (mapa: string) => Mundo, private avisos: Avisos, private luego: (f: () => void, ms: number) => void = (f, ms) => void setTimeout(f, ms)) {
 		this.marcar();
 	}
 	private marcar() {
@@ -108,7 +109,7 @@ export class Linea {
 		this.saludo = { ...this.saludo, sala: m.sala, crear: false };
 		this.privada = m.privada;
 		this.intento = 0;
-		const p = (this.p = crearPartida(this.mundoDe(m.mapa), { ...TODOS, meta: m.meta }, m.semilla));
+		const p = (this.p = crearPartida(this.mundoDe(m.mapa), MODOS[m.modo], m.semilla));
 		p.previa = true;
 		p.t = m.t;
 		p.empujon = (c, vx, vy, vz) => { if (this.yo && Math.floor(c / 65536) === this.yo.id && !this.impulsos.has(c)) this.impulsos.set(c, { n: this.n, vx, vy, vz, t: this.tics }); };
@@ -127,8 +128,9 @@ export class Linea {
 		this.gente = l;
 		if (!this.p) return;
 		this.p.jugadores = l.map((q) => {
-			const j = this.p.jugadores.find((o) => o.id === q.id) ?? Object.assign(jugadorNuevo(q.id, q.nombre, q.bot, q.aspecto), { y: -50 });
+			const j = this.p.jugadores.find((o) => o.id === q.id) ?? Object.assign(jugadorNuevo(q.id, q.nombre, q.bot, q.aspecto, q.equipo), { y: -50 });
 			j.nombre = q.nombre;
+			j.equipo = q.equipo;
 			return j;
 		});
 		this.avisos.gente();
@@ -144,6 +146,7 @@ export class Linea {
 		this.fotos.push(f);
 		if (this.fotos.length > 40) this.fotos.shift();
 		p.queda = f.queda;
+		p.puntos = f.puntos;
 		for (const a of f.ajenos) { const j = p.jugadores.find((q) => q.id === a.id); if (j) { j.bajas = a.bajas; j.muertes = a.muertes; } }
 		for (const q of f.eventos) this.repartir(q);
 		if (!yo || !f.propio) return;
@@ -236,7 +239,7 @@ export class Linea {
 		}
 		this.interpolar();
 		for (const q of p.eventos) {
-			if (q.tipo === 'cohete' && q.de !== yo?.id) p.cohetes.push({ id: q.id, de: q.de, x: q.x, y: q.y, z: q.z, vx: q.vx, vy: q.vy, vz: q.vz, vida: 4 });
+			if (q.tipo === 'cohete' && q.de !== yo?.id) p.cohetes.push({ id: q.id, de: q.de, x: q.x, y: q.y, z: q.z, vx: q.vx, vy: q.vy, vz: q.vz, vida: q.granada ? GRANADA.mecha : 4, granada: q.granada });
 			if (q.tipo === 'explosion') p.cohetes = p.cohetes.filter((c) => c.id !== q.cohete);
 			if (q.tipo === 'baja' && q.arma !== 'agua') { const a = p.jugadores.find((j) => j.id === q.a); if (a) p.caidos.push({ id: a.id, x: a.x, y: Math.max(a.y - 6, p.mundo.piso(a.x, a.y + 0.1, a.z)), z: a.z, de: q.de, t: 0 }); }
 			if (q.tipo === 'fin') { p.fin = true; this.avisos.termina(); }
@@ -250,6 +253,14 @@ export class Linea {
 		if (!l.length) return;
 		while (l.length > 2 && l[1].t <= t) l.shift();
 		const a = l[0], b = l.length > 1 ? l[1] : a, k = b.t > a.t ? Math.max(0, Math.min(1.5, (t - a.t) / (b.t - a.t))) : 0;
+		// Banderas y bola: si alguien las lleva, van con quien se ve en pantalla.
+		a.cosas.forEach((q, i) => {
+			const c = this.p.cosas[i], s = b.cosas[i] ?? q;
+			if (!c) return;
+			c.lleva = s.lleva; c.tirada = s.tirada;
+			const j = c.lleva ? this.p.jugadores.find((o) => o.id === c.lleva) : undefined, r = Math.min(1, k);
+			if (j) { c.x = j.x; c.y = j.y + 0.9; c.z = j.z; } else { c.x = q.x + (s.x - q.x) * r; c.y = q.y + (s.y - q.y) * r; c.z = q.z + (s.z - q.z) * r; }
+		});
 		for (const q of a.ajenos) {
 			if (q.id === this.yo?.id) continue;
 			const j = this.p.jugadores.find((o) => o.id === q.id);

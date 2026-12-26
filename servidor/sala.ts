@@ -1,17 +1,19 @@
 // Una partida en línea. No sabe de sockets ni de reloj: recibe paquetes, avanza cuando le dicen y entrega
 // lo que hay que mandar. Por eso se prueba entera sin red.
+import type { Azar } from '../src/nucleo/azar';
 import { Bot, NIVELES } from '../src/nucleo/bot';
 import type { Caminos } from '../src/nucleo/caminos';
-import { NOMBRES, TICS } from '../src/nucleo/datos';
-import { avanzar, crearPartida, meter, TODOS, type Entrada, type Evento, type Jugador, type Partida } from '../src/nucleo/partida';
+import { mochila, NOMBRES, TICS, type TipoArma } from '../src/nucleo/datos';
+import { MODOS, type Modo } from '../src/nucleo/reglas';
+import { avanzar, crearPartida, meter, type Entrada, type Evento, type Jugador, type Partida } from '../src/nucleo/partida';
 import { CADA, Escribe, escribirComun, escribirFoto, FRASES, resta16, type DelServidor, type Orden, type Quien } from '../src/red/cable';
 import { apodo } from './filtro';
 
 export type Mandar = (d: string | Uint8Array<ArrayBuffer>) => void;
 export interface Persona {
-	ficha: string; nombre: string; aspecto: number; mandar: Mandar | null;
-	/** Su jugador en esta partida. */
-	id: number;
+	ficha: string; nombre: string; aspecto: number; armas: TipoArma[]; mandar: Mandar | null;
+	/** Su jugador en esta partida, y su equipo. */
+	id: number; equipo: number;
 	cola: Orden[];
 	/** Cuántas entradas puede gastar: gana una por tic, así nadie corre más rápido que el reloj. */
 	credito: number;
@@ -29,6 +31,8 @@ const ATRAS = 20;
 export const GUARDA = 20 * TICS;
 const QUIETO_MAX = 90 * TICS;
 const DESCANSO = 10 * TICS;
+/** Los bots también escogen: siempre una para el medio y algo más. */
+export const armasDeBot = (z: Azar): TipoArma[] => mochila([z.de(['metralleta', 'metralleta', 'rifle', 'escopeta'] as const), z.de(['sniper', 'bazuca', 'escopeta'] as const), 'pistola']);
 interface Huella { x: number; y: number; z: number; alto: number }
 
 export class Sala {
@@ -41,19 +45,22 @@ export class Sala {
 	private w2 = new Escribe(4096);
 	private descansa = 0;
 	private siguiente: number;
+	private caminos: Caminos;
 	/** Tics sin nadie conectado. */
 	sola = 0;
 	jugadas = 0;
 
-	constructor(readonly codigo: string, readonly privada: boolean, readonly mapa: string, private caminos: Caminos, semilla: number, private anota: (que: string, datos: object) => void = () => {}) {
+	constructor(readonly codigo: string, readonly privada: boolean, readonly modo: Modo, public mapa: string, private caminosDe: (mapa: string) => Caminos, private mapas: string[], semilla: number, private anota: (que: string, datos: object) => void = () => {}) {
 		this.siguiente = semilla;
+		this.caminos = caminosDe(mapa);
 		this.nueva();
 	}
 	get conectadas() { let n = 0; for (const q of this.personas.values()) if (q.mandar) n++; return n; }
 	get cabe() { return this.personas.size < PLAZAS; }
 
 	private nueva() {
-		const p = (this.p = crearPartida(this.caminos.mundo, TODOS, (this.siguiente = (Math.imul(this.siguiente, 1103515245) + 12345) & 0x7fffffff)));
+		if (this.jugadas) { this.mapa = this.mapas[(this.mapas.indexOf(this.mapa) + 1) % this.mapas.length]; this.caminos = this.caminosDe(this.mapa); }
+		const p = (this.p = crearPartida(this.caminos.mundo, MODOS[this.modo], (this.siguiente = (Math.imul(this.siguiente, 1103515245) + 12345) & 0x7fffffff)));
 		this.bots = []; this.huellas = []; this.pasado = []; this.descansa = 0; this.jugadas++;
 		p.donde = (_j, o, visto) => this.donde(o, visto);
 		for (const q of this.personas.values()) { if (!q.mandar) { this.personas.delete(q.ficha); continue; } this.sentar(q); }
@@ -61,36 +68,38 @@ export class Sala {
 		for (const q of this.personas.values()) this.saludar(q);
 	}
 	private sentar(q: Persona) {
-		const j = meter(this.p, q.nombre, false, q.aspecto);
-		Object.assign(q, { id: j.id, cola: [], credito: 0, llenando: true, hambre: 0, ack: 0, quieto: 0 });
+		const j = meter(this.p, q.nombre, false, q.aspecto, q.armas, this.lado());
+		Object.assign(q, { id: j.id, equipo: j.equipo, cola: [], credito: 0, llenando: true, hambre: 0, ack: 0, quieto: 0 });
 		q.reportes.clear();
 		return j;
 	}
+	/** El equipo con menos gente de verdad: los bots se acomodan después. */
+	private lado() { const n = (e: number) => this.p.jugadores.filter((j) => !j.bot && j.equipo === e).length; return n(0) <= n(1) ? 0 : 1; }
 	/** Los bots ocupan los puestos libres y se levantan cuando llega gente. */
 	private rellenar() {
 		while (this.p.jugadores.length < PLAZAS) {
 			const z = this.p.azar, usados = this.p.jugadores.map((j) => j.nombre), libres = NOMBRES.filter((n) => !usados.includes(n)), asp = [0, 1, 2, 3, 4, 5, 6, 7].filter((a) => !this.p.jugadores.some((j) => j.aspecto === a));
-			const j = meter(this.p, z.de(libres.length ? libres : NOMBRES), true, asp.length ? z.de(asp) : z.entero(8));
+			const j = meter(this.p, z.de(libres.length ? libres : NOMBRES), true, asp.length ? z.de(asp) : z.entero(8), armasDeBot(z));
 			this.bots.push(new Bot(j.id, NIVELES[(['normal', 'suave', 'normal', 'bravo'] as const)[z.entero(4)]], this.siguiente ^ (j.id * 7919)));
 		}
 		while (this.p.jugadores.length > PLAZAS && this.bots.length) {
-			// Se va el que menos cambia la tabla.
-			const b = this.bots.map((q) => this.p.jugadores.find((j) => j.id === q.id)!).sort((a, c) => a.bajas - c.bajas)[0];
+			// Se va el que menos cambia la tabla, y del equipo que esté más lleno.
+			const lleno = this.p.jugadores.filter((j) => j.equipo === 0).length > PLAZAS / 2 ? 0 : 1, l = this.bots.map((q) => this.p.jugadores.find((j) => j.id === q.id)!), b = (l.some((j) => j.equipo === lleno) ? l.filter((j) => j.equipo === lleno) : l).sort((a, c) => a.bajas - c.bajas)[0];
 			this.quitar(b.id);
 		}
 	}
 	private quitar(id: number) { this.p.jugadores = this.p.jugadores.filter((j) => j.id !== id); this.bots = this.bots.filter((b) => b.id !== id); }
-	private lista(): Quien[] { return this.p.jugadores.map((j) => ({ id: j.id, nombre: j.nombre, bot: j.bot, aspecto: j.aspecto })); }
+	private lista(): Quien[] { return this.p.jugadores.map((j) => ({ id: j.id, nombre: j.nombre, bot: j.bot, aspecto: j.aspecto, equipo: j.equipo })); }
 	private saludar(q: Persona) {
-		this.json(q, { que: 'entra', id: q.id, ficha: q.ficha, sala: this.codigo, privada: this.privada, mapa: this.mapa, semilla: this.p.semilla, t: this.p.t, meta: this.p.reglas.meta, gente: this.lista() });
+		this.json(q, { que: 'entra', id: q.id, ficha: q.ficha, sala: this.codigo, privada: this.privada, mapa: this.mapa, modo: this.modo, semilla: this.p.semilla, t: this.p.t, gente: this.lista() });
 		if (this.p.fin) this.json(q, { que: 'otra', en: Math.ceil((DESCANSO - this.descansa) / TICS) });
 	}
 	private json(q: Persona, m: DelServidor) { q.mandar?.(JSON.stringify(m)); }
 	private aTodos(m: DelServidor, menos?: Persona) { const s = JSON.stringify(m); for (const q of this.personas.values()) if (q !== menos) q.mandar?.(s); }
 
-	entrar(ficha: string, nombre: unknown, aspecto: unknown, mandar: Mandar): Persona {
+	entrar(ficha: string, nombre: unknown, aspecto: unknown, armas: unknown, mandar: Mandar): Persona {
 		const n = apodo(nombre, this.p.jugadores.filter((j) => !j.bot).map((j) => j.nombre)), a = Number.isInteger(aspecto) && (aspecto as number) >= 0 && (aspecto as number) < 8 ? (aspecto as number) : 0;
-		const q: Persona = { ficha, nombre: n, aspecto: a, mandar, id: 0, cola: [], credito: 0, llenando: true, hambre: 0, ack: 0, caido: -1, frases: 0, reportes: new Set(), quieto: 0, ultima: '' };
+		const q: Persona = { ficha, nombre: n, aspecto: a, armas: mochila(armas), mandar, id: 0, equipo: -1, cola: [], credito: 0, llenando: true, hambre: 0, ack: 0, caido: -1, frases: 0, reportes: new Set(), quieto: 0, ultima: '' };
 		this.personas.set(ficha, q);
 		this.sentar(q);
 		this.rellenar();
@@ -178,7 +187,7 @@ export class Sala {
 	private repartir() {
 		const p = this.p;
 		if (this.conectadas) {
-			const comun = escribirComun(this.w, p.jugadores, this.pasado, p.t);
+			const comun = escribirComun(this.w, p, this.pasado);
 			for (const q of this.personas.values()) if (q.mandar) q.mandar(escribirFoto(this.w2, p.t, p.queda, p.fin, q.ack, p.jugadores.find((j) => j.id === q.id) ?? null, comun));
 		}
 		this.pasado = [];
