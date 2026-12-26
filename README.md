@@ -17,7 +17,7 @@ bun run check     # tipos y Svelte
 bun test pruebas  # reglas, mapa y bots
 CUENTAS=cuentas.db bun run servidor  # servidor propio, con cuentas y ligas
 bun herramientas/revisar.ts cuentas.db  # casos de puntería para que los mire una persona
-bun run humo      # juega el juego compilado sin navegador (necesita xvfb)
+bun run humo      # juega el juego compilado sin navegador (necesita xvfb y, una vez, bun run humo:prepara)
 bun run humo:isla # lo mismo, volando y tomando zonas; también hay humo:ropero, humo:ultimo, humo:red, humo:estreno y humo:ingles
 bun run parejo    # diez partidas de bots por modo y mapa: ¿es justo para los dos lados?
 bun run hornear   # vuelve a calcular la luz del mapa: hazlo si cambias el mapa o el cielo
