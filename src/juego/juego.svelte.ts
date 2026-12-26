@@ -50,6 +50,8 @@ export class Juego {
 	filas = $state<Fila[]>([]);
 	medida = $state({ listo: 0, tiro: 0, fps: 0, escala: 1 });
 	pistas = $state(true);
+	/** Veces que el navegador o la app nos quitó un dedo a medio arrastre. */
+	robados = $state(0);
 	/** Lo que hay que saber de la partida en línea; `null` si juegas contra bots en tu aparato. */
 	red = $state<{ estado: Linea['estado']; sala: string; privada: boolean; ping: number; otra: number } | null>(null);
 	/** Si esta página sabe a qué servidor conectarse. */

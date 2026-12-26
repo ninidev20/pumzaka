@@ -22,7 +22,7 @@
 			<div class="lista"><span>{n}</span><div role="radiogroup" aria-label={n}>{#each l as [v, t]}<button role="radio" aria-checked={a[k] === v} onclick={() => { pon(k, v); j.aplicar(); }}>{t}</button>{/each}</div></div>
 		{/each}
 		{#each cambios as [k, n]}<label class="marca" for={k}><input id={k} type="checkbox" bind:checked={j.ajustes[k]} onchange={() => j.aplicar()} /><span>{n}</span></label>{/each}
-		<p>Abrió en {(j.medida.listo / 1000).toFixed(2).replace('.', ',')} s{#if j.medida.fps} · {j.medida.fps} cuadros por segundo · dibuja al {Math.round(j.medida.escala * 100)} %{/if}</p>
+		<p>Abrió en {(j.medida.listo / 1000).toFixed(2).replace('.', ',')} s{#if j.medida.fps} · {j.medida.fps} cuadros por segundo · dibuja al {Math.round(j.medida.escala * 100)} %{/if}{#if j.robados} · {j.robados} toques cortados{/if}</p>
 		<button class="boton" onclick={cierra}>Listo</button>
 	</div>
 </section>

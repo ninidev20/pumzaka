@@ -55,6 +55,7 @@
 	{#if j.red}
 		{#if j.red.estado === 'volviendo'}<div class="red">Se cayó la red. Volviendo a tu partida…</div>{:else if j.red.ping > 220}<div class="red">Red lenta: {j.red.ping} ms</div>{/if}
 	{/if}
+	{#if tacto && j.robados >= 3}<div class="red">Esta app te suelta los dedos. En Chrome funciona mejor.</div>{/if}
 	{#if j.verTabla}<div class="tabla"><Tabla filas={j.filas} /></div>{/if}
 </div>
 

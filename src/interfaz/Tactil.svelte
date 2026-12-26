@@ -1,68 +1,38 @@
 <script lang="ts">
-	// Mitad izquierda: palanca que nace donde pones el dedo. Mitad derecha: mirar. Disparar también mira.
+	// Mitad izquierda: palanca. Mitad derecha: mirar. Con disparar, saltar y barrerse también se mira.
+	import { onMount } from 'svelte';
+	import { Dedos, type Boton, type Palanca } from '../juego/dedos';
 	import type { Juego } from '../juego/juego.svelte';
 	import Arma from './Arma.svelte';
 	let { j }: { j: Juego } = $props();
-	const d = $derived(j.controles.dedo), h = $derived(j.hud);
-	let palanca = $state<{ id: number; x: number; y: number; dx: number; dy: number } | null>(null);
-	let miras = new Map<number, { x: number; y: number }>();
-	const R = 54;
-
-	function baja(e: PointerEvent) {
-		if (e.pointerType === 'mouse') return;
-		j.controles.usa('tactil');
-		(e.currentTarget as Element).setPointerCapture(e.pointerId);
-		if (e.clientX < innerWidth * 0.42 && !palanca) palanca = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
-		else miras.set(e.pointerId, { x: e.clientX, y: e.clientY });
+	const h = $derived(j.hud);
+	let zona: HTMLDivElement, palanca = $state.raw<Palanca | null>(null), apunta = $state(false);
+	function toca(b: Boton) {
+		const d = j.controles.dedo;
+		if (b === 'apuntar') { apunta = !apunta; d.apuntar = apunta; }
+		else if (b === 'recargar' || b === 'bailar' || b === 'lanzar') d[b] = true;
+		else if (b === 'pausa') j.pausar();
+		else if (b === 'habla') j.verFrases = !j.verFrases;
+		else if (b.startsWith('arma')) d.arma = +b.slice(4);
 	}
-	function mueve(e: PointerEvent) {
-		if (palanca?.id === e.pointerId) {
-			let dx = e.clientX - palanca.x, dy = e.clientY - palanca.y;
-			const l = Math.hypot(dx, dy);
-			// La palanca sigue al dedo si se pasa: nunca se queda corta.
-			if (l > R) { palanca.x += dx * (1 - R / l); palanca.y += dy * (1 - R / l); dx *= R / l; dy *= R / l; }
-			palanca.dx = dx; palanca.dy = dy;
-			const m = Math.min(1, l / R), k = m < 0.16 ? 0 : 1 / R;
-			d.mx = dx * k; d.mz = -dy * k;
-			return;
-		}
-		const m = miras.get(e.pointerId);
-		if (!m) return;
-		j.controles.arrastrar(e.clientX - m.x, e.clientY - m.y);
-		m.x = e.clientX; m.y = e.clientY;
-	}
-	function sube(e: PointerEvent) {
-		if (palanca?.id === e.pointerId) { palanca = null; d.mx = d.mz = 0; }
-		miras.delete(e.pointerId);
-	}
-	/** Un botón que se deja presionado; `mira` deja apuntar arrastrando desde él. */
-	function boton(n: 'disparar' | 'saltar' | 'agachar', mira = false) {
-		return {
-			onpointerdown: (e: PointerEvent) => { e.stopPropagation(); j.controles.usa('tactil'); (e.currentTarget as Element).setPointerCapture(e.pointerId); d[n] = true; if (mira) miras.set(e.pointerId, { x: e.clientX, y: e.clientY }); },
-			onpointermove: (e: PointerEvent) => { if (mira) { e.stopPropagation(); mueve(e); } },
-			onpointerup: (e: PointerEvent) => { e.stopPropagation(); d[n] = false; miras.delete(e.pointerId); },
-			onpointercancel: () => (d[n] = false)
-		};
-	}
-	const toca = (f: () => void) => ({ onpointerdown: (e: PointerEvent) => { e.stopPropagation(); f(); } });
-	let apunta = $state(false);
-	$effect(() => { if (h.muerto) { apunta = false; d.apuntar = false; } });
+	onMount(() => { const d = new Dedos(zona, j.controles, { toca, palanca: (p) => (palanca = p), robado: (n) => (j.robados = n) }); return () => d.cerrar(); });
+	$effect(() => { if (h.muerto) { apunta = false; j.controles.dedo.apuntar = false; } });
 </script>
 
-<div class="zona" role="application" aria-label="Controles táctiles" onpointerdown={baja} onpointermove={mueve} onpointerup={sube} onpointercancel={sube}>
+<div class="zona" role="application" aria-label="Controles táctiles" bind:this={zona}>
 	{#if palanca}<div class="palanca" style:left="{palanca.x}px" style:top="{palanca.y}px"><i style:transform="translate({palanca.dx}px, {palanca.dy}px)"></i></div>
 	{:else}<div class="palanca quieta"><i></i></div>{/if}
 
-	<button class="dispara" aria-label="Disparar" {...boton('disparar', true)}><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="none" stroke="currentColor" stroke-width="2.6" /><path d="M12 1v6M12 17v6M1 12h6M17 12h6" stroke="currentColor" stroke-width="2.6" /></svg></button>
-	<button class={['apunta', { si: apunta }]} aria-label="Apuntar" {...toca(() => { apunta = !apunta; d.apuntar = apunta; })}><svg viewBox="0 0 24 24"><path d="M2 12s4-6.500 10-6.500S22 12 22 12s-4 6.500-10 6.500S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2.600" /><circle cx="12" cy="12" r="3" fill="currentColor" /></svg></button>
-	<button class="salta" aria-label="Saltar" {...boton('saltar')}><svg viewBox="0 0 24 24"><path d="M4 15l8-9 8 9M4 21h16" fill="none" stroke="currentColor" stroke-width="3" /></svg></button>
-	<button class="barre" aria-label="Barrerse" {...boton('agachar')}><svg viewBox="0 0 24 24"><path d="M4 8l8 9 8-9M4 21h16" fill="none" stroke="currentColor" stroke-width="3" /></svg></button>
-	<button class="recarga" aria-label="Recargar" {...toca(() => (d.recargar = true))}><b class={{ pocas: h.balas <= h.cargador * 0.2 }}>{h.balas}</b><small>{h.recarga ? 'cargando' : 'recargar'}</small></button>
-	<div class="armas">{#each h.armas as a, i (a)}<button class={{ puesta: i === h.arma }} aria-label={a} {...toca(() => (d.arma = i))}><Arma n={a} alto={15} /></button>{/each}</div>
-	<button class="pausa" aria-label="Pausa" {...toca(() => j.pausar())}>II</button>
-	<button class="baila" aria-label="Bailar" {...toca(() => (d.bailar = true))}>Bailar</button>
-	{#if h.granadas}<button class="bomba" aria-label="Tirar granada" {...toca(() => (d.lanzar = true))}><Arma n="granada" alto={20} /><small>{h.granadas}</small></button>{/if}
-	{#if j.red}<button class="habla" aria-label="Decir algo" {...toca(() => (j.verFrases = !j.verFrases))}>Decir</button>{/if}
+	<button class="dispara" aria-label="Disparar" data-b="disparar"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="none" stroke="currentColor" stroke-width="2.6" /><path d="M12 1v6M12 17v6M1 12h6M17 12h6" stroke="currentColor" stroke-width="2.6" /></svg></button>
+	<button class={['apunta', { si: apunta }]} aria-label="Apuntar" data-b="apuntar"><svg viewBox="0 0 24 24"><path d="M2 12s4-6.500 10-6.500S22 12 22 12s-4 6.500-10 6.500S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2.600" /><circle cx="12" cy="12" r="3" fill="currentColor" /></svg></button>
+	<button class="salta" aria-label="Saltar" data-b="saltar"><svg viewBox="0 0 24 24"><path d="M4 15l8-9 8 9M4 21h16" fill="none" stroke="currentColor" stroke-width="3" /></svg></button>
+	<button class="barre" aria-label="Barrerse" data-b="agachar"><svg viewBox="0 0 24 24"><path d="M4 8l8 9 8-9M4 21h16" fill="none" stroke="currentColor" stroke-width="3" /></svg></button>
+	<button class="recarga" aria-label="Recargar" data-b="recargar"><b class={{ pocas: h.balas <= h.cargador * 0.2 }}>{h.balas}</b><small>{h.recarga ? 'cargando' : 'recargar'}</small></button>
+	<div class="armas">{#each h.armas as a, i (a)}<button class={{ puesta: i === h.arma }} aria-label={a} data-b="arma{i}"><Arma n={a} alto={15} /></button>{/each}</div>
+	<button class="pausa" aria-label="Pausa" data-b="pausa">II</button>
+	<button class="baila" aria-label="Bailar" data-b="bailar">Bailar</button>
+	{#if h.granadas}<button class="bomba" aria-label="Tirar granada" data-b="lanzar"><Arma n="granada" alto={20} /><small>{h.granadas}</small></button>{/if}
+	{#if j.red}<button class="habla" aria-label="Decir algo" data-b="habla">Decir</button>{/if}
 </div>
 
 <style>

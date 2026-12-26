@@ -13,8 +13,9 @@ const UA = 'Mozilla/5.0 (Linux; Android 14; SM-G990E) AppleWebKit/537.36 (KHTML,
 let malas = 0;
 const prueba = (n, ok, d = '') => { console.log(ok ? '✓' : '✗', n, d); if (!ok) malas++; };
 
-for (const [nombre, w, h, ruta] of [['parado', 360, 780, '/'], ['acostado', 780, 360, '/'], ['en marco', 360, 780, '/marco']]) {
+for (const [nombre, w, h, ruta] of [['parado', 360, 780, '/'], ['acostado', 780, 360, '/'], ['en marco', 360, 780, '/marco'], ['dice que tiene mouse', 390, 844, '/']]) {
 	const c = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: UA }), p = await c.newPage(), errores = [];
+	if (nombre.startsWith('dice')) await p.addInitScript(() => { const m = window.matchMedia.bind(window); window.matchMedia = (q) => (q.includes('any-pointer: fine') ? { matches: true, addEventListener() {} } : m(q)); });
 	p.on('pageerror', (e) => errores.push(e.message));
 	p.on('console', (m) => m.type() === 'error' && !/fonts\.g|ERR_/.test(m.text()) && errores.push(m.text()));
 	await p.goto('http://localhost:8123' + ruta + (ruta === '/' ? '#prueba' : ''));
@@ -27,6 +28,7 @@ for (const [nombre, w, h, ruta] of [['parado', 360, 780, '/'], ['acostado', 780,
 	await f.waitForFunction(() => window.pumzaka.pantalla === 'jugando');
 	await J(() => { const j = window.pumzaka; j.yoP = () => j.p.jugadores[0]; window.__inmortal = setInterval(() => { const y = j.yoP(); y.vida = 100; y.protegido = y.protegido || 0; }, 30); for (const q of j.p.jugadores.slice(1)) { q.x = 0; } });
 	await p.waitForTimeout(500);
+	if (nombre.startsWith('dice')) { await f.tap('canvas'); await p.waitForTimeout(200); }
 	prueba('salen los controles táctiles', await f.locator('.zona').count() === 1);
 	const dedos = new Map(), manda = (type) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...dedos].map(([id, [x, y]]) => ({ id, x, y: y + oy })) });
 	const pon = async (id, x, y) => { dedos.set(id, [x, y]); await manda('touchStart'); }, mueve = async (id, x, y) => { dedos.set(id, [x, y]); await manda('touchMove'); }, quita = async (id) => { dedos.delete(id); await manda('touchEnd'); };
@@ -47,7 +49,7 @@ for (const [nombre, w, h, ruta] of [['parado', 360, 780, '/'], ['acostado', 780,
 	await arrastra(2, gx, gy, gx - 100, gy);
 	const a2 = await est();
 	const grados = ((a2.giro - a1.giro) * 180) / Math.PI;
-	prueba('se mira con el otro dedo mientras se camina', Math.abs(grados) > 5 && a2.mz > 0.8, `100 px = ${grados.toFixed(0)}°, mz ${a2.mz.toFixed(2)}`);
+	prueba('se mira con el otro dedo mientras se camina', Math.abs(grados) > 38 && Math.abs(grados) < 110 && a2.mz > 0.8, `100 px = ${grados.toFixed(0)}°, mz ${a2.mz.toFixed(2)}`);
 	// Tercer dedo: disparar sin soltar los otros dos.
 	const [fx, fy] = await caja('.dispara');
 	await pon(3, fx, fy);
@@ -62,6 +64,18 @@ for (const [nombre, w, h, ruta] of [['parado', 360, 780, '/'], ['acostado', 780,
 	await p.waitForTimeout(80);
 	const a5 = await est();
 	prueba('al soltar todo se queda quieto', !a5.disparar && a5.mx === 0 && a5.mz === 0);
+	// Si el aparato nos quita un dedo a medio arrastre, el siguiente toque funciona como si nada.
+	await pon(9, w * 0.2, H * 0.7); await arrastra(9, w * 0.2, H * 0.7, w * 0.2, H * 0.6, 4);
+	dedos.clear(); await manda('touchCancel'); await p.waitForTimeout(60);
+	const b0 = await est();
+	await pon(10, w * 0.2, H * 0.7); await arrastra(10, w * 0.2, H * 0.7, w * 0.3, H * 0.7, 6);
+	const b1 = await est(); await quita(10);
+	prueba('se recupera si le quitan un dedo', b0.mx === 0 && b0.mz === 0 && b1.mx > 0.8);
+	prueba('cada toque queda reclamado para que la app no se lo lleve', await J(() => { const z = document.querySelector('.zona'), t = new Touch({ identifier: 99, target: z, clientX: innerWidth * 0.8, clientY: innerHeight * 0.3 }), hecho = (n) => !z.dispatchEvent(new TouchEvent(n, { bubbles: true, cancelable: true, changedTouches: [t] })); const r = hecho('touchstart') && hecho('touchmove'); hecho('touchend'); return r; }));
+	// Tocar la parte de arriba de la palanca ya camina, sin arrastrar.
+	const [px, py] = await caja('.quieta');
+	await pon(11, px, py - 40); await p.waitForTimeout(60); const b2 = await est(); await quita(11);
+	prueba('tocar arriba de la palanca camina', b2.mz > 0.6, `mz ${b2.mz.toFixed(2)}`);
 	// Saltar y mirar con el mismo pulgar; toques rápidos.
 	const [sx, sy] = await caja('.salta');
 	await pon(4, sx, sy); await p.waitForTimeout(30); await quita(4);

@@ -22,6 +22,7 @@ export class Controles {
 	/** Mouse sin captura: se mira arrastrando. */
 	private arrastra = false;
 	atrapado = false;
+	private tocado = -9999;
 	/** Lo que se frena la mirada cuando la cruz pasa sobre alguien (dedos y control). */
 	freno = 1;
 	aumento = 1;
@@ -44,8 +45,11 @@ export class Controles {
 		});
 		en('keyup', (e) => { if (e.code === 'Tab') this.avisa.tabla(false); const k = TECLAS[e.code]; if (k) this.abajo.delete(k); });
 		en('blur', () => this.soltarTodo());
+		// El primer toque basta para sacar los botones, aunque el aparato diga que tiene mouse.
+		en('touchstart', () => { this.tocado = performance.now(); if (this.activo) this.usa('tactil'); }, { passive: true, capture: true });
 		en('mousedown', (e) => {
-			if (!this.activo || e.target !== this.lienzo) return;
+			// Después de un toque el navegador inventa un clic de mouse: ese no cuenta.
+			if (!this.activo || e.target !== this.lienzo || performance.now() - this.tocado < 1200) return;
 			this.usa('teclado');
 			if (!this.atrapado) this.atrapar();
 			this.arrastra = true;
@@ -85,9 +89,11 @@ export class Controles {
 		this.movio.x += dx;
 		this.movio.y += dy;
 	}
-	/** Mirada con el dedo, en píxeles. */
-	arrastrar(dx: number, dy: number) {
-		const s = 0.0052 * this.ajustes().tactil * this.lentitud() * this.freno;
+	/** Un toque corto cuenta aunque el dedo se levante antes del siguiente tic. */
+	tocar(n: string) { this.toque.add(n); }
+	/** Mirada con el dedo, en píxeles y milisegundos: despacio es fina y con un tirón da media vuelta. */
+	arrastrar(dx: number, dy: number, dt = 16) {
+		const v = Math.hypot(dx, dy) / dt, s = 0.0074 * (1 + Math.min(1, v / 1.4) * 0.9) * this.ajustes().tactil * this.lentitud() * this.freno;
 		this.usa('tactil');
 		this.mirar(dx * s, dy * s);
 	}

@@ -9,7 +9,7 @@
 <ul class="dichos" aria-live="polite">{#each j.dichos as d (d.k)}<li><b>{d.de}</b> {d.que}</li>{/each}</ul>
 {#if j.verFrases}
 	<div class="frases" role="menu" aria-label="Frases">
-		{#each FRASES as f, n}<button role="menuitem" onpointerdown={(e) => { e.stopPropagation(); j.decir(n); }}>{#if j.aparato === 'teclado'}<small>{n + 1}</small>{/if}{f}</button>{/each}
+		{#each FRASES as f, n}<button role="menuitem" onclick={() => j.decir(n)}>{#if j.aparato === 'teclado'}<small>{n + 1}</small>{/if}{f}</button>{/each}
 	</div>
 {/if}
 </div>
