@@ -1,0 +1,131 @@
+// Todos los sonidos se fabrican al abrir: ruido, golpes y tonos sumados a mano. No se descarga nada.
+import { Azar } from '../nucleo/azar';
+
+const FS = 32000;
+type Onda = (t: number, z: Azar) => number;
+const ex = (t: number, k: number) => Math.exp(-t * k);
+const T = Math.PI * 2;
+/** Tono que baja de f0 a f1; k es qué tan rápido. */
+const baja = (t: number, f0: number, f1: number, k: number) => Math.sin(T * (f1 * t + ((f0 - f1) * (1 - Math.exp(-k * t))) / k));
+
+/** Ruido con filtro que se cierra: el cuerpo de un disparo. */
+function ruido(corte: (t: number) => number, env: (t: number) => number): Onda {
+	let a = 0, b = 0;
+	return (t, z) => { const f = Math.min(0.99, corte(t) / FS * T); a += (z.n() * 2 - 1 - a) * f; b += (a - b) * f; return b * env(t); };
+}
+const junta = (...o: Onda[]): Onda => (t, z) => o.reduce((s, f) => s + f(t, z), 0);
+const tras = (d: number, o: Onda): Onda => (t, z) => (t < d ? 0 : o(t - d, z));
+const clic = (f: number, k: number, v: number): Onda => (t) => Math.sin(T * f * t) * ex(t, k) * v;
+
+const RECETAS: Record<string, [number, () => Onda]> = {
+	metralleta: [0.28, () => junta(ruido((t) => 700 + 9000 * ex(t, 60), (t) => ex(t, 26) * 1.5), (t) => baja(t, 230, 62, 55) * ex(t, 24) * 0.85, clic(2400, 160, 0.25), ruido(() => 900, (t) => (1 - ex(t, 60)) * ex(t, 15) * 0.5))],
+	sniper: [0.95, () => junta(ruido((t) => 500 + 12000 * ex(t, 28), (t) => ex(t, 11) * 1.7), (t) => baja(t, 300, 42, 34) * ex(t, 9) * 1.1, clic(3100, 120, 0.4), ruido(() => 520, (t) => (1 - ex(t, 30)) * ex(t, 4.6) * 0.9))],
+	bazuca: [0.8, () => junta(ruido((t) => 350 + 2600 * ex(t, 9), (t) => Math.min(1, t * 90) * ex(t, 7) * 1.4), (t) => baja(t, 170, 46, 18) * ex(t, 9) * 1.1, tras(0.03, ruido((t) => 2600 - 1500 * t, (t) => ex(t, 5) * 0.5)))],
+	explosion: [1.5, () => junta(ruido((t) => 260 + 5200 * ex(t, 12), (t) => ex(t, 5) * 2.1), (t) => baja(t, 125, 27, 9) * ex(t, 4.2) * 1.5, ruido(() => 260, (t) => (1 - ex(t, 14)) * ex(t, 2.6) * 1.8), (t, z) => (z.n() < 0.012 ? z.n() - 0.5 : 0) * ex(t, 3) * 2)],
+	golpe: [0.07, () => junta(clic(1850, 85, 0.6), clic(2780, 120, 0.35))],
+	cabeza: [0.24, () => junta(clic(2350, 26, 0.5), clic(3525, 30, 0.35), clic(4700, 40, 0.2), ruido(() => 7000, (t) => ex(t, 120) * 0.5))],
+	baja: [0.42, () => junta((t) => baja(t, 420, 180, 40) * ex(t, 20) * 0.7, tras(0.06, clic(784, 11, 0.4)), tras(0.06, clic(1568, 15, 0.16)), tras(0.13, clic(1175, 10, 0.4)), tras(0.13, clic(2350, 16, 0.14)))],
+	herida: [0.24, () => junta((t) => baja(t, 190, 70, 30) * ex(t, 16) * 1.1, ruido(() => 700, (t) => ex(t, 24) * 0.9))],
+	muerte: [0.8, () => junta((t) => baja(t, 330, 55, 5) * ex(t, 4.4) * 0.7, (t) => baja(t, 220, 40, 5) * ex(t, 4) * 0.6, ruido(() => 500, (t) => ex(t, 8) * 0.6))],
+	paso: [0.09, () => junta(ruido(() => 900, (t) => ex(t, 60) * 1.1), (t) => baja(t, 120, 60, 60) * ex(t, 50) * 0.4)],
+	salto: [0.16, () => ruido((t) => 700 + 3000 * t, (t) => Math.min(1, t * 60) * ex(t, 20) * 0.7)],
+	caida: [0.2, () => junta((t) => baja(t, 130, 48, 40) * ex(t, 24) * 0.9, ruido(() => 800, (t) => ex(t, 32) * 0.7))],
+	barrida: [0.5, () => ruido((t) => 1900 - 1500 * t, (t) => Math.min(1, t * 30) * ex(t, 5.5) * 0.7)],
+	trampolin: [0.45, () => junta((t) => Math.sin(T * (180 * t + 700 * t * t) + Math.sin(T * 26 * t) * 1.4) * ex(t, 6) * 0.6)],
+	sacar: [0.16, () => junta(tras(0.02, ruido(() => 3800, (t) => ex(t, 70) * 0.9)), tras(0.09, ruido(() => 5200, (t) => ex(t, 110) * 0.9)), tras(0.09, clic(900, 90, 0.3)))],
+	saleCargador: [0.14, () => junta(ruido(() => 4200, (t) => ex(t, 80) * 1), clic(640, 60, 0.35), tras(0.05, ruido(() => 2400, (t) => ex(t, 60) * 0.5)))],
+	entraCargador: [0.16, () => junta(clic(420, 50, 0.5), ruido(() => 3600, (t) => ex(t, 60) * 1.2), tras(0.045, junta(clic(1150, 90, 0.35), ruido(() => 6000, (t) => ex(t, 110) * 0.9))))],
+	cerrojo: [0.24, () => junta(ruido(() => 5200, (t) => ex(t, 90) * 0.8), clic(1300, 90, 0.3), tras(0.12, junta(ruido(() => 4200, (t) => ex(t, 70) * 1), clic(820, 60, 0.35))))],
+	vacio: [0.06, () => junta(clic(1500, 130, 0.4), ruido(() => 6000, (t) => ex(t, 160) * 0.4))],
+	rebote: [0.1, () => junta(ruido(() => 3000, (t) => ex(t, 55) * 0.9), clic(520, 60, 0.3))],
+	aparece: [0.5, () => junta((t) => Math.sin(T * (280 * t + 620 * t * t)) * Math.min(1, t * 30) * ex(t, 7) * 0.4, tras(0.12, clic(1320, 14, 0.2)))],
+	boton: [0.07, () => clic(720, 60, 0.35)],
+	racha: [0.7, () => junta(...[523, 659, 784, 1047].map((f, i) => tras(i * 0.07, junta(clic(f, 9, 0.3), clic(f * 2, 14, 0.1)))))],
+	fin: [1.4, () => junta(...[392, 523, 659, 784, 1047].map((f, i) => tras(i * 0.11, junta(clic(f, 4, 0.24), clic(f * 1.5, 6, 0.1)))))],
+	tambor: [0.3, () => junta((t) => baja(t, 210, 78, 26) * ex(t, 13) * 0.9, ruido(() => 1600, (t) => ex(t, 90) * 0.5))],
+	repique: [0.14, () => junta((t) => baja(t, 480, 300, 50) * ex(t, 34) * 0.7, ruido(() => 3600, (t) => ex(t, 120) * 0.5))]
+};
+export type Sonido = keyof typeof RECETAS;
+
+/** Fabrica una onda. Va aparte para poder revisarla en las pruebas sin parlantes. */
+export function fabricar(n: string, semilla = 1): Float32Array {
+	const [dura, f] = RECETAS[n], o = f(), z = new Azar(semilla), d = new Float32Array(Math.floor(dura * FS));
+	let pico = 0;
+	for (let i = 0; i < d.length; i++) { const v = Math.tanh(o(i / FS, z) * 1.5); d[i] = v; pico = Math.max(pico, Math.abs(v)); }
+	const fin = 0.01 * FS;
+	for (let i = 0; i < d.length; i++) d[i] = (d[i] / (pico || 1)) * 0.9 * Math.min(1, (d.length - i) / fin);
+	return d;
+}
+export const SONIDOS = Object.keys(RECETAS);
+
+let ctx: AudioContext | null = null, sale: GainNode, musica: GainNode;
+const listos = new Map<string, AudioBuffer>();
+let volumen = 0.7, volMusica = 0.35;
+const oido = { x: 0, y: 0, z: 0, giro: 0 };
+
+/** Los navegadores solo dejan sonar después de un clic o un toque. */
+export function despertar() {
+	try {
+		if (!ctx) {
+			ctx = new AudioContext();
+			sale = ctx.createGain();
+			musica = ctx.createGain();
+			const c = ctx.createDynamicsCompressor();
+			c.threshold.value = -14; c.ratio.value = 5; c.attack.value = 0.002; c.release.value = 0.12;
+			sale.connect(c); musica.connect(c); c.connect(ctx.destination);
+			ponerVolumen(volumen, volMusica);
+			// Primero lo que suena al primer tiro; el resto, de a poco.
+			const l = [...SONIDOS];
+			const sigue = () => { const n = l.shift(); if (!n) return; bufer(n); setTimeout(sigue, 4); };
+			bufer('metralleta');
+			sigue();
+		}
+		void ctx.resume().catch(() => {});
+	} catch { ctx = null; }
+}
+export function ponerVolumen(v: number, m: number) { volumen = v; volMusica = m; if (ctx) { sale.gain.value = v * v; musica.gain.value = m * m; } }
+export const dormir = () => void ctx?.suspend().catch(() => {});
+
+function bufer(n: string): AudioBuffer {
+	let b = listos.get(n);
+	if (!b) { const d = fabricar(n); b = ctx!.createBuffer(1, d.length, FS); b.getChannelData(0).set(d); listos.set(n, b); }
+	return b;
+}
+export function oir(x: number, y: number, z: number, giro: number) { oido.x = x; oido.y = y; oido.z = z; oido.giro = giro; }
+
+export function sonar(n: string, v = 1, donde?: { x: number; y: number; z: number }, tono = 1, cuando = 0, alMusica = false) {
+	if (!ctx || ctx.state !== 'running' || (!volumen && !alMusica)) return;
+	let pan = 0, corte = 0;
+	if (donde) {
+		const dx = donde.x - oido.x, dy = donde.y - oido.y, dz = donde.z - oido.z, d = Math.hypot(dx, dy, dz);
+		v *= 1 / (1 + (d / 9) ** 1.5);
+		if (v < 0.006) return;
+		if (d > 0.5) pan = ((dx * Math.cos(oido.giro) - dz * Math.sin(oido.giro)) / d) * 0.8;
+		corte = d;
+	}
+	const s = ctx.createBufferSource(), g = ctx.createGain(), p = ctx.createStereoPanner();
+	s.buffer = bufer(n);
+	s.playbackRate.value = tono * (0.96 + Math.random() * 0.08);
+	g.gain.value = v;
+	p.pan.value = pan;
+	let u: AudioNode = s;
+	// Lejos se pierde el brillo.
+	if (corte > 8) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = Math.max(700, 14000 / (1 + corte / 9)); u.connect(f); u = f; }
+	u.connect(g).connect(p).connect(alMusica ? musica : sale);
+	s.start(cuando);
+}
+
+// Tamborera del menú y del final: un patrón nuestro de dieciséis golpes.
+let paso = 0, sigue = 0;
+const GRAVE = 'x..x..x...x.x...', AGUDO = '..x.xx.x..x..xx.';
+export function tamborera(fuerza: number) {
+	if (!ctx || ctx.state !== 'running' || !volMusica) return;
+	if (sigue < ctx.currentTime - 0.3) sigue = ctx.currentTime + 0.05;
+	while (sigue < ctx.currentTime + 0.12) {
+		const i = paso % 16;
+		if (GRAVE[i] === 'x') sonar('tambor', 0.7 * fuerza, undefined, i === 10 ? 1.3 : 1, sigue, true);
+		if (AGUDO[i] === 'x') sonar('repique', 0.4 * fuerza, undefined, i % 3 ? 1 : 1.25, sigue, true);
+		sigue += 60 / 118 / 4;
+		paso++;
+	}
+}

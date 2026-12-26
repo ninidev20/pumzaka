@@ -1,0 +1,422 @@
+// Une todo: el reloj, la partida, los controles, el sonido y lo que muestra la interfaz.
+import { Bot, NIVELES } from '../nucleo/bot';
+import { Caminos } from '../nucleo/caminos';
+import { ARMAS, DT, NOMBRES, VIDA, type TipoArma } from '../nucleo/datos';
+import { Mundo } from '../nucleo/mapa';
+import { MAPAS } from '../nucleo/mapas';
+import { altoOjos, apertura, armaDe, avanzar, contraCuerpo, crearPartida, meter, rumbo, tabla, TODOS, type Entrada, type Jugador, type Partida } from '../nucleo/partida';
+import { giroCorto, hacia, mezclar, topar } from '../motor/mates';
+import { detalles, lejania } from '../motor/modelos';
+import { Pintor, type Camara } from '../motor/pintor';
+import { cargarAjustes, guardarAjustes, type Ajustes } from './ajustes';
+import { Ajuste, calidadInicial, ESCALAS, resolucion, TOPES } from './calidad';
+import { Controles, type Aparato } from './controles';
+import { BORDES, Escenario } from './escenario';
+import { despertar, dormir, oir, ponerVolumen, sonar, tamborera } from './sonido';
+import luzPatio from '../arte/luz-patio.webp';
+
+const LUCES: Record<string, string> = { patio: luzPatio };
+export type Pantalla = 'cargando' | 'menu' | 'jugando' | 'pausa' | 'fin' | 'error';
+export interface Fila { id: number; nombre: string; bajas: number; muertes: number; yo: boolean; aspecto: number; bot: boolean }
+const SERIES = ['', '', 'Doble pum', 'Triple pum', '¡PUMZAKA!'];
+
+export class Juego {
+	pantalla = $state<Pantalla>('cargando');
+	aviso = $state('');
+	aparato = $state<Aparato>('teclado');
+	ajustes = $state<Ajustes>(cargarAjustes());
+	hud = $state({
+		vida: 100, balas: 0, cargador: 1, arma: 0, armas: [] as TipoArma[], recarga: 0, bajas: 0, puesto: 1, meta: 25, queda: 0, mejor: 0,
+		cruz: 8, mira: 0, lupa: false, objetivo: '', muerto: false, vuelve: 0, verdugo: '', con: '', baile: false, celebra: false, protegido: false, agachado: false
+	});
+	feed = $state<{ k: number; de: string; a: string; arma: string; cabeza: boolean; mio: boolean; mia: boolean }[]>([]);
+	golpes = $state<{ k: number; cabeza: boolean; mata: boolean }[]>([]);
+	numeros = $state<{ k: number; n: number; x: number; y: number; cabeza: boolean }[]>([]);
+	heridas = $state<{ k: number; giro: number }[]>([]);
+	cartel = $state<{ k: number; titulo: string; sub: string } | null>(null);
+	verTabla = $state(false);
+	filas = $state<Fila[]>([]);
+	medida = $state({ listo: 0, tiro: 0, fps: 0, escala: 1 });
+	pistas = $state(true);
+
+	readonly controles: Controles;
+	private pintor!: Pintor;
+	private esc!: Escenario;
+	private p!: Partida;
+	private caminos!: Caminos;
+	private bots: Bot[] = [];
+	private yo: Jugador | null = null;
+	private antes = 0;
+	private acumulado = 0;
+	private k = 0;
+	private cuadro = 0;
+	private ajuste = new Ajuste();
+	private nivel: 'alta' | 'media' | 'baja' = 'media';
+	private cam: Camara = { x: 0, y: 2, z: 8, giro: 0, alza: 0, ladeo: 0, fov: 1.1 };
+	/** Retroceso pendiente de sentir y el que hay que devolver. */
+	private empujeA = 0; private empujeG = 0; private devuelve = 0; private sinTirar = 9;
+	private ojos = 1.6; private saltoCam = 0; private ladeo = 0; private aumento = 1;
+	private tercera = 0;
+	private serie = 0; private ultimaBaja = -99;
+	private origenes: { k: number; x: number; z: number; t: number }[] = [];
+	private inicioJugar = 0;
+	private semilla = (Date.now() & 0xffffff) | 1;
+	private verdugo = 0;
+	private listo = false;
+	private tiempoMenu = 0;
+	private gl!: WebGLRenderingContext;
+
+	constructor(private lienzo: HTMLCanvasElement) {
+		this.controles = new Controles(lienzo, () => this.ajustes, {
+			suelta: () => { if (this.pantalla === 'jugando') this.pausar(); },
+			pausa: () => (this.pantalla === 'jugando' ? this.pausar() : this.pantalla === 'pausa' ? this.seguir() : undefined),
+			tabla: (v) => { this.verTabla = v; if (v) this.hacerTabla(); },
+			aparato: (a) => (this.aparato = a)
+		});
+		if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) this.controles.usa('tactil');
+		const gl = lienzo.getContext('webgl', { alpha: false, antialias: true, powerPreference: 'high-performance', stencil: false }) as WebGLRenderingContext | null;
+		if (!gl) { this.pantalla = 'error'; this.aviso = 'Este navegador no tiene WebGL encendido, y Pumzaka lo necesita para dibujar.'; return; }
+		this.gl = gl;
+		lienzo.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.pantalla = 'error'; this.aviso = 'La tarjeta de video se reinició. Recarga la página para seguir.'; });
+		const info = gl.getExtension('WEBGL_debug_renderer_info'), gpu = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+		this.nivel = calidadInicial(gpu, this.aparato === 'tactil', navigator.hardwareConcurrency || 4);
+		this.pintor = new Pintor(gl);
+		this.esc = new Escenario(this.pintor);
+		this.ponerMapa('patio');
+		this.nuevaVitrina();
+		document.addEventListener('visibilitychange', () => { if (document.hidden) { if (this.pantalla === 'jugando') this.pausar(); dormir(); } else if (this.pantalla !== 'cargando') this.antes = 0; });
+		this.aplicar();
+		requestAnimationFrame((t) => this.vuelta(t));
+	}
+
+	private ponerMapa(id: string) {
+		const m = new Mundo(MAPAS[id]());
+		this.pintor.ponerMapa(m);
+		this.caminos = new Caminos(m);
+		const img = new Image();
+		img.onload = () => this.pintor.ponerLuz(img);
+		img.src = LUCES[id];
+		// La ciudad y los adornos llegan un instante después del primer cuadro.
+		setTimeout(() => { this.pintor.extra = this.pintor.malla(detalles()); this.pintor.fondo = this.pintor.malla(lejania()); }, 30);
+	}
+
+	/** El menú: tú al frente y, detrás, bots que ya están peleando. */
+	private nuevaVitrina() {
+		this.p = crearPartida(this.caminos.mundo, { ...TODOS, meta: 9999, segundos: 1e9 }, this.semilla++);
+		this.esc.limpiar();
+		this.bots = [];
+		for (let i = 0; i < 6; i++) this.meterBot(i + 1);
+		const v = meter(this.p, '', false, this.ajustes.aspecto);
+		this.p.jugadores.pop();
+		Object.assign(v, { x: 1.3, y: 0, z: 2.5, giro: Math.PI + 0.3, alza: 0, vivo: true, protegido: 0, suelo: true });
+		this.esc.vitrina = v;
+		this.yo = null;
+	}
+	private meterBot(i: number, dif: Ajustes['dificultad'] = 'normal') {
+		const usados = this.p.jugadores.map((j) => j.nombre), z = this.p.azar;
+		const j = meter(this.p, z.de(NOMBRES.filter((n) => !usados.includes(n))), true, i % 8);
+		// Mezcla: casi todos del nivel escogido y alguno distinto, para que no se sientan clones.
+		const orden = ['suave', 'normal', 'bravo'] as const, n = topar(orden.indexOf(dif) + (i % 4 === 3 ? -1 : 0), 0, 2);
+		this.bots.push(new Bot(j.id, NIVELES[orden[n]], this.semilla * 31 + i));
+	}
+
+	jugar() {
+		despertar();
+		this.inicioJugar = performance.now();
+		this.medida.tiro = 0;
+		this.p = crearPartida(this.caminos.mundo, TODOS, this.semilla++);
+		this.esc.limpiar();
+		this.esc.vitrina = null;
+		this.bots = [];
+		this.yo = meter(this.p, this.ajustes.nombre.trim() || 'Tú', false, this.ajustes.aspecto);
+		for (let i = 0; i < 7; i++) this.meterBot((this.ajustes.aspecto + 1 + i) % 8 === this.ajustes.aspecto ? i + 2 : this.ajustes.aspecto + 1 + i, this.ajustes.dificultad);
+		this.feed = []; this.golpes = []; this.numeros = []; this.heridas = []; this.cartel = null; this.origenes = [];
+		this.serie = 0; this.verdugo = 0; this.verTabla = false; this.tercera = 0;
+		this.mirarComo(this.yo);
+		this.acumulado = 0;
+		this.pantalla = 'jugando';
+		this.controles.activo = true;
+		this.controles.soltarTodo();
+		this.controles.atrapar();
+		sonar('aparece', 0.6);
+	}
+	private mirarComo(j: Jugador) { this.controles.giro = j.giro; this.controles.alza = 0; this.empujeA = this.empujeG = this.devuelve = 0; this.ojos = altoOjos(j); }
+	pausar() { if (this.pantalla !== 'jugando') return; this.pantalla = 'pausa'; this.controles.activo = false; this.controles.soltar(); this.controles.soltarTodo(); this.hacerTabla(); }
+	seguir() { this.pantalla = 'jugando'; this.controles.activo = true; this.controles.atrapar(); this.antes = 0; despertar(); }
+	salir() { this.pantalla = 'menu'; this.controles.activo = false; this.controles.soltar(); this.nuevaVitrina(); }
+	aplicar() {
+		const a = this.ajustes;
+		guardarAjustes($state.snapshot(a));
+		ponerVolumen(a.volumen, a.musica);
+		if (!this.esc) return;
+		this.esc.borde = BORDES[a.enemigo];
+		this.esc.calma = a.calma;
+		if (this.esc.vitrina && this.esc.vitrina.aspecto !== a.aspecto) this.esc.vitrina.aspecto = a.aspecto;
+		this.ajuste = new Ajuste();
+	}
+	saludar() { const v = this.esc.vitrina; if (v) { v.baile = v.baile > 0 ? 0 : 0.01; despertar(); } }
+
+	private medidas() {
+		const l = this.lienzo, w = l.clientWidth, h = l.clientHeight, q = this.ajustes.calidad === 'auto' ? this.nivel : this.ajustes.calidad, t = TOPES[q];
+		const s = resolucion(devicePixelRatio, w, h, t, this.ajustes.calidad === 'auto' ? ESCALAS[this.ajuste.paso] : 1), a = Math.max(1, Math.round(w * s)), b = Math.max(1, Math.round(h * s));
+		if (l.width !== a || l.height !== b) { l.width = a; l.height = b; }
+		this.pintor.ancho = a;
+		this.pintor.alto = b;
+		this.esc.chispas.cuanto = t.chispas;
+		this.medida.escala = Math.round(s * 100) / 100;
+	}
+
+	private vuelta(ahora: number) {
+		if (this.pantalla === 'error') return;
+		requestAnimationFrame((t) => this.vuelta(t));
+		const dt = this.antes ? Math.min(0.1, (ahora - this.antes) / 1000) : 1 / 60;
+		this.antes = ahora;
+		this.cuadro++;
+		if (this.cuadro % 12 === 1) this.medidas();
+		const pausa = this.pantalla === 'pausa';
+		if (!pausa && this.ajuste.cuadro(dt, 45)) this.medidas();
+		if (this.cuadro % 60 === 0) this.medida.fps = Math.round(this.ajuste.fps);
+		if (!pausa) this.pasar(dt);
+		this.dibujar(pausa ? 0 : dt);
+		if (!this.listo) {
+			this.listo = true;
+			this.medida.listo = performance.now();
+			performance.mark('pumzaka:listo');
+			this.pantalla = 'menu';
+		}
+	}
+
+	private pasar(dt: number) {
+		const yo = this.yo, c = this.controles;
+		let e: Entrada | null = null;
+		if (yo) {
+			this.ayudar(yo, dt);
+			e = c.leer(dt, yo.arma, yo.armas.length);
+			if (this.aparato === 'tactil' && this.ajustes.solo && this.hud.objetivo && yo.vivo && yo.armas[yo.arma] !== 'bazuca' && (yo.armas[yo.arma] !== 'sniper' || yo.mira > 0.96)) e.disparar = true;
+		}
+		this.acumulado = Math.min(this.acumulado + dt, 0.1);
+		while (this.acumulado >= DT) {
+			this.acumulado -= DT;
+			this.esc.recordar(this.p);
+			const m = new Map<number, Entrada>();
+			for (const b of this.bots) m.set(b.id, b.decidir(this.p, this.caminos));
+			if (yo && e) { m.set(yo.id, e); }
+			avanzar(this.p, m);
+			if (yo) c.usado();
+			this.esc.eventos(this.p, yo?.id ?? -1, this.cam);
+			this.contar();
+			if (e) { e.arma = -1; e.recargar = false; e.bailar = false; }
+			if (this.p.fin && this.pantalla === 'jugando') { this.terminar(); break; }
+		}
+		this.k = this.acumulado / DT;
+		this.esc.mover(this.p, this.p.fin ? 1 : this.k, dt, yo?.id ?? -1, (_q, v, id) => sonar('paso', id === yo?.id ? 0.16 : 0.5, id === yo?.id ? undefined : v));
+		if (yo) this.retroceder(yo, dt);
+		if (this.pantalla === 'menu' || this.pantalla === 'fin') tamborera(this.pantalla === 'fin' ? 1 : 0.7);
+		const v = this.esc.vitrina;
+		if (v) { this.tiempoMenu += dt; if (v.baile > 0) v.baile += dt; }
+	}
+
+	/** Dedos y control: la mirada se frena sobre un enemigo y lo sigue un poquito. */
+	private seguido: { id: number; g: number; a: number } | null = null;
+	private ayudar(yo: Jugador, _dt: number) {
+		const c = this.controles;
+		c.freno = 1;
+		if (this.aparato === 'teclado' || !yo.vivo) { this.seguido = null; return; }
+		let mejor: { id: number; g: number; a: number } | null = null, cerca = 0.11;
+		const oy = yo.y + this.ojos;
+		for (const j of this.p.jugadores) {
+			if (j === yo || !j.vivo) continue;
+			const dx = j.x - yo.x, dy = j.y + j.alto * 0.66 - oy, dz = j.z - yo.z, h = Math.hypot(dx, dz);
+			if (h > 45) continue;
+			const g = Math.atan2(-dx, -dz), a = Math.atan2(dy, h), d = Math.hypot(giroCorto(g - c.giro), a - c.alza);
+			if (d < cerca && this.p.mundo.ve(yo.x, oy, yo.z, j.x, j.y + j.alto * 0.66, j.z)) { cerca = d; mejor = { id: j.id, g, a }; }
+		}
+		if (mejor) {
+			c.freno = 0.5 + cerca * 3;
+			if (this.seguido?.id === mejor.id) { const f = this.aparato === 'tactil' ? 0.42 : 0.34; c.giro += topar(giroCorto(mejor.g - this.seguido.g) * f, -0.05, 0.05); c.alza += topar((mejor.a - this.seguido.a) * f, -0.03, 0.03); }
+		}
+		this.seguido = mejor;
+	}
+
+	private retroceder(yo: Jugador, dt: number) {
+		const c = this.controles;
+		const k = 1 - Math.exp(-dt * 38), a = this.empujeA * k, g = this.empujeG * k;
+		this.empujeA -= a; this.empujeG -= g;
+		c.alza = topar(c.alza + a, -1.54, 1.54);
+		c.giro += g;
+		this.devuelve += a;
+		// Si la persona ya bajó la mira por su cuenta, eso no se le devuelve dos veces.
+		if (c.movio.y > 0) this.devuelve = Math.max(0, this.devuelve - c.movio.y);
+		this.sinTirar += dt;
+		if (this.sinTirar > 0.11) { const v = this.devuelve * (1 - Math.exp(-dt * 8)); this.devuelve -= v; c.alza -= v; }
+		this.esc.moverManos(yo, dt, c.movio.x, c.movio.y);
+		c.movio.x = c.movio.y = 0;
+	}
+
+	/** Lo que pasó en este tic, para la pantalla y los parlantes. */
+	private contar() {
+		const yo = this.yo, p = this.p, n = (id: number) => (id === yo?.id ? 'Tú' : (p.jugadores.find((j) => j.id === id)?.nombre ?? '')), en = (id: number) => { const j = p.jugadores.find((q) => q.id === id); return j && id !== yo?.id ? { x: j.x, y: j.y + 1, z: j.z } : undefined; };
+		const lejano = yo ? 1 : 0.3;
+		for (const e of p.eventos) switch (e.tipo) {
+			case 'disparo':
+				sonar(e.arma, (e.id === yo?.id ? 0.55 : 0.95) * lejano, e.id === yo?.id ? undefined : e);
+				if (e.id === yo?.id) {
+					const a = ARMAS[e.arma], q = yo.mira;
+					this.empujeA += a.patada.sube * (1 - q * 0.3) * (this.ajustes.calma ? 0.7 : 1);
+					this.empujeG += (Math.random() * 2 - 1) * a.patada.lado;
+					this.sinTirar = 0;
+					this.esc.patear(e.arma);
+					if (e.arma === 'sniper') { setTimeout(() => sonar('cerrojo', 0.35), 330); }
+					if (!this.medida.tiro) { this.medida.tiro = Math.round(performance.now() - this.inicioJugar); performance.mark('pumzaka:primer-tiro'); }
+				} else if (e.toca === 'mapa' && yo && Math.random() < 0.4) sonar('rebote', 0.4, { x: e.hx, y: e.hy, z: e.hz });
+				break;
+			case 'golpe':
+				if (!yo) break;
+				if (e.de === yo.id && e.a !== yo.id) {
+					sonar(e.cabeza ? 'cabeza' : 'golpe', e.cabeza ? 0.5 : 0.42);
+					this.echar('golpes', { k: this.k0++, cabeza: e.cabeza, mata: e.mata }, 3, 260);
+					if (this.ajustes.verNumeros) { const q = this.proyectar(e.x, e.y + 0.2, e.z); if (q) this.echar('numeros', { k: this.k0++, n: e.dano, x: q[0], y: q[1], cabeza: e.cabeza }, 8, 700); }
+				} else if (e.a === yo.id) {
+					sonar('herida', 0.6);
+					this.esc.sacude = Math.min(1, this.esc.sacude + e.dano / 170);
+					const d = p.jugadores.find((j) => j.id === e.de);
+					if (d && d !== yo) { const k = this.k0++; this.origenes = [...this.origenes.slice(-3), { k, x: d.x, z: d.z, t: 1.1 }]; }
+				}
+				break;
+			case 'baja': {
+				if (!yo) break;
+				this.echar('feed', { k: this.k0++, de: n(e.de), a: n(e.a), arma: e.arma, cabeza: e.cabeza, mio: e.de === yo.id, mia: e.a === yo.id }, 4, 5200);
+				if (e.de === yo.id && e.a !== yo.id) {
+					sonar('baja', 0.6);
+					this.serie = p.t * DT - this.ultimaBaja < 4.2 ? Math.min(4, this.serie + 1) : 1;
+					this.ultimaBaja = p.t * DT;
+					if (this.serie >= 2) sonar('racha', 0.4, undefined, 0.84 + this.serie * 0.08);
+					const titulo = this.serie >= 2 ? SERIES[this.serie] : e.cabeza ? 'A la cabeza' : '';
+					this.cartel = { k: this.k0++, titulo, sub: n(e.a) + (e.arma === 'agua' ? ' cayó al agua' : e.lejos > 28 ? ` a ${Math.round(e.lejos)} m` : '') };
+					const k = this.cartel.k;
+					setTimeout(() => { if (this.cartel?.k === k) this.cartel = null; }, 1900);
+				}
+				if (e.a === yo.id) { this.verdugo = e.de === yo.id ? 0 : e.de; this.hud.verdugo = e.de === yo.id ? '' : n(e.de); this.hud.con = e.arma; this.serie = 0; sonar('muerte', 0.6); }
+				break;
+			}
+			case 'explosion': sonar('explosion', 1.15 * lejano, e); break;
+			case 'recarga': if (e.id === yo?.id) { const d = armaDe(yo).recarga * 1000; sonar('saleCargador', 0.4); setTimeout(() => this.yo?.recarga && sonar('entraCargador', 0.45), d * 0.64); setTimeout(() => this.yo?.recarga && sonar('sacar', 0.35), d * 0.85); } break;
+			case 'saca': if (e.id === yo?.id) sonar('sacar', 0.35); break;
+			case 'vacio': if (e.id === yo?.id) sonar('vacio', 0.35); break;
+			case 'salto': case 'barrida': case 'trampolin': sonar(e.tipo, e.id === yo?.id ? 0.24 : 0.5 * lejano, en(e.id)); break;
+			case 'cae': if (e.fuerza > 6) sonar('caida', Math.min(0.5, e.fuerza / 30) * lejano, en(e.id)); break;
+			case 'aparece': if (e.id === yo?.id) { this.mirarComo(yo); this.verdugo = 0; sonar('aparece', 0.4); } break;
+			case 'baila': if (e.id === yo?.id) this.tercera = Math.max(this.tercera, 0.01); break;
+		}
+	}
+	private k0 = 1;
+	private echar<K extends 'feed' | 'golpes' | 'numeros'>(l: K, v: Juego[K][number], tope: number, ms: number) {
+		(this as unknown as Record<string, { k: number }[]>)[l] = [...(this[l] as { k: number }[]).slice(-(tope - 1)), v];
+		setTimeout(() => ((this as unknown as Record<string, { k: number }[]>)[l] = (this[l] as { k: number }[]).filter((q) => q.k !== v.k)), ms);
+	}
+	private proyectar(x: number, y: number, z: number): [number, number] | null {
+		const c = this.cam, dx = x - c.x, dy = y - c.y, dz = z - c.z, s = Math.sin(c.giro), k = Math.cos(c.giro), sa = Math.sin(c.alza), ca = Math.cos(c.alza);
+		const der = dx * k - dz * s, f = -dx * s - dz * k, arr = dy * ca - f * sa, prof = f * ca + dy * sa;
+		if (prof < 0.1) return null;
+		const t = Math.tan(c.fov / 2), a = this.lienzo.clientWidth / this.lienzo.clientHeight;
+		return [50 + (der / prof / t / a) * 50, 50 - (arr / prof / t) * 50];
+	}
+
+	private hacerTabla() { this.filas = tabla(this.p).map((j) => ({ id: j.id, nombre: j === this.yo ? `${j.nombre}` : j.nombre, bajas: j.bajas, muertes: j.muertes, yo: j === this.yo, aspecto: j.aspecto, bot: j.bot })); }
+
+	private terminar() {
+		this.hacerTabla();
+		this.pantalla = 'fin';
+		this.controles.activo = false;
+		this.controles.soltar();
+		this.controles.soltarTodo();
+		sonar('fin', 0.6);
+		// Podio: los tres primeros, bailando frente al bus.
+		const t = tabla(this.p).slice(0, 3);
+		this.p.jugadores.forEach((j) => { if (!t.includes(j)) { j.vivo = false; j.y = -50; this.esc.vista(j).caido = -1; } });
+		t.forEach((j, i) => { Object.assign(j, { vivo: true, x: [0, -1.5, 1.5][i], y: 0, z: [2.8, 2.3, 2.3][i], vx: 0, vy: 0, vz: 0, giro: Math.PI, alza: 0, baile: 0.1 + i * 0.4, suelo: true, barre: 0, alto: 1.8, protegido: 0 }); const v = this.esc.vista(j); Object.assign(v, { ax: j.x, ay: j.y, az: j.z, ag: j.giro, aa: 0, caido: -1 }); });
+		this.podio = t;
+		this.p.cohetes = [];
+		this.tiempoMenu = 0;
+	}
+	private podio: Jugador[] = [];
+
+	private dibujar(dt: number) {
+		const yo = this.yo, c = this.cam, retrato = this.lienzo.clientHeight > this.lienzo.clientWidth;
+		let propia = false, gris = 0;
+		if (this.pantalla === 'fin') {
+			for (const j of this.podio) j.baile += dt;
+			this.tiempoMenu += dt;
+			const g = Math.sin(this.tiempoMenu * 0.35) * 0.3, r = retrato ? 7.4 : 5.4;
+			Object.assign(c, { x: Math.sin(g) * r, y: 1.55, z: 2.5 + Math.cos(g) * r, giro: g, alza: retrato ? -0.12 : -0.04, ladeo: 0, fov: 0.85 });
+		} else if (!yo) {
+			// Menú: tú al frente; el nombre y los botones quedan a la izquierda, o arriba y abajo en vertical.
+			const g = Math.sin(this.tiempoMenu * 0.22) * 0.05;
+			if (retrato) Object.assign(c, { x: 1.3 + g * 3, y: 1.35, z: 6.9, giro: g, alza: -0.05, ladeo: 0, fov: 0.82 });
+			else Object.assign(c, { x: 0.15 + g * 3, y: 1.3, z: 6, giro: 0.06 + g, alza: -0.03, ladeo: 0, fov: 0.72 });
+		} else {
+			const v = this.esc.vista(yo), a = this.ajustes, h = this.hud;
+			this.tercera = topar(this.tercera + (yo.vivo && yo.baile > 0 ? dt * 3.4 : -dt * 4.5), 0, 1);
+			this.ojos = hacia(this.ojos, altoOjos(yo), 17, dt);
+			// Subir un escalón no da un brinco en la vista.
+			const w = topar(Math.abs(v.y - this.saltoCam) > 1 ? 1 : 1 - Math.exp(-dt * 26), 0, 1);
+			this.saltoCam = yo.suelo ? mezclar(this.saltoCam, v.y, w) : v.y;
+			const base = 2 * Math.atan(Math.tan((a.campo * Math.PI) / 360) / Math.max(1.35, Math.min(2.1, this.lienzo.clientWidth / this.lienzo.clientHeight))), arma = armaDe(yo), z = this.esc.manos.mira;
+			this.aumento = 1 + (arma.aumento - 1) * z;
+			this.controles.aumento = this.aumento;
+			const veloz = topar((Math.hypot(yo.vx, yo.vz) - 8) / 8, 0, 1) * 0.09;
+			const fov = 2 * Math.atan(Math.tan((base * (1 + veloz)) / 2) / this.aumento), s = a.calma ? 0.25 : 1;
+			const lado = yo.vx * Math.cos(yo.giro) - yo.vz * Math.sin(yo.giro);
+			this.ladeo = hacia(this.ladeo, -lado * 0.0022 * s + (yo.barre > 0 ? 0.045 * s : 0), 9, dt);
+			if (yo.vivo) {
+				const k = this.tercera * this.tercera * (3 - 2 * this.tercera), ts = this.esc.sacude * this.esc.sacude * 0.05 * s, t = this.esc.t * 34;
+				const m = this.esc.manos, vaiven = Math.sin(m.fase * 2) * 0.012 * m.corre * (1 - z) * s;
+				const gi = this.controles.giro + Math.sin(t * 1.1) * ts, al = this.controles.alza + Math.sin(t * 1.37 + 1) * ts - m.cae * 0.02 * s;
+				const y = this.saltoCam + this.ojos + vaiven - m.cae * 0.09;
+				if (k > 0) {
+					// Al bailar, la cámara sale y rodea; si celebras, baja a mirar también a la víctima.
+					const g = this.controles.giro + Math.PI * 0.8 * k + yo.baile * 0.3, R = 3.5 * k, ty = this.saltoCam + (yo.celebra ? 0.95 : 1.15), al2 = yo.celebra ? -0.34 : -0.14;
+					const dx = Math.sin(g) * Math.cos(al2), dy = -Math.sin(al2), dz = Math.cos(g) * Math.cos(al2), q = this.p.mundo.rayo(v.x, ty, v.z, dx, dy, dz, R + 0.3), r = Math.min(R, q ? q.d - 0.3 : R);
+					Object.assign(c, { x: v.x + dx * r, y: mezclar(y, ty + dy * r, k), z: v.z + dz * r, giro: g, alza: mezclar(al, al2, k), ladeo: 0, fov: mezclar(fov, 0.95, k) });
+				} else Object.assign(c, { x: v.x, y, z: v.z, giro: gi, alza: al, ladeo: this.ladeo + Math.sin(t * 0.9) * ts, fov });
+				propia = k < 0.12;
+			} else {
+				// Caído: la cámara se aleja y voltea a ver quién fue.
+				const q = this.p.jugadores.find((j) => j.id === this.verdugo), d = v.donde, t = topar(1 - yo.vuelve / 2.2, 0, 1);
+				gris = topar(t * 4, 0, 0.75);
+				const ox = d[0], oy = Math.max(d[1], -1) + 1.3 + t * 1.2, oz = d[2];
+				let g = this.controles.giro;
+				if (q) { const w2 = this.esc.vista(q); g = Math.atan2(-(w2.x - ox), -(w2.z - oz)); this.controles.giro += giroCorto(g - this.controles.giro) * (1 - Math.exp(-dt * 5)); g = this.controles.giro; }
+				const r = 2.6 * Math.min(1, t * 3), hit = this.p.mundo.rayo(ox, oy, oz, Math.sin(g), 0.15, Math.cos(g), r + 0.3), rr = Math.min(r, hit ? Math.max(0, hit.d - 0.3) : r);
+				Object.assign(c, { x: ox + Math.sin(g) * rr, y: oy + rr * 0.15, z: oz + Math.cos(g) * rr, giro: g, alza: -0.16, ladeo: 0, fov: base });
+				this.tercera = 0;
+				this.controles.alza = 0;
+			}
+			this.mirarQue(yo, propia);
+			// Interfaz.
+			const alto = this.lienzo.clientHeight, dentro = armaDe(yo);
+			h.vida = Math.ceil(yo.vida); h.balas = yo.balas[yo.arma]; h.cargador = dentro.cargador; h.arma = yo.arma; if (h.armas.length !== yo.armas.length || h.armas.some((q, i) => q !== yo.armas[i])) h.armas = [...yo.armas];
+			h.recarga = yo.recarga > 0 ? 1 - yo.recarga / dentro.recarga : 0; h.bajas = yo.bajas; h.meta = this.p.reglas.meta; h.queda = Math.ceil(this.p.queda);
+			h.cruz = Math.round((Math.tan(apertura(yo)) / Math.tan(c.fov / 2)) * alto * 0.5 * 10) / 10; h.mira = Math.round(z * 20) / 20; h.lupa = yo.vivo && yo.armas[yo.arma] === 'sniper' && z > 0.82;
+			h.muerto = !yo.vivo; h.vuelve = Math.max(0, Math.ceil(yo.vuelve * 10) / 10); h.baile = yo.baile > 0; h.celebra = yo.celebra; h.protegido = yo.protegido > 0; h.agachado = yo.alto < 1.5;
+			if (this.cuadro % 10 === 0) { const t = tabla(this.p); h.puesto = t.indexOf(yo) + 1; h.mejor = Math.max(...this.p.jugadores.filter((j) => j !== yo).map((j) => j.bajas)); if (this.verTabla) this.hacerTabla(); }
+			if (this.origenes.length) { this.origenes = this.origenes.filter((o) => (o.t -= dt) > 0); this.heridas = this.origenes.map((o) => ({ k: o.k, giro: giroCorto(c.giro - Math.atan2(-(o.x - c.x), -(o.z - c.z))) })); } else if (this.heridas.length) this.heridas = [];
+			if (this.pistas && this.p.t > 60 * 14) this.pistas = false;
+		}
+		oir(c.x, c.y, c.z, c.giro);
+		this.pintor.cuadro(this.esc.escena(this.p, this.k, c, yo ?? undefined, propia, gris));
+	}
+	/** Quién está bajo la cruz: sale su nombre y, en el celular, dispara solo. */
+	private mirarQue(yo: Jugador, propia: boolean) {
+		if (this.cuadro % 3) return;
+		let n = '';
+		if (propia && yo.vivo) {
+			const [dx, dy, dz] = rumbo(this.controles.giro, this.controles.alza), oy = yo.y + altoOjos(yo), m = this.p.mundo.rayo(yo.x, oy, yo.z, dx, dy, dz, 90);
+			let d = m ? m.d : 90;
+			for (const j of this.p.jugadores) { if (j === yo || !j.vivo) continue; const g = contraCuerpo(j, yo.x, oy, yo.z, dx, dy, dz, d); if (g) { d = g.d; n = j.nombre; } }
+		}
+		if (n !== this.hud.objetivo) this.hud.objetivo = n;
+	}
+	cerrar() { this.controles.cerrar(); this.pantalla = 'error'; }
+}
+void VIDA;

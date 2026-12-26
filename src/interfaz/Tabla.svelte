@@ -1,0 +1,30 @@
+<script lang="ts">
+	import { ASPECTOS } from '../juego/aspectos';
+	import type { Fila } from '../juego/juego.svelte';
+	let { filas }: { filas: Fila[] } = $props();
+	const color = (n: number) => '#' + ASPECTOS[n % 8].colores[0].toString(16).padStart(6, '0');
+</script>
+
+<table>
+	<thead><tr><th>Jugador</th><th>Bajas</th><th>Caídas</th></tr></thead>
+	<tbody>
+		{#each filas as f, i (f.id)}<tr class={{ yo: f.yo }}><td><b>{i + 1}</b><i style:background={color(f.aspecto)}></i><span>{f.nombre}</span>{#if f.bot}<small>bot</small>{/if}</td><td>{f.bajas}</td><td>{f.muertes}</td></tr>{/each}
+	</tbody>
+</table>
+
+<style>
+	table { width: 100%; border-collapse: collapse; font-size: 18px; font-variant-numeric: tabular-nums; }
+	th { text-align: right; font-size: 14px; color: #c9bccf; font-weight: 600; padding: 0 10px 4px; }
+	th:first-child { text-align: left; }
+	td { padding: 5px 10px; text-align: right; background: #1a1622c4; }
+	td:first-child { display: flex; align-items: center; gap: 8px; text-align: left; border-radius: 7px 0 0 7px; }
+	td:last-child { border-radius: 0 7px 7px 0; }
+	tr { border-bottom: 3px solid transparent; background-clip: padding-box; }
+	b { width: 1.1em; color: var(--amarillo); }
+	i { width: 14px; height: 14px; border-radius: 4px; flex: none; }
+	span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	small { font-size: 13px; color: #a99bb0; }
+	.yo td { background: var(--amarillo); color: var(--tinta); }
+	.yo b { color: var(--tinta); }
+	@media (max-height: 430px) { table { font-size: 15px; } td { padding: 2px 10px; } }
+</style>

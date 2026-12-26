@@ -1,0 +1,62 @@
+<script lang="ts">
+	import type { Juego } from '../juego/juego.svelte';
+	import Ajustes from './Ajustes.svelte';
+	import Logo from './Logo.svelte';
+	let { j }: { j: Juego } = $props();
+	let abierto = $state(false);
+	const cambia = (d: number) => { j.ajustes.aspecto = (j.ajustes.aspecto + d + 8) % 8; j.aplicar(); };
+	const niveles = [['suave', 'Suave'], ['normal', 'Normal'], ['bravo', 'Bravo']] as const;
+</script>
+
+<main>
+	<div class="titulo"><Logo /><p>El Patio · todos contra todos</p></div>
+	<div class="quien">
+		<button aria-label="Personaje anterior" onclick={() => cambia(-1)}>‹</button>
+		<button class="baila" onclick={() => j.saludar()}>Bailar</button>
+		<button aria-label="Personaje siguiente" onclick={() => cambia(1)}>›</button>
+	</div>
+	<div class="mando">
+		<div class="fila">
+			<input id="nombre" maxlength="14" placeholder="Tu apodo" autocomplete="off" spellcheck="false" bind:value={j.ajustes.nombre} onchange={() => j.aplicar()} aria-label="Tu apodo" />
+			<div class="nivel" role="radiogroup" aria-label="Qué tan duros son los bots">
+				{#each niveles as [v, n]}<button role="radio" aria-checked={j.ajustes.dificultad === v} onclick={() => { j.ajustes.dificultad = v; j.aplicar(); }}>{n}</button>{/each}
+			</div>
+		</div>
+		<div class="fila">
+			<button id="jugar" class="boton jugar" disabled={j.pantalla === 'cargando'} onclick={() => j.jugar()}>Jugar</button>
+			<button class="boton otro" onclick={() => (abierto = true)}>Ajustes</button>
+		</div>
+	</div>
+</main>
+{#if abierto}<Ajustes {j} cierra={() => (abierto = false)} />{/if}
+
+<style>
+	main { position: fixed; inset: 0; padding: var(--arriba) var(--orillad) var(--abajo) var(--orilla); pointer-events: none; display: grid; grid-template: auto 1fr auto auto / 1fr; }
+	main > * { pointer-events: auto; }
+	.titulo { padding-top: 14px; pointer-events: none; }
+	p { margin: 16px 0 0 4px; font-size: 19px; font-weight: 700; width: fit-content; background: var(--tinta); padding: 3px 12px 4px; border-radius: 6px; transform: rotate(-3deg); }
+	.quien { grid-row: 3; justify-self: center; display: flex; gap: 8px; align-items: center; margin-bottom: 16px; }
+	.quien button { width: 48px; height: 48px; border-radius: 50%; border: 3px solid var(--tinta); background: var(--crema); color: var(--tinta); font: 400 26px/1 var(--letrero); padding: 0 0 4px; }
+	.quien .baila { width: auto; border-radius: 24px; padding: 0 18px; font-size: 15px; background: var(--rosa); color: var(--tinta); }
+	.mando { grid-row: 4; display: grid; gap: 12px; }
+	.fila { display: flex; flex-wrap: wrap; gap: 10px; }
+	input { flex: 1 1 130px; height: 46px; border-radius: 10px; border: 3px solid var(--tinta); background: var(--crema); color: var(--tinta); padding: 0 12px; font-size: 18px; user-select: text; -webkit-user-select: text; }
+	input::placeholder { color: #75697c; }
+	.nivel { display: flex; border: 3px solid var(--tinta); border-radius: 10px; overflow: hidden; background: var(--tinta); }
+	.nivel button { border: 0; background: #3a3148; min-height: 40px; padding: 0 11px; font-weight: 700; font-size: 16px; color: var(--crema); }
+	.nivel button[aria-checked='true'] { background: var(--turquesa); color: var(--tinta); }
+	.jugar { flex: 1; font-size: 30px; min-height: 66px; background: var(--rojo); color: var(--crema); }
+	.jugar:hover { background: #ee4336; }
+	@media (min-width: 760px) and (min-aspect-ratio: 1/1) {
+		main { grid-template: auto 1fr auto / minmax(0, 1fr) minmax(0, 1fr); padding: 3.4vh 4vw 5vh; }
+		.titulo { grid-column: 1 / 3; padding-top: 2vh; }
+		.mando { grid-area: 3 / 1; max-width: 460px; align-self: end; }
+		.quien { grid-area: 3 / 2; margin: 0; align-self: end; }
+	}
+	@media (max-height: 430px) and (min-aspect-ratio: 1/1) {
+		main { grid-template: auto 1fr auto / minmax(0, 1.2fr) minmax(0, 1fr); }
+		.titulo { padding-top: 2px; } p { margin-top: 8px; font-size: 16px; }
+		.mando { grid-area: 3 / 1; gap: 8px; } .quien { grid-area: 3 / 2; margin: 0; align-self: end; }
+		.jugar { min-height: 54px; font-size: 25px; }
+	}
+</style>

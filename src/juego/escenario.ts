@@ -1,0 +1,246 @@
+// De la partida a lo que se ve: poses, manos, cámara, chispas y luces. No toca la pantalla ni el
+// teclado, así que las fotos sin navegador usan esto mismo.
+import { Azar } from '../nucleo/azar';
+import { ARMAS, CUERPO, type TipoArma } from '../nucleo/datos';
+import type { Jugador, Partida } from '../nucleo/partida';
+import { huesosNuevos, posar, posarManos, type Manos } from '../motor/animar';
+import { Chispas, plano, S } from '../motor/chispas';
+import { giroCorto, hacia, mezclar, topar } from '../motor/mates';
+import { arma, brazoPropio, cargador, cohete, personaje, PINTA, PUNTOS } from '../motor/modelos';
+import { Quads, type Camara, type Escena, type Figura, type Luz, type Malla, type Pintor } from '../motor/pintor';
+import { ASPECTOS, paletaDe } from './aspectos';
+
+interface Vista {
+	x: number; y: number; z: number; giro: number; alza: number;
+	/** Donde estaba en el tic anterior. */
+	ax: number; ay: number; az: number; ag: number; aa: number;
+	fase: number; pisada: number; baja: number; barre: number; aire: number; tiro: number; golpe: number;
+	sol: number; cielo: number; mSol: number; mCielo: number; mira: number;
+	caido: number; caeA: number; donde: [number, number, number, number];
+	huesos: Float32Array; arma: Float32Array; carga: Float32Array;
+	paleta: Float32Array; colores: number[][]; aspecto: number;
+}
+export const BORDES: Record<string, [number, number, number]> = { rojo: [1.25, 0.16, 0.1], amarillo: [1.2, 0.95, 0.1], celeste: [0.1, 0.95, 1.3] };
+const TIPOS = Object.keys(ARMAS) as TipoArma[];
+
+export class Escenario {
+	readonly chispas: Chispas;
+	private vistas = new Map<number, Vista>();
+	private cuerpos: Malla[]; private armas: Record<string, Malla> = {}; private cargas: Record<string, Malla> = {}; private brazos: Malla[]; private cohete: Malla;
+	private pintas: Record<string, Float32Array> = {};
+	private manchas = new Quads(420); private quads = new Quads(1400); private destellos = new Quads(16);
+	private luces: (Luz & { t: number; dura: number })[] = [];
+	private cohetes = new Map<number, { x: number; y: number; z: number; estela: number }>();
+	readonly manos: Manos = { arma: 'metralleta', mira: 0, saca: 0, recarga: 0, atras: 0, sube: 0, rezaX: 0, rezaY: 0, fase: 0, corre: 0, cae: 0, barre: 0, t: 0 };
+	private fogon = 0;
+	private giroFogon = 0;
+	private mm = [0, 0, 0, 0].map(() => new Float32Array(16));
+	sacude = 0;
+	t = 0;
+	borde = BORDES.rojo;
+	calma = false;
+	/** Alguien que se muestra sin estar en la partida: tú, en el menú. */
+	vitrina: Jugador | null = null;
+	private todos(p: Partida) { return this.vitrina ? [...p.jugadores, this.vitrina] : p.jugadores; }
+
+	constructor(private pintor: Pintor, private z = new Azar(99)) {
+		this.chispas = new Chispas(z);
+		this.cuerpos = [0, 1, 2, 3].map((i) => pintor.malla(personaje(i)));
+		for (const t of TIPOS) { this.armas[t] = pintor.malla(arma(t)); this.cargas[t] = pintor.malla(cargador(t)); this.pintas[t] = paletaDe(PINTA[t]); }
+		this.brazos = [-1, 1].map((s) => pintor.malla(brazoPropio(s)));
+		this.cohete = pintor.malla(cohete());
+	}
+	limpiar() { this.vistas.clear(); this.chispas.limpiar(); this.cohetes.clear(); this.luces = []; }
+
+	vista(j: { id: number; aspecto: number; x: number; y: number; z: number; giro: number; alza: number }): Vista {
+		let v = this.vistas.get(j.id);
+		if (!v) {
+			const a = ASPECTOS[j.aspecto % ASPECTOS.length];
+			v = { x: j.x, y: j.y, z: j.z, giro: j.giro, alza: j.alza, ax: j.x, ay: j.y, az: j.z, ag: j.giro, aa: j.alza, fase: 0, pisada: 0, baja: 0, barre: 0, aire: 0, tiro: 0, golpe: 0, sol: 1, cielo: 1, mSol: 1, mCielo: 1, mira: j.id % 7, caido: -1, caeA: 1, donde: [0, 0, 0, 0], huesos: huesosNuevos(), arma: new Float32Array(16), carga: new Float32Array(16), paleta: paletaDe(a.colores), colores: a.colores.slice(0, 3).map((h) => [((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255]), aspecto: j.aspecto };
+			this.vistas.set(j.id, v);
+		}
+		return v;
+	}
+	/** Antes de cada tic: guarda de dónde sale cada quien para moverlo parejo entre tics. */
+	recordar(p: Partida) {
+		for (const j of p.jugadores) { const v = this.vista(j); v.ax = j.x; v.ay = j.y; v.az = j.z; v.ag = j.giro; v.aa = j.alza; }
+		for (const c of p.cohetes) { const r = this.cohetes.get(c.id); if (r) { r.x = c.x; r.y = c.y; r.z = c.z; } else this.cohetes.set(c.id, { x: c.x, y: c.y, z: c.z, estela: 0 }); }
+	}
+
+	/** Convierte los eventos del tic en chispas, luces y sacudidas. */
+	eventos(p: Partida, yo: number, cam: Camara) {
+		const c = this.chispas;
+		for (const e of p.eventos) switch (e.tipo) {
+			case 'disparo': {
+				const mia = e.id === yo, dx = e.hx - e.x, dy = e.hy - e.y, dz = e.hz - e.z, l = Math.hypot(dx, dy, dz) || 1;
+				const v = this.vistas.get(e.id);
+				if (v) v.tiro = 1;
+				let b: number[];
+				if (mia) { this.fogon = 0.05; this.giroFogon = this.z.n() * 6.28; b = this.bocaPropia(cam); }
+				else if (v) { const q = PUNTOS[e.arma].boca, m = v.arma; b = m[15] ? [m[0] * q[0] + m[4] * q[1] + m[8] * q[2] + m[12], m[1] * q[0] + m[5] * q[1] + m[9] * q[2] + m[13], m[2] * q[0] + m[6] * q[1] + m[10] * q[2] + m[14]] : [e.x, e.y, e.z]; const s = Math.sin(v.giro), k = Math.cos(v.giro); c.fogonazo(b[0], b[1], b[2], -s, 0, -k, e.arma === 'metralleta' ? 1 : 1.7); }
+				else b = [e.x, e.y, e.z];
+				this.luz(b[0], b[1], b[2], 5, 2.6, 0.9, e.arma === 'metralleta' ? 5 : 8, 0.05);
+				if (e.arma !== 'bazuca') { if (!mia || l > 3) c.trazo(b[0], b[1], b[2], e.hx, e.hy, e.hz, e.arma === 'sniper'); if (e.toca === 'mapa') c.choque(e.hx, e.hy, e.hz, e.nx, e.ny, e.nz, e.mat, e.arma === 'sniper'); }
+				break;
+			}
+			case 'golpe': {
+				const v = this.vistas.get(e.a);
+				if (v) { v.golpe = 1; if (e.a !== yo) { const q = v.colores[0]; c.golpe(e.x, e.y, e.z, e.cabeza, q[0], q[1], q[2]); } }
+				break;
+			}
+			case 'baja': {
+				const a = p.jugadores.find((j) => j.id === e.a), de = p.jugadores.find((j) => j.id === e.de), v = a && this.vistas.get(a.id);
+				if (!a || !v) break;
+				v.caido = 0;
+				v.donde = [a.x, Math.max(a.y - 6, p.mundo.piso(a.x, a.y + 0.1, a.z)), a.z, a.giro];
+				if (e.arma === 'agua') v.donde[1] = -20;
+				if (de && de !== a) v.caeA = -Math.sin(a.giro) * (de.x - a.x) - Math.cos(a.giro) * (de.z - a.z) > 0 ? 1 : -1;
+				c.pum(a.x, a.y + 1, a.z, v.colores);
+				break;
+			}
+			case 'explosion': {
+				const piso = p.mundo.piso(e.x, e.y + 0.3, e.z), d = Math.hypot(e.x - cam.x, e.y - cam.y, e.z - cam.z);
+				c.explosion(e.x, e.y, e.z, piso);
+				this.luz(e.x, e.y + 0.4, e.z, 16, 8, 3, 13, 0.24);
+				this.sacude = Math.min(1.2, this.sacude + topar(1.25 - d / 16, 0, 1));
+				break;
+			}
+			case 'aparece': { const j = p.jugadores.find((q) => q.id === e.id)!, v = this.vista(j); Object.assign(v, { ax: j.x, ay: j.y, az: j.z, ag: j.giro, x: j.x, y: j.y, z: j.z, caido: -1, golpe: 0 }); if (e.id !== yo) c.aparece(j.x, j.y, j.z, v.colores[0][0], v.colores[0][1], v.colores[0][2]); break; }
+			case 'cae': { const v = this.vistas.get(e.id); if (v) c.polvo(v.x, v.y, v.z, 3 + e.fuerza * 0.4, 1); if (e.id === yo) this.manos.cae = Math.min(1.4, e.fuerza / 11); break; }
+			case 'barrida': { const v = this.vistas.get(e.id); if (v) c.polvo(v.x, v.y, v.z, 7, 1.3); break; }
+			case 'trampolin': { const v = this.vistas.get(e.id); if (v) c.aparece(v.x, v.y, v.z, 0.3, 1, 0.9); break; }
+			case 'recarga': break;
+		}
+	}
+	private luz(x: number, y: number, z: number, r: number, g: number, b: number, radio: number, dura: number) { if (this.luces.length > 6) this.luces.shift(); this.luces.push({ x, y, z, r, g, b, radio, t: 0, dura }); }
+
+	/** Punta del arma propia llevada al mundo, corrigiendo que las manos usan otro lente. */
+	private fovMundo = 1.1;
+	fovManos = 0.95;
+	private bocaPropia(cam: Camara): number[] {
+		const m = this.mm[0], q = PUNTOS[this.manos.arma].boca, k = Math.tan(this.fovMundo / 2) / Math.tan(this.fovManos / 2);
+		const x = (m[0] * q[0] + m[4] * q[1] + m[8] * q[2] + m[12]) * k, y = (m[1] * q[0] + m[5] * q[1] + m[9] * q[2] + m[13]) * k, z = m[2] * q[0] + m[6] * q[1] + m[10] * q[2] + m[14];
+		const sa = Math.sin(cam.alza), ca = Math.cos(cam.alza), sg = Math.sin(cam.giro), cg = Math.cos(cam.giro), y2 = y * ca - z * sa, z2 = y * sa + z * ca;
+		return [cam.x + x * cg + z2 * sg, cam.y + y2, cam.z - x * sg + z2 * cg];
+	}
+
+	/** Mueve lo visible a mitad de camino entre dos tics (`k` de 0 a 1). */
+	mover(p: Partida, k: number, dt: number, yo: number, suena?: (que: 'paso', v: Vista, id: number) => void) {
+		this.t += dt;
+		const [sx, sy, sz] = this.pintor.sol, m = p.mundo;
+		for (const j of this.todos(p)) {
+			const v = this.vista(j);
+			if (v.aspecto !== j.aspecto) { this.vistas.delete(j.id); continue; }
+			if (j.vivo) {
+				const lejos = Math.hypot(j.x - v.ax, j.y - v.ay, j.z - v.az) > 3;
+				v.x = lejos ? j.x : mezclar(v.ax, j.x, k); v.y = lejos ? j.y : mezclar(v.ay, j.y, k); v.z = lejos ? j.z : mezclar(v.az, j.z, k);
+				v.giro = v.ag + giroCorto(j.giro - v.ag) * k;
+				v.alza = mezclar(v.aa, j.alza, k);
+			}
+			const r = Math.hypot(j.vx, j.vz);
+			if (j.vivo && j.suelo && j.barre <= 0 && r > 0.6) {
+				v.fase += r * dt * 1.52;
+				if (Math.floor(v.fase / Math.PI) !== v.pisada) { v.pisada = Math.floor(v.fase / Math.PI); if (r > 4 && j.alto > 1.5) { suena?.('paso', v, j.id); if (j.id !== yo && this.z.n() < 0.5) this.chispas.polvo(v.x, v.y, v.z, 1, 0.7); } }
+			}
+			v.baja = hacia(v.baja, j.alto < CUERPO.alto ? 1 : 0, 16, dt);
+			v.barre = hacia(v.barre, j.barre > 0 ? 1 : 0, 15, dt);
+			v.aire = hacia(v.aire, j.suelo ? 0 : 1, 13, dt);
+			v.tiro = Math.max(0, v.tiro - dt * 8);
+			v.golpe = Math.max(0, v.golpe - dt * 9);
+			if (v.caido >= 0) v.caido += dt;
+			// Cuánto sol y cielo le llega, preguntando de vez en cuando.
+			if (++v.mira % 7 === 0) {
+				v.mSol = m.rayo(v.x, v.y + 1.1, v.z, sx, sy, sz, 60) ? 0 : 1;
+				let c = 0;
+				for (const [a, b] of [[0, 0], [0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]]) { const l = Math.hypot(a, 1, b); if (!m.rayo(v.x, v.y + 1.2, v.z, a / l, 1 / l, b / l, 12)) c++; }
+				v.mCielo = c / 5;
+			}
+			v.sol = hacia(v.sol, v.mSol, 9, dt);
+			v.cielo = hacia(v.cielo, v.mCielo, 7, dt);
+		}
+		for (const c of p.cohetes) {
+			const r = this.cohetes.get(c.id) ?? { x: c.x, y: c.y, z: c.z, estela: 0 };
+			this.cohetes.set(c.id, r);
+			r.estela += dt;
+			while (r.estela > 0.012) { r.estela -= 0.012; const q = this.z.n(); this.chispas.estela(mezclar(r.x, c.x, q), mezclar(r.y, c.y, q), mezclar(r.z, c.z, q)); }
+		}
+		for (const id of this.cohetes.keys()) if (!p.cohetes.some((c) => c.id === id)) this.cohetes.delete(id);
+		for (const l of this.luces) l.t += dt;
+		this.luces = this.luces.filter((l) => l.t < l.dura);
+		this.sacude = Math.max(0, this.sacude - dt * 2.6);
+		this.chispas.pasar(dt);
+	}
+
+	/** Manos propias: siguen a la mirada con un poco de retraso y sienten cada tiro. */
+	moverManos(j: Jugador, dt: number, mx: number, my: number) {
+		const m = this.manos, a = ARMAS[j.armas[j.arma]];
+		m.arma = j.armas[j.arma];
+		m.t += dt;
+		m.mira = j.mira * j.mira * (3 - 2 * j.mira);
+		m.saca = topar(j.saca / a.saca, 0, 1);
+		m.recarga = j.recarga > 0 ? 1 - j.recarga / a.recarga : 0;
+		m.rezaX = hacia(m.rezaX, topar(mx * -0.35, -0.045, 0.045), 14, dt);
+		m.rezaY = hacia(m.rezaY, topar(my * 0.35, -0.035, 0.035), 14, dt);
+		m.atras = hacia(m.atras, 0, 15, dt);
+		m.sube = hacia(m.sube, 0, 13, dt);
+		m.cae = hacia(m.cae, 0, 9, dt);
+		const r = Math.hypot(j.vx, j.vz);
+		m.corre = hacia(m.corre, j.suelo && j.barre <= 0 ? topar(r / 7, 0, 1) : 0, 10, dt);
+		m.fase = this.vista(j).fase;
+		m.barre = hacia(m.barre, j.barre > 0 ? 1 : 0, 12, dt);
+		this.fogon = Math.max(0, this.fogon - dt);
+	}
+	patear(t: TipoArma) { const f = t === 'metralleta' ? 0.036 : t === 'sniper' ? 0.13 : 0.15; this.manos.atras = Math.min(0.17, this.manos.atras + f); this.manos.sube = Math.min(0.3, this.manos.sube + f * (t === 'metralleta' ? 0.7 : 1.3)); }
+
+	escena(p: Partida, k: number, cam: Camara, yo: Jugador | undefined, propia: boolean, gris = 0): Escena {
+		this.fovMundo = cam.fov;
+		const f: Figura[] = [], mq = this.manchas, sombras: [number, number, number, number][] = [];
+		mq.n = this.quads.n = this.destellos.n = 0;
+		for (const j of this.todos(p)) {
+			const v = this.vista(j), muerto = !j.vivo;
+			if (muerto && (v.caido < 0 || v.caido > 6)) continue;
+			if (!muerto) sombras.push([v.x, v.y, v.z, 0.5]);
+			if (propia && j === yo) continue;
+			// Lo que queda a la espalda no se dibuja.
+			const dx = v.x - cam.x, dz = v.z - cam.z;
+			if (-Math.sin(cam.giro) * dx - Math.cos(cam.giro) * dz < -2.5) continue;
+			const s = Math.sin(v.giro), q = Math.cos(v.giro), t = j.armas[j.arma], a = ARMAS[t];
+			posar({
+				x: muerto ? v.donde[0] : v.x, y: muerto ? v.donde[1] : v.y, z: muerto ? v.donde[2] : v.z, giro: muerto ? v.donde[3] : v.giro, alza: v.alza, lado: j.vx * q - j.vz * s, frente: -j.vx * s - j.vz * q,
+				fase: v.fase, baja: v.baja, barre: v.barre, aire: v.aire * (1 - v.barre), arma: t, recarga: j.recarga > 0 ? 1 - j.recarga / a.recarga : 0, tiro: v.tiro, baile: j.vivo ? j.baile : 0, cualBaile: j.id % 2, caido: muerto ? v.caido : -1, caeA: v.caeA, t: this.t + j.id
+			}, v.huesos, v.arma);
+			const borde = j === yo || !yo ? undefined : this.borde, luz = { sol: v.sol, cielo: v.cielo, golpe: Math.max(v.golpe * 0.75, j.protegido > 0 ? 0.25 + Math.sin(this.t * 24) * 0.2 : 0), borde };
+			f.push({ malla: this.cuerpos[ASPECTOS[j.aspecto % ASPECTOS.length].cabeza], huesos: v.huesos, paleta: v.paleta, ...luz });
+			if (v.arma[15]) { f.push({ malla: this.armas[t], huesos: v.arma, paleta: this.pintas[t], ...luz }); this.enCargador(v.arma, v.carga, t); if (!(t === 'bazuca' && j.balas[j.arma] === 0)) f.push({ malla: this.cargas[t], huesos: v.carga, paleta: this.pintas[t], ...luz }); }
+		}
+		for (const c of p.cohetes) {
+			const r = this.cohetes.get(c.id), l = Math.hypot(c.vx, c.vy, c.vz), z: [number, number, number] = [-c.vx / l, -c.vy / l, -c.vz / l];
+			let xx = z[2], xz = -z[0];
+			const n = Math.hypot(xx, xz) || 1;
+			xx /= n; xz /= n;
+			const h = new Float32Array([xx, 0, xz, 0, z[1] * xz, z[2] * xx - z[0] * xz, -z[1] * xx, 0, z[0], z[1], z[2], 0, r ? mezclar(r.x, c.x, k) : c.x, r ? mezclar(r.y, c.y, k) : c.y, r ? mezclar(r.z, c.z, k) : c.z, 1]);
+			f.push({ malla: this.cohete, huesos: h, paleta: this.pintas.bazuca, sol: 1, cielo: 1 });
+		}
+		for (const [x, y, z, r] of sombras) { const h = p.mundo.piso(x, y + 0.1, z), d = y - h; if (d < 6) plano(mq, x, h + 0.015, z, 0, 1, 0, r * (1 + d * 0.12), 0, S.sombra, 0.05, 0.03, 0.09, 0.95 * (1 - d / 6)); }
+		const cg = Math.cos(cam.giro), sg = Math.sin(cam.giro), ca = Math.cos(cam.alza), sa = Math.sin(cam.alza);
+		this.chispas.armar(this.quads, mq, [cg, 0, -sg], [sg * sa, ca, cg * sa], cam);
+
+		const manos: Figura[] = [], m = this.manos;
+		if (propia && yo?.vivo && !(m.arma === 'sniper' && m.mira > 0.82)) {
+			const [A, C, I, D] = this.mm, v = this.vista(yo), luz = { sol: v.sol * 0.9, cielo: v.cielo };
+			posarManos(m, A, C, I, D);
+			manos.push({ malla: this.armas[m.arma], huesos: A, paleta: this.pintas[m.arma], ...luz });
+			if (!(m.arma === 'bazuca' && yo.balas[yo.arma] === 0 && m.recarga < 0.3)) manos.push({ malla: this.cargas[m.arma], huesos: C, paleta: this.pintas[m.arma], ...luz });
+			manos.push({ malla: this.brazos[0], huesos: I, paleta: v.paleta, ...luz }, { malla: this.brazos[1], huesos: D, paleta: v.paleta, ...luz });
+			if (this.fogon > 0) {
+				const b = PUNTOS[m.arma].boca, x = A[0] * b[0] + A[4] * b[1] + A[8] * b[2] + A[12], y = A[1] * b[0] + A[5] * b[1] + A[9] * b[2] + A[13], z = A[2] * b[0] + A[6] * b[1] + A[10] * b[2] + A[14] - 0.02, g = m.arma === 'metralleta' ? 0.1 : 0.2, d = this.destellos, w = this.calma ? 0.4 : 1;
+				plano(d, x, y, z, 0, 0, 1, g * 1.9, 0, S.brillo, 1.2 * w, 0.62 * w, 0.22 * w, 0.75);
+				plano(d, x, y, z, 0, 0, 1, g, this.giroFogon, S.fogonazo, 1.9 * w, 1.45 * w, 0.75 * w, 1);
+				for (let i = 0; i < d.n; i++) d.d[i * 10 + 9] = 1;
+			}
+		} else if (propia && yo?.vivo) posarManos(m, this.mm[0], this.mm[1], this.mm[2], this.mm[3]);
+		const luces = [...this.luces].sort((a, b) => b.r * (1 - b.t / b.dura) - a.r * (1 - a.t / a.dura)).slice(0, 3).map((l) => { const q = (1 - l.t / l.dura) * (this.calma ? 0.5 : 1); return { ...l, r: l.r * q, g: l.g * q, b: l.b * q }; });
+		return { camara: cam, t: this.t, figuras: f, manos, fovManos: this.fovManos, destellos: this.destellos, luces, manchas: mq, chispas: this.quads, gris };
+	}
+	private enCargador(w: Float32Array, c: Float32Array, t: TipoArma) { const g = PUNTOS[t].cargador; c.set(w); for (let i = 0; i < 3; i++) c[12 + i] = w[i] * g[0] + w[4 + i] * g[1] + w[8 + i] * g[2] + w[12 + i]; }
+}

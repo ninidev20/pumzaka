@@ -1,0 +1,131 @@
+// Teclado y mouse, dedos o control de consola: todo termina en la misma Entrada.
+import { QUIETO, type Entrada } from '../nucleo/partida';
+import { topar } from '../motor/mates';
+import type { Ajustes } from './ajustes';
+
+export type Aparato = 'teclado' | 'tactil' | 'control';
+const TECLAS: Record<string, string> = { KeyW: 'arriba', ArrowUp: 'arriba', KeyS: 'abajo', ArrowDown: 'abajo', KeyA: 'izq', ArrowLeft: 'izq', KeyD: 'der', ArrowRight: 'der', Space: 'salta', ShiftLeft: 'agacha', KeyC: 'agacha', ControlLeft: 'agacha', KeyR: 'recarga', KeyT: 'baila', KeyB: 'baila', KeyQ: 'cambia', Digit1: 'a0', Digit2: 'a1', Digit3: 'a2', Digit4: 'a3', Digit5: 'a4' };
+
+export class Controles {
+	aparato: Aparato = 'teclado';
+	giro = 0;
+	alza = 0;
+	/** Lo que escriben los botones en pantalla. */
+	dedo = { mx: 0, mz: 0, disparar: false, apuntar: false, saltar: false, agachar: false, recargar: false, bailar: false, arma: -1 };
+	private abajo = new Set<string>();
+	private pide = -1;
+	private rueda = 0;
+	/** Toques cortos que no se pueden perder entre dos tics. */
+	private toque = new Set<string>();
+	private anterior: boolean[] = [];
+	private quita: (() => void)[] = [];
+	/** Mouse sin captura: se mira arrastrando. */
+	private arrastra = false;
+	atrapado = false;
+	/** Lo que se frena la mirada cuando la cruz pasa sobre alguien (dedos y control). */
+	freno = 1;
+	aumento = 1;
+	/** Mirada hecha desde el último cuadro, para el balanceo del arma. */
+	movio = { x: 0, y: 0 };
+
+	constructor(private lienzo: HTMLElement, private ajustes: () => Ajustes, private avisa: { suelta(): void; pausa(): void; tabla(v: boolean): void; aparato(a: Aparato): void }) {
+		const en = <K extends keyof WindowEventMap>(t: K, f: (e: WindowEventMap[K]) => void, o?: AddEventListenerOptions, q: EventTarget = window) => { q.addEventListener(t, f as EventListener, o); this.quita.push(() => q.removeEventListener(t, f as EventListener, o)); };
+		en('keydown', (e) => {
+			if (!this.activo || (e.target as HTMLElement)?.tagName === 'INPUT') return;
+			if (e.code === 'Tab') { e.preventDefault(); this.avisa.tabla(true); return; }
+			if (e.code === 'Escape' || e.code === 'KeyP') { if (!this.atrapado || e.code === 'KeyP') this.avisa.pausa(); return; }
+			const k = TECLAS[e.code];
+			if (!k) return;
+			e.preventDefault();
+			this.usa('teclado');
+			if (!e.repeat) { this.abajo.add(k); this.toque.add(k); if (/^a\d/.test(k)) this.pide = +k[1]; if (k === 'cambia') this.rueda++; }
+		});
+		en('keyup', (e) => { if (e.code === 'Tab') this.avisa.tabla(false); const k = TECLAS[e.code]; if (k) this.abajo.delete(k); });
+		en('blur', () => this.soltarTodo());
+		en('mousedown', (e) => {
+			if (!this.activo || e.target !== this.lienzo) return;
+			this.usa('teclado');
+			if (!this.atrapado) this.atrapar();
+			this.arrastra = true;
+			const k = e.button === 0 ? 'dispara' : e.button === 2 ? 'apunta' : '';
+			if (k) { this.abajo.add(k); this.toque.add(k); }
+		});
+		en('mouseup', (e) => { this.arrastra = false; this.abajo.delete(e.button === 0 ? 'dispara' : 'apunta'); });
+		en('mousemove', (e) => {
+			if (!this.activo || (!this.atrapado && !this.arrastra)) return;
+			// Algunos navegadores sueltan un salto enorme de vez en cuando.
+			if (Math.abs(e.movementX) > 600 || Math.abs(e.movementY) > 600) return;
+			const s = 0.0022 * this.ajustes().sensibilidad * this.lentitud();
+			this.mirar(e.movementX * s, e.movementY * s);
+		});
+		en('contextmenu', (e) => { if (this.activo) e.preventDefault(); });
+		en('wheel', (e) => { if (this.activo && Math.abs(e.deltaY) > 3) this.rueda += Math.sign(e.deltaY); }, { passive: true });
+		en('pointerlockchange' as 'blur', () => {
+			const antes = this.atrapado;
+			this.atrapado = document.pointerLockElement === this.lienzo;
+			if (antes && !this.atrapado) { this.soltarTodo(); this.avisa.suelta(); }
+		}, undefined, document);
+	}
+	activo = false;
+	/** Pide el mouse. Si el navegador no deja, se mira arrastrando. */
+	atrapar() {
+		if (this.aparato === 'tactil') return;
+		try { const r = (this.lienzo.requestPointerLock as (o?: object) => Promise<void> | void)({ unadjustedMovement: true }); r?.catch?.(() => { try { void (this.lienzo.requestPointerLock() as unknown as Promise<void>)?.catch?.(() => {}); } catch { /* se arrastra */ } }); } catch { /* se arrastra */ }
+	}
+	soltar() { if (document.pointerLockElement) document.exitPointerLock(); }
+	soltarTodo() { this.abajo.clear(); this.toque.clear(); Object.assign(this.dedo, { mx: 0, mz: 0, disparar: false, apuntar: false, saltar: false, agachar: false, recargar: false, bailar: false, arma: -1 }); this.arrastra = false; }
+	usa(a: Aparato) { if (a !== this.aparato) { this.aparato = a; this.avisa.aparato(a); } }
+	private lentitud() { return this.aumento > 1.01 ? this.ajustes().apuntando / this.aumento : 1; }
+	mirar(dx: number, dy: number) {
+		if (this.ajustes().invertir) dy = -dy;
+		this.giro -= dx;
+		this.alza = topar(this.alza - dy, -1.54, 1.54);
+		this.movio.x += dx;
+		this.movio.y += dy;
+	}
+	/** Mirada con el dedo, en píxeles. */
+	arrastrar(dx: number, dy: number) {
+		const s = 0.0052 * this.ajustes().tactil * this.lentitud() * this.freno;
+		this.usa('tactil');
+		this.mirar(dx * s, dy * s);
+	}
+	private leerControl(dt: number, e: Entrada) {
+		const c = typeof navigator.getGamepads === 'function' ? [...navigator.getGamepads()].find((g) => g && g.mapping === 'standard') : null;
+		if (!c) return;
+		const zona = (v: number) => (Math.abs(v) < 0.14 ? 0 : (v - Math.sign(v) * 0.14) / 0.86), [lx, ly, rx, ry] = c.axes.map(zona), b = c.buttons.map((q) => q.pressed || q.value > 0.4);
+		if (lx || ly || rx || ry || b.some(Boolean)) this.usa('control');
+		if (this.aparato !== 'control') return;
+		e.mx += lx; e.mz -= ly;
+		const curva = (v: number) => Math.sign(v) * Math.abs(v) ** 1.7, s = 3.6 * dt * this.ajustes().sensibilidad * this.lentitud() * this.freno;
+		this.mirar(curva(rx) * s, curva(ry) * s * 0.75);
+		e.disparar ||= b[7]; e.apuntar ||= b[6]; e.saltar ||= b[0]; e.agachar ||= b[1] || b[11]; e.recargar ||= b[2]; e.bailar ||= b[13];
+		if (b[3] && !this.anterior[3]) this.rueda++;
+		if (b[5] && !this.anterior[5]) this.rueda++;
+		if (b[4] && !this.anterior[4]) this.rueda--;
+		if (b[9] && !this.anterior[9]) this.avisa.pausa();
+		this.avisaTabla(b[8]);
+		this.anterior = b;
+	}
+	private tablaVista = false;
+	private avisaTabla(v: boolean) { if (v !== this.tablaVista) { this.tablaVista = v; this.avisa.tabla(v); } }
+
+	/** Una vez por cuadro. */
+	leer(dt: number, arma: number, armas: number): Entrada {
+		const e: Entrada = { ...QUIETO }, k = (n: string) => this.abajo.has(n) || this.toque.has(n), d = this.dedo;
+		if (!this.activo) return { ...e, giro: this.giro, alza: this.alza };
+		e.mx = (k('der') ? 1 : 0) - (k('izq') ? 1 : 0) + d.mx;
+		e.mz = (k('arriba') ? 1 : 0) - (k('abajo') ? 1 : 0) + d.mz;
+		e.disparar = k('dispara') || d.disparar; e.apuntar = k('apunta') || d.apuntar; e.saltar = k('salta') || d.saltar; e.agachar = k('agacha') || d.agachar;
+		e.recargar = k('recarga') || d.recargar; e.bailar = k('baila') || d.bailar;
+		this.leerControl(dt, e);
+		if (this.pide >= 0) e.arma = this.pide;
+		else if (d.arma >= 0) e.arma = d.arma;
+		else if (this.rueda) e.arma = (((arma + Math.sign(this.rueda)) % armas) + armas) % armas;
+		e.giro = this.giro;
+		e.alza = this.alza;
+		return e;
+	}
+	/** Se llama cuando al menos un tic ya usó lo leído. */
+	usado() { this.toque.clear(); this.pide = -1; this.rueda = 0; this.dedo.arma = -1; this.dedo.recargar = false; this.dedo.bailar = false; }
+	cerrar() { this.quita.forEach((f) => f()); this.soltar(); }
+}
