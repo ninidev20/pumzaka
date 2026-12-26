@@ -5,7 +5,7 @@
 **Qué se construyó**
 - Todos contra todos de 8 (tú y 7 bots), a 25 bajas o 5 minutos.
 - «El Patio»: patio de contenedores junto al Canal, con un diablo rojo, grúas, trampolín y agua.
-- Metralleta, sniper y bazuca (con salto de cohete). Barrida, salto en pared bajito, trampolín.
+- Metralleta, sniper y bazuca (con salto de cohete). Barrida y trampolín.
 - Bots con tres niveles. Fallan, se cansan de buscarte y no ven a través de paredes.
 - Menú, ajustes, pausa, tabla y podio con baile.
 
