@@ -1,6 +1,6 @@
 // Quién eres y qué has ganado: sin cuenta vive en este navegador; con cuenta, en el servidor.
 import { alDia, diaDe, nivelDe, progresoDe, progresoNuevo, sumar, type Ganancia, type Progreso, type Resumen } from '../nucleo/progreso';
-import { Fallo, Oficina, type Amigos, type Entrada, type Ficha } from '../red/cuenta';
+import { Fallo, Oficina, type Amigos, type Entrada, type Ficha, type Ligas } from '../red/cuenta';
 import type { Ajustes } from './ajustes';
 
 const PROGRESO = 'pumzaka.progreso', SESION = 'pumzaka.sesion';
@@ -13,6 +13,7 @@ export class Perfil {
 	suelto = $state.raw<Progreso>(delNavegador());
 	cuenta = $state.raw<Ficha | null>(null);
 	amigos = $state.raw<Amigos | null>(null);
+	ligas = $state.raw<Ligas | null>(null);
 	/** Lo que dejó la última partida. */
 	ganancia = $state.raw<Ganancia | null>(null);
 	/** Con sesión guardada pero sin respuesta todavía. */
@@ -34,9 +35,9 @@ export class Perfil {
 	}
 	get hayCuentas() { return !!this.oficina; }
 	get sesion() { return this.oficina?.sesion || undefined; }
-	private pon(f: Ficha) { this.cuenta = f; this.viste({ nombre: f.nombre === 'Invitado' ? '' : f.nombre, aspecto: f.aspecto, gala: f.gala, armas: f.armas }); }
+	private pon(f: Ficha) { this.cuenta = f; void this.verLigas(); this.viste({ nombre: f.nombre === 'Invitado' ? '' : f.nombre, aspecto: f.aspecto, gala: f.gala, armas: f.armas }); }
 	private guardaSuelto(p: Progreso) { this.suelto = p; guarda(PROGRESO, p.xp || p.partidas ? JSON.stringify(p) : null); }
-	private olvida() { if (this.oficina) this.oficina.sesion = ''; guarda(SESION, null); this.cuenta = null; this.amigos = null; this.viste({}); }
+	private olvida() { if (this.oficina) this.oficina.sesion = ''; guarda(SESION, null); this.cuenta = null; this.amigos = null; this.ligas = null; this.viste({}); }
 
 	/** Suma una partida jugada en este aparato. */
 	async partida(r: Resumen) {
@@ -85,6 +86,7 @@ export class Perfil {
 	darCodigo() { return this.haz((o) => o.codigo()); }
 	async otraLlave() { const f = await this.haz((o) => o.otraLlave()); if (f) this.cuenta = f; return !!f; }
 	async verse(visible: boolean) { const f = await this.haz((o) => o.cambiar({ visible })); if (f) this.cuenta = f; }
+	async verLigas() { if (!this.cuenta || !this.oficina) return; try { this.ligas = await this.oficina.ligas(); this.error = ''; } catch { this.error = 'No pudimos traer tu liga. Cierra y vuelve a abrir.'; } }
 	async verAmigos() { if (!this.cuenta || !this.oficina) return; try { this.amigos = await this.oficina.amigos(); } catch { /* se intenta otra vez */ } }
 	async amistad(que: 'pedir' | 'quitar' | 'bloquear', codigo: string) { const l = await this.haz((o) => o.amistad(que, codigo)); if (l) this.amigos = l; return !!l; }
 	datos() { return this.haz((o) => o.datos()); }

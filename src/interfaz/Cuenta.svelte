@@ -1,12 +1,13 @@
 <script lang="ts">
 	// Tu nivel, tus retos, tus amigos y tu cuenta.
+	import { untrack } from 'svelte';
 	import { nombreDe } from '../juego/nombres';
 	import type { Juego } from '../juego/juego.svelte';
 	import { PREMIOS, retosDe } from '../nucleo/progreso';
 	import type { Amigo } from '../red/cuenta';
-	let { j, cierra }: { j: Juego; cierra: () => void } = $props();
+	let { j, cierra, abre = 'nivel' }: { j: Juego; cierra: () => void; abre?: 'nivel' | 'cuenta' } = $props();
 	const p = $derived(j.perfil), f = $derived(p.cuenta), n = $derived(p.nivel), retos = $derived(retosDe(p.progreso.dia)), sigue = $derived(PREMIOS.slice(n.nivel - 1, n.nivel + 2));
-	let hoja = $state<'nivel' | 'amigos' | 'cuenta'>('nivel'), codigo = $state(''), otro = $state(''), dado = $state(''), seguro = $state(false), listo = $state(''), abierto = $state('');
+	let hoja = $state<'nivel' | 'amigos' | 'cuenta'>(untrack(() => abre)), codigo = $state(''), otro = $state(''), dado = $state(''), seguro = $state(false), listo = $state(''), abierto = $state('');
 	const hojas = $derived<[typeof hoja, string][]>(p.hayCuentas ? [['nivel', 'Nivel'], ['amigos', 'Amigos'], ['cuenta', 'Cuenta']] : [['nivel', 'Nivel']]);
 	const parte = (c: string) => c.replace(/(.{4})(?=.)/, '$1 ');
 	const va = (h: typeof hoja) => { hoja = h; p.error = ''; listo = ''; seguro = false; dado = ''; };

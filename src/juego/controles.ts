@@ -39,7 +39,7 @@ export class Controles {
 			if (e.code === 'KeyX') { this.avisa.espray(); return; }
 			if (/^Digit[1-8]$/.test(e.code) && this.avisa.numero(+e.code[5] - 1)) return;
 			const k = TECLAS[e.code];
-			if (!k) return;
+			if (!k || this.soloDedos) return;
 			e.preventDefault();
 			this.usa('teclado');
 			if (!e.repeat) { this.abajo.add(k); this.toque.add(k); if (/^a\d/.test(k)) this.pide = +k[1]; if (k === 'cambia') this.rueda++; }
@@ -50,7 +50,7 @@ export class Controles {
 		en('touchstart', () => { this.tocado = performance.now(); if (this.activo) this.usa('tactil'); }, { passive: true, capture: true });
 		en('mousedown', (e) => {
 			// Después de un toque el navegador inventa un clic de mouse: ese no cuenta.
-			if (!this.activo || e.target !== this.lienzo || performance.now() - this.tocado < 1200) return;
+			if (!this.activo || this.soloDedos || e.target !== this.lienzo || performance.now() - this.tocado < 1200) return;
 			this.usa('teclado');
 			if (!this.atrapado) this.atrapar();
 			this.arrastra = true;
@@ -59,7 +59,7 @@ export class Controles {
 		});
 		en('mouseup', (e) => { this.arrastra = false; this.abajo.delete(e.button === 0 ? 'dispara' : 'apunta'); });
 		en('mousemove', (e) => {
-			if (!this.activo || (!this.atrapado && !this.arrastra)) return;
+			if (!this.activo || this.soloDedos || (!this.atrapado && !this.arrastra)) return;
 			// Algunos navegadores sueltan un salto enorme de vez en cuando.
 			if (Math.abs(e.movementX) > 600 || Math.abs(e.movementY) > 600) return;
 			const s = 0.0022 * this.ajustes().sensibilidad * this.lentitud();
@@ -74,6 +74,8 @@ export class Controles {
 		}, undefined, document);
 	}
 	activo = false;
+	/** En la liga de celular el teclado, el mouse y el control no cuentan. */
+	soloDedos = false;
 	/** Pide el mouse. Si el navegador no deja, se mira arrastrando. */
 	atrapar() {
 		if (this.aparato === 'tactil') return;
@@ -99,6 +101,7 @@ export class Controles {
 		this.mirar(dx * s, dy * s);
 	}
 	private leerControl(dt: number, e: Entrada) {
+		if (this.soloDedos) return;
 		const c = typeof navigator.getGamepads === 'function' ? [...navigator.getGamepads()].find((g) => g && g.mapping === 'standard') : null;
 		if (!c) return;
 		const zona = (v: number) => (Math.abs(v) < 0.14 ? 0 : (v - Math.sign(v) * 0.14) / 0.86), [lx, ly, rx, ry] = c.axes.map(zona), b = c.buttons.map((q) => q.pressed || q.value > 0.4);

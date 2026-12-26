@@ -367,6 +367,51 @@ if (toca('cuentas')) {
 	prueba('sin errores', errores.length === 0, errores.slice(0, 3).join(' | '));
 	casa.kill();
 }
+// Las ligas, con siete rivales simulados que también tienen cuenta.
+if (toca('ligas')) {
+	console.log('\nligas');
+	const datos = `${tmpdir()}/pumzaka-ligas-${process.pid}.db`, casa = spawn('bun', ['herramientas/ensayo-liga.ts', '7', 'dedos'], { env: { ...process.env, PUERTO: '8125', CUENTAS: datos, POR_IP: '99' }, stdio: ['pipe', 'pipe', 'inherit'] });
+	let sale = ''; casa.stdout.on('data', (d) => (sale += d));
+	for (let i = 0; i < 80 && !/SESION \S+\n/.test(sale); i++) await new Promise((r) => setTimeout(r, 250));
+	const sesion = /SESION (\S+)/.exec(sale)?.[1] ?? '', errores = [], abre = async (w, h, tactil, con = false) => {
+		const c = await b.newContext(tactil ? { viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: UA } : { viewport: { width: w, height: h } }), p = await c.newPage(), k = await c.newCDPSession(p);
+		await k.send('WebAuthn.enable');
+		await k.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+		p.on('pageerror', (e) => errores.push(e.message));
+		if (con) await c.addInitScript((s) => localStorage.setItem('pumzaka.sesion', s), sesion);
+		await p.goto('http://localhost:8125/#prueba'); await p.waitForFunction(() => window.pumzaka?.pantalla === 'menu');
+		const foto = async (n) => { if (process.env.FOTOS_EN_REGISTRO) console.log(`FOTO ${n}-${w} ${(await p.screenshot({ type: 'jpeg', quality: 45, scale: 'css' })).toString('base64')}`); };
+		const cabe = async (n) => { const l = await p.evaluate(() => [...document.querySelectorAll('.caja button, .caja p, .caja li, .caja strong, .caja .dentro, .caja footer span, .titulo button, .entrando p')].filter((q) => { const r = q.getBoundingClientRect(); return q.scrollWidth > q.clientWidth + 1 || (q.tagName === 'BUTTON' && q.scrollHeight > q.clientHeight + 2) || r.left < -1 || r.right > innerWidth + 1; }).map((q) => q.textContent.trim().slice(0, 24))); prueba(`cabe ${n} a ${w}`, l.length === 0, l.join(', ')); };
+		const espera = (f, ms = 90000) => p.waitForFunction(f, null, { timeout: ms }).then(() => true, () => false);
+		return { p, foto, cabe, espera };
+	};
+	const a = await abre(320, 568, true);
+	await a.p.evaluate(() => (window.pumzaka.ajustes.nombre = 'Yuyito'));
+	await a.p.click('#ligas'); await a.p.waitForTimeout(200); await a.foto('ligas-sin-cuenta'); await a.cabe('ligas sin cuenta');
+	await a.p.click('text=Crear cuenta'); await a.p.click('.caja .dentro >> text=Crear cuenta'); prueba('de las ligas se llega a crear la cuenta', await a.espera(() => window.pumzaka.perfil.cuenta, 8000));
+	await a.p.click('.caja footer .boton'); await a.p.click('#ligas'); await a.p.waitForSelector('#buscar'); await a.foto('ligas-nueva'); await a.cabe('ligas al empezar');
+	prueba('se dice cuántas partidas faltan', /Te faltan 5 partidas/.test(await a.p.locator('.caja').innerText()));
+	await a.p.click('.hojas button:nth-child(2)'); prueba('la de mouse no se busca desde un celular', await a.p.locator('#buscar').count() === 0); await a.p.click('.hojas button:nth-child(1)');
+	await a.p.click('#buscar'); prueba('entra a la fila', await a.espera(() => window.pumzaka.red?.hay > 0, 8000)); await a.foto('ligas-fila'); await a.cabe('la fila');
+	prueba('encuentra rivales', await a.espera(() => window.pumzaka.pantalla === 'jugando'), await a.p.evaluate(() => JSON.stringify(window.pumzaka.red)));
+	prueba('son cuatro contra cuatro, sin bots', await a.p.evaluate(() => { const l = window.pumzaka.p.jugadores; return l.length === 8 && !l.some((q) => q.bot) && l.filter((q) => q.equipo === 0).length === 4; }));
+	await a.p.waitForTimeout(700); await a.foto('ligas-juego');
+	prueba('el teclado no cuenta en la liga de celular', await (async () => { await a.p.keyboard.down('w'); await a.p.waitForTimeout(400); const r = await a.p.evaluate(() => window.pumzaka.aparato === 'tactil' && window.pumzaka.controles.leer(0.016, 0, 3).mz === 0); await a.p.keyboard.up('w'); return r; })());
+	await a.p.evaluate(() => window.pumzaka.pausar()); await a.p.click('.caja .fila >> text=Salir'); await a.p.waitForSelector('[role=alert]'); await a.foto('ligas-irse'); await a.cabe('el aviso de irse');
+	prueba('el primer toque en Salir solo avisa', await a.p.evaluate(() => window.pumzaka.pantalla === 'pausa')); await a.p.click('text=Seguir');
+	casa.stdin.write('acaba\n');
+	prueba('al terminar se ve la colocación', await a.espera(() => window.pumzaka.pantalla === 'fin' && window.pumzaka.cambio, 20000) && /Colocación: 1 de 5/.test(await a.p.locator('.caja').innerText())); await a.p.waitForTimeout(300); await a.foto('ligas-fin'); await a.cabe('el final');
+	await a.p.click('.caja .fila >> text=Salir'); prueba('la partida quedó en tu cuenta', await a.espera(() => window.pumzaka.perfil.ligas?.dedos.jugadas === 1, 8000));
+	casa.stdin.write('mouse\n');
+	const c = await abre(1280, 720, false, true); prueba('con liga, el menú la dice', await c.espera(() => /Pelao|Buay|Priti|Fiera|Leyenda/.test(document.querySelector('#ligas')?.textContent ?? ''), 8000), await c.p.locator('#ligas').innerText());
+	await c.foto('ligas-menu'); await c.cabe('el menú'); await c.p.click('#ligas'); await c.p.waitForSelector('.tabla li'); await c.foto('ligas-tabla'); await c.cabe('la tabla');
+	await c.p.click('#buscar'); prueba('la computadora también encuentra rivales', await c.espera(() => window.pumzaka.pantalla === 'jugando')); await c.p.waitForTimeout(600); await c.foto('ligas-juego');
+	casa.stdin.write('acaba\n'); prueba('al terminar se ven los puntos', await c.espera(() => window.pumzaka.cambio && window.pumzaka.pantalla === 'fin', 20000) && /puntos, vas con/.test(await c.p.locator('.caja').innerText())); await c.p.waitForTimeout(300); await c.foto('ligas-fin'); await c.cabe('el final');
+	casa.stdin.write('nadie\n');
+	for (const [w, h] of [[320, 568], [360, 780], [390, 844], [780, 360]]) { const q = await abre(w, h, true, true); await q.espera(() => window.pumzaka.perfil.ligas, 8000); await q.p.waitForTimeout(200); await q.foto('ligas-menu'); await q.cabe('el menú'); await q.p.click('#ligas'); await q.p.waitForSelector('.tabla li'); await q.foto('ligas-tabla'); await q.cabe('la tabla'); await q.p.context().close(); }
+	prueba('sin errores', errores.length === 0, errores.slice(0, 3).join(' | '));
+	casa.kill();
+}
 await b.close();
 s.close();
 assert.equal(malas, 0, `${malas} pruebas malas`);

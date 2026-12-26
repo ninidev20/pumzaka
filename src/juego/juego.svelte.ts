@@ -19,7 +19,8 @@ import { Ajuste, calidadInicial, ESCALAS, resolucion, TOPES } from './calidad';
 import { Controles, type Aparato } from './controles';
 import { BORDES, Escenario } from './escenario';
 import { callarMotores, despertar, dormir, motor, oir, ponerVolumen, llover, sonar, tamborera } from './sonido';
-import { FRASES } from '../red/cable';
+import type { ColaDe } from '../nucleo/ligas';
+import { FRASES, type Cambio } from '../red/cable';
 import { cuentas, enchufar, servidor } from '../red/enchufe';
 import { Linea } from '../red/linea';
 import { dondePintar, ESPRAY, G, GENTE, TIPOS, type Gala } from '../nucleo/galas';
@@ -38,7 +39,8 @@ export type Pantalla = 'cargando' | 'menu' | 'entrando' | 'jugando' | 'pausa' | 
 export interface Fila { id: number; nombre: string; bajas: number; muertes: number; yo: boolean; aspecto: number; bot: boolean; equipo: number; /** En Último en pie, de qué lugar quedó; 0 si sigue. */ lugar?: number }
 /** Algo que se señala en pantalla aunque esté detrás de una pared. */
 export interface Marca { k: string; x: number; y: number; tipo: 'aliado' | 'bandera' | 'bola' | 'base' | 'auxilio' | 'puesto' | 'zona'; /** De nadie todavía. */ libre?: boolean; mio: boolean; lejos: number; texto: string; borde: boolean }
-const POR_QUE: Record<string, string> = { red: 'Se perdió la conexión con el servidor.', version: 'Hay una versión nueva. Recarga la página para jugar en línea.', llena: 'Esa partida ya está llena.', 'no-existe': 'Esa partida ya no existe.', lleno: 'El servidor está lleno. Prueba en un rato.', mal: 'El servidor no entendió a tu navegador. Recarga la página.', quieto: 'Saliste de la partida por estar quieto un buen rato.' };
+const POR_QUE: Record<string, string> = { red: 'Se perdió la conexión con el servidor.', version: 'Hay una versión nueva. Recarga la página para jugar en línea.', llena: 'Esa partida ya está llena.', 'no-existe': 'Esa partida ya no existe.', lleno: 'El servidor está lleno. Prueba en un rato.', mal: 'El servidor no entendió a tu navegador. Recarga la página.', quieto: 'Saliste de la partida por estar quieto un buen rato.', cuenta: 'Para jugar en las ligas hace falta entrar con tu cuenta.', anulada: 'Alguien se fue apenas empezó, así que esa partida no contó para nadie más.', acabo: 'Seguiste buscando en otra pestaña.' };
+const falta = (m: number) => (m < 60 ? `${m} ${m === 1 ? 'minuto' : 'minutos'}` : m < 1440 ? `${Math.ceil(m / 60)} horas` : 'un día');
 const SERIES = ['', '', 'Doble pum', 'Triple pum', '¡PUMZAKA!'];
 
 export interface ZonaHud { nombre: string; /** De quién es, visto por ti. */ de: 'nos' | 'ellos' | ''; /** De -1, toda de ellos, a 1, toda tuya. */ va: number; /** Puedes salir ahí. */ sale: boolean }
@@ -84,7 +86,11 @@ export class Juego {
 	/** Veces que el navegador o la app nos quitó un dedo a medio arrastre. */
 	robados = $state(0);
 	/** Lo que hay que saber de la partida en línea; `null` si juegas contra bots en tu aparato. */
-	red = $state<{ estado: Linea['estado']; sala: string; privada: boolean; ping: number; otra: number } | null>(null);
+	red = $state<{ estado: Linea['estado']; sala: string; privada: boolean; ping: number; otra: number; hay: number; van: number } | null>(null);
+	/** En qué cola de las ligas se juega; `null` en las partidas de siempre. */
+	deLiga = $state<ColaDe | null>(null);
+	/** Cómo te dejó en la tabla la partida que acaba de terminar. */
+	cambio = $state.raw<Cambio | null>(null);
 	/** Si esta página sabe a qué servidor conectarse. */
 	readonly hayServidor = servidor();
 	/** La partida de quien te pasó el enlace. */
@@ -238,17 +244,19 @@ export class Juego {
 		sonar('aparece', 0.6);
 	}
 	/** Entra a una partida en línea: la de un enlace, una propia para invitar o la primera con puesto. */
-	entrarEnLinea(como: { sala?: string; crear?: boolean } = {}) {
+	entrarEnLinea(como: { sala?: string; crear?: boolean; liga?: ColaDe } = {}) {
 		despertar();
 		this.colgar();
 		this.nota = '';
 		this.inicioJugar = performance.now();
 		this.medida.tiro = 0;
 		this.pantalla = 'entrando';
-		this.red = { estado: 'conectando', sala: '', privada: false, ping: 0, otra: 0 };
+		this.red = { estado: 'conectando', sala: '', privada: false, ping: 0, otra: 0, hay: 0, van: 0 };
+		this.deLiga = como.liga ?? null; this.cambio = null;
 		this.callados = []; this.reportados = []; this.dichos = [];
 		// El mouse se pide aquí porque el navegador solo lo presta justo después de un clic.
-		this.controles.atrapar();
+		// En la fila no, porque la espera puede ser larga y hay que poder cancelar.
+		if (!como.liga) this.controles.atrapar();
 		const l: Linea = new Linea(enchufar(this.hayServidor), { nombre: this.ajustes.nombre.trim(), aspecto: this.ajustes.aspecto, gala: $state.snapshot(this.ajustes.gala), armas: $state.snapshot(this.ajustes.armas) as TipoArma[], modo: this.ajustes.modo, sesion: this.perfil.sesion, ...como }, (mapa) => this.mundoDe(mapa), {
 			empieza: () => {
 				if (this.linea !== l) return;
@@ -258,14 +266,21 @@ export class Juego {
 				this.esc.limpiar(); this.esc.vitrina = null;
 				Object.assign(this.red!, { sala: l.sala, privada: l.privada });
 				if (l.privada) history.replaceState(null, '', '#sala=' + l.sala);
+				this.deLiga = l.liga;
+				this.controles.soloDedos = l.liga === 'dedos';
 				this.arrancar();
+				if (l.liga) { document.title = document.hidden ? '¡Ya empezó! · Pumzaka' : 'Pumzaka'; if (this.aparato === 'teclado' && !this.controles.atrapado) this.avisar('Haz clic para agarrar la mira', false); }
 			},
 			termina: () => {},
-			estado: (e, por) => {
+			fila: (hay, van) => { if (this.linea !== l || !this.red) return; this.red.hay = hay; this.red.van = van; document.title = `Buscando rivales, ${hay} de 8 · Pumzaka`; },
+			rango: (c) => { if (this.linea === l) this.cambio = c; },
+			estado: (e, por, minutos) => {
 				if (this.linea !== l || !this.red) return;
 				this.red.estado = e;
 				this.red.otra = l.otra;
-				if (e === 'cerrada') { this.nota = POR_QUE[por ?? 'red'] ?? POR_QUE.red; if (por === 'no-existe' || por === 'llena') this.invitado = ''; this.salir(); }
+				// La sala de liga se apaga sola: quien está viendo cómo quedó se puede quedar mirando.
+				if (e === 'cerrada' && por === 'acabo' && this.pantalla === 'fin') { this.linea = null; this.red = null; this.verFrases = false; return; }
+				if (e === 'cerrada') { this.nota = por === 'castigo' ? `Te fuiste de una partida de liga. Puedes buscar otra en ${falta(minutos ?? 1)}.` : POR_QUE[por ?? 'red'] ?? POR_QUE.red; if (por === 'no-existe' || por === 'llena') this.invitado = ''; this.salir(); }
 			},
 			frase: (id, n) => { if (this.callados.includes(id) || !FRASES[n]) return; const j = l.gente.find((q) => q.id === id), k = this.k0++; if (!j) return; this.dichos = [...this.dichos.slice(-3), { k, de: id === l.yo?.id ? 'Tú' : j.nombre, que: FRASES[n] }]; setTimeout(() => (this.dichos = this.dichos.filter((d) => d.k !== k)), 5000); },
 			espray: (id, n, p) => { if (this.linea !== l || this.callados.includes(id)) return; this.esc.pegar(id, n, p); sonar('espray', 0.5, p); },
@@ -280,7 +295,7 @@ export class Juego {
 	/** Quita de encima lo que tu nivel todavía no abre. */
 	private abotonar() { const q = vestible(this.perfil?.nivel.nivel ?? 1, this.ajustes.aspecto, $state.snapshot(this.ajustes.gala)); this.ajustes.aspecto = q.aspecto; this.ajustes.gala = q.gala; }
 	/** Suelta la partida en línea, si hay. */
-	private colgar() { this.pagar(); if (this.linea && this.perfil.sesion) setTimeout(() => void this.perfil.refresca(), 1200); this.linea?.salir(); this.linea = null; this.red = null; this.verFrases = false; }
+	private colgar() { this.pagar(); if (this.linea && this.perfil.sesion) setTimeout(() => { void this.perfil.refresca(); if (this.perfil.ligas) void this.perfil.verLigas(); }, 1200); this.linea?.salir(); this.linea = null; this.red = null; this.verFrases = false; this.controles.soloDedos = false; this.deLiga = null; this.cambio = null; document.title = 'Pumzaka'; }
 	private pinto = -9999;
 	/** Deja tu espray en la pared de enfrente. En línea lo decide el servidor. */
 	pintar() {
@@ -376,7 +391,7 @@ export class Juego {
 			e = c.leer(dt, yo.arma, yo.armas.length);
 			if (this.aparato === 'tactil' && this.ajustes.solo && this.hud.objetivo && yo.vivo && !guardado(this.p, yo) && yo.armas[yo.arma] !== 'bazuca' && (yo.armas[yo.arma] !== 'sniper' || yo.mira > 0.96)) e.disparar = true;
 			this.alVolante(yo, e, dt);
-			if (this.hud.lugar && this.pantalla === 'jugando') { if (e.disparar && !this.gatillo) this.verOtro(); this.gatillo = e.disparar; if (e.usar && !this.red?.privada) { this.otra(); return; } }
+			if (this.hud.lugar && this.pantalla === 'jugando') { if (e.disparar && !this.gatillo) this.verOtro(); this.gatillo = e.disparar; if (e.usar && !this.red?.privada && !this.deLiga) { this.otra(); return; } }
 		}
 		this.acumulado = Math.min(this.acumulado + dt, 0.1);
 		while (this.acumulado >= DT) {
@@ -672,7 +687,7 @@ export class Juego {
 		this.fuera = 9;
 	}
 	/** Busca otra partida sin esperar a que esta termine. */
-	otra() { if (this.linea) this.entrarEnLinea(); else this.jugar(); }
+	otra() { if (this.deLiga) this.entrarEnLinea({ liga: this.deLiga }); else if (this.linea) this.entrarEnLinea(); else this.jugar(); }
 	/** Tu pareja, si aguanta; si no, quien te sacó; si no, quien esté más cerca. */
 	private aQuien(yo: Jugador): Jugador | undefined {
 		const l = this.p.jugadores.filter((j) => j.vivo && j !== yo), v = l.find((j) => j.id === this.viendo);
