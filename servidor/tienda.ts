@@ -11,7 +11,7 @@ export interface Aviso { que: 'pagada' | 'devuelta'; compra: string; /** Cómo l
 export interface Cobro {
 	nombre: string; ensayo: boolean;
 	/** Devuelve la página donde se paga. */
-	abrir(c: { compra: string; nombre: string; centavos: number; vuelve: string }): Promise<string>;
+	abrir(c: { compra: string; nombre: string; centavos: number; vuelve: string; /** A dónde regresa quien se arrepiente. */ cancela: string }): Promise<string>;
 	/** Devuelve el dinero completo. Si falla, revienta. */
 	devolver(ref: string, centavos: number): Promise<void>;
 	/** Lee un aviso y revisa su firma; `null` si no es de fiar. */
@@ -45,7 +45,7 @@ export class Tienda {
 		if (this.gastado(cuenta) + a.centavos > TOPE_MES) throw new Malo(403, `Llegaste al tope de ${precio(TOPE_MES)} en 30 días. Es para que a nadie se le vaya la mano.`);
 		const id = 'PZ-' + Buffer.from(crypto.getRandomValues(new Uint8Array(9))).toString('hex').toUpperCase();
 		this.db.query("INSERT INTO compras (id, cuenta, articulo, centavos, estado, creada) VALUES (?, ?, ?, ?, 'abierta', ?)").run(id, cuenta, a.id, a.centavos, this.ahora());
-		try { return { compra: id, url: await this.cobro.abrir({ compra: id, nombre: nombreArticulo(a), centavos: a.centavos, vuelve: `${origen}/?compra=${id}` }) }; } catch (e) {
+		try { return { compra: id, url: await this.cobro.abrir({ compra: id, nombre: nombreArticulo(a), centavos: a.centavos, vuelve: `${origen}/?compra=${id}`, cancela: `${origen}/?compra=${id}&pago=no` }) }; } catch (e) {
 			this.db.query("DELETE FROM compras WHERE id = ? AND estado = 'abierta'").run(id);
 			console.error('No se pudo abrir el cobro', e instanceof Error ? e.message : e);
 			throw new Malo(502, 'No pudimos abrir el pago. No se cobró nada.');
@@ -100,7 +100,7 @@ export class CobroEnsayo implements Cobro {
 	constructor(private base: () => string, private secreto = Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString('hex')) {}
 	firma(t: string) { return createHmac('sha256', this.secreto).update(t).digest('hex'); }
 	private igual(a: string, b: string) { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); }
-	async abrir(c: { compra: string; nombre: string; centavos: number; vuelve: string }) { if (this.falla) throw new Error('caído'); const d = Buffer.from(JSON.stringify(c)).toString('base64url'); return `${this.base()}/cobro/ensayo?d=${d}&f=${this.firma(d)}`; }
+	async abrir(c: { compra: string; nombre: string; centavos: number; vuelve: string; cancela: string }) { if (this.falla) throw new Error('caído'); const d = Buffer.from(JSON.stringify(c)).toString('base64url'); return `${this.base()}/cobro/ensayo?d=${d}&f=${this.firma(d)}`; }
 	async devolver(ref: string) { if (this.falla) throw new Error('caído'); this.devueltos.push(ref); }
 	leer(cabezas: Headers, cuerpo: string): Aviso | null { if (!this.igual(cabezas.get('x-firma') ?? '', this.firma(cuerpo))) return null; try { return JSON.parse(cuerpo) as Aviso; } catch { return null; } }
 	/** El aviso que mandaría quien cobra. */
@@ -109,8 +109,8 @@ export class CobroEnsayo implements Cobro {
 	async pagina(req: Request, t: Tienda): Promise<Response> {
 		const u = new URL(req.url), d = u.searchParams.get('d') ?? '';
 		if (!this.igual(u.searchParams.get('f') ?? '', this.firma(d))) return new Response('No hay nada aquí', { status: 404 });
-		const c = JSON.parse(Buffer.from(d, 'base64url').toString()) as { compra: string; nombre: string; centavos: number; vuelve: string };
-		if (req.method === 'POST') { if ((await req.formData()).get('que') === 'paga') { const a = this.avisar('pagada', c.compra, c.centavos); await t.aviso(a.cabezas, a.cuerpo); } return new Response(null, { status: 303, headers: { location: c.vuelve } }); }
+		const c = JSON.parse(Buffer.from(d, 'base64url').toString()) as { compra: string; nombre: string; centavos: number; vuelve: string; cancela: string };
+		if (req.method === 'POST') { const paga = (await req.formData()).get('que') === 'paga'; if (paga) { const a = this.avisar('pagada', c.compra, c.centavos); await t.aviso(a.cabezas, a.cuerpo); } return new Response(null, { status: 303, headers: { location: paga ? c.vuelve : c.cancela } }); }
 		return new Response(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Ensayo de pago</title><style>body{margin:0;min-height:100vh;display:grid;place-content:center;gap:14px;padding:24px;background:#fff8e6;color:#1a1622;font:18px/1.4 system-ui;text-align:center}form{display:grid;gap:10px}button{font:inherit;font-weight:700;min-height:50px;border:3px solid #1a1622;border-radius:10px;background:#fff}button[value=paga]{background:#22c6bd}</style><h1>Ensayo de pago</h1><p>Aquí no se cobra nada ni se pide tarjeta.<br>Compra ${c.compra}: ${c.nombre}, ${precio(c.centavos)}</p><form method="post"><button name="que" value="paga">Hacer como que pagué</button><button name="que" value="no">Cancelar</button></form>`, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY' } });
 	}
 }

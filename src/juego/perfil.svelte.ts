@@ -96,9 +96,9 @@ export class Perfil {
 	/** Abre la compra y devuelve la página donde se paga. */
 	async comprar(articulo: string, centavos: number) { return (await this.haz((o) => o.comprar(articulo, centavos)))?.url ?? ''; }
 	/** Vuelve de pagar: el aviso de quien cobra puede tardar unos segundos. */
-	async volvio(compra: string) {
-		for (let i = 0; i < 12 && this.oficina?.sesion; i++) {
-			try { const r = await this.oficina.compra(compra); if (r.estado !== 'abierta' || i === 11) { await this.ponerFicha(); return r; } } catch (e) { if (!(e instanceof Fallo) || e.codigo) return null; }
+	async volvio(compra: string, veces = 12) {
+		for (let i = 0; i < veces && this.oficina?.sesion; i++) {
+			try { const r = await this.oficina.compra(compra); if (r.estado !== 'abierta' || i === veces - 1) { await this.ponerFicha(); return r; } } catch (e) { if (!(e instanceof Fallo) || e.codigo) return null; }
 			await new Promise((r) => setTimeout(r, i < 3 ? 700 : 2000));
 		}
 		return null;

@@ -320,9 +320,9 @@ export class Juego {
 	private async alVolver() {
 		const u = new URL(location.href), id = u.searchParams.get('compra');
 		if (!id) return;
-		u.searchParams.delete('compra'); history.replaceState(null, '', u.pathname + u.search + u.hash);
+		const no = u.searchParams.get('pago') === 'no'; u.searchParams.delete('compra'); u.searchParams.delete('pago'); history.replaceState(null, '', u.pathname + u.search + u.hash);
 		this.nota = 'Revisando tu compra'; await this.perfil.lista;
-		this.recibo = await this.perfil.volvio(id); this.nota = this.recibo ? '' : 'No pudimos ver esa compra. Mira en Tienda, Mis compras.';
+		this.recibo = await this.perfil.volvio(id, no ? 1 : 12); this.nota = this.recibo ? '' : 'No pudimos ver esa compra. Mira en Tienda, Mis compras.';
 		if (this.recibo && this.pantalla === 'menu') this.abrirTienda();
 	}
 	pitar(n: number) { despertar(); sonar('bocina' + n, 0.5); }

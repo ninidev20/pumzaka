@@ -32,7 +32,7 @@
 
 <section class="tienda" aria-label="Tienda">
 	<header><h2>Tienda</h2>{#if t && p.cuenta}<button class="calla" onclick={() => { paso = paso === 'compras' ? 'ver' : 'compras'; listo = ''; }}>{paso === 'compras' ? 'Ver la vitrina' : 'Mis compras'}</button>{/if}</header>
-	<div class="dentro">
+	<div class="dentro" {@attach (d) => { void paso; d.scrollTop = 0; }}>
 		{#if paso === 'compras' && t}
 			{#if !t.recibos.length}<p>Todavía no has comprado nada.</p>{/if}
 			<ul>{#each t.recibos as r (r.compra)}<li>
@@ -53,7 +53,6 @@
 				<li>{t?.ensayo ? 'Es un ensayo: no se cobra nada.' : `Pagas en la página de ${t?.cobra ?? 'quien cobra'}. Aquí nunca vemos tu tarjeta.`}</li>
 				<li>Si eres menor de edad, pídele permiso antes a quien te cuida.</li>
 			</ul>
-			<div class="dos"><button class="boton" id="pagar" disabled={p.ocupado} onclick={pagar}>Pagar {precio(vale)}</button><button class="boton otro" onclick={() => { paso = 'ver'; p.error = ''; }}>Volver</button></div>
 		{:else}
 			<div class="dos" role="radiogroup" aria-label="Dónde probarla"><button role="radio" aria-checked={!carro} onclick={() => mira('armas')}>En el arma</button><button role="radio" aria-checked={carro} onclick={() => mira('carro')}>En el carro</button></div>
 			{#if carro}<div class="cuatro" role="radiogroup" aria-label="Cuál mirar">{#each [['pickup', 'Pickup'], ['tanque', 'Tanque'], ['heli', 'Heli'], ['avion', 'Avión']] as const as [k, n]}<button role="radio" aria-checked={j.verMueble === k} onclick={() => (j.verMueble = k)}>{n}</button>{/each}</div>
@@ -64,7 +63,7 @@
 	<footer>
 		<span role="status" class={{ malo: !!p.error }}>{p.error || listo || (paso !== 'ver' ? '' : j.escaparate ? 'Vitrina de prueba: todavía no se vende nada.' : 'Nada de esto cambia la pelea.')}</span>
 		{#if paso === 'ver' && mia}<button class="boton" onclick={lleva}>Ponérmela</button>{:else if paso === 'ver' && t && p.cuenta}<button class="boton" id="comprar" onclick={() => { paso = 'confirmar'; listo = ''; p.error = ''; }}>{precio(vale)}</button>{:else if paso === 'ver' && t}<button class="boton" onclick={() => { cierra(); cuenta(); }}>Crear cuenta</button>{/if}
-		<button class="boton otro" onclick={cierra}>Listo</button>
+		{#if paso === 'confirmar'}<button class="boton" id="pagar" disabled={p.ocupado} onclick={pagar}>Pagar {precio(vale)}</button><button class="boton otro" onclick={() => { paso = 'ver'; p.error = ''; }}>Volver</button>{:else}<button class="boton otro" onclick={cierra}>Listo</button>{/if}
 	</footer>
 </section>
 
@@ -75,7 +74,7 @@
 	.calla { justify-self: start; border: 0; background: none; text-decoration: underline; min-height: 44px; font-size: 16px; padding: 0; text-align: left; }
 	.dentro { overflow-y: auto; touch-action: pan-y; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; }
 	[role='radiogroup'] { display: grid; gap: 6px; } .dos { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); } .cuatro { grid-template-columns: repeat(4, minmax(0, 1fr)); } .seis { grid-template-columns: repeat(6, minmax(0, 1fr)); } .pintas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-	[role='radio'], .dos button:not(.boton) { position: relative; border: 3px solid var(--tinta); border-radius: 10px; background: #3a3148; min-height: 44px; padding: 3px; font-size: 16px; overflow: hidden; min-width: 0; } [role='radio'][aria-checked='true'] { border-color: var(--amarillo); background: #57496b; }
+	[role='radio'], .dos button { position: relative; border: 3px solid var(--tinta); border-radius: 10px; background: #3a3148; min-height: 44px; padding: 3px; font-size: 16px; overflow: hidden; min-width: 0; } [role='radiogroup'] button[aria-checked='true'] { border-color: var(--amarillo); background: #57496b; }
 	.seis button { display: grid; place-items: center; padding: 0; } .seis button :global(svg) { max-width: 92%; } .seis button[aria-checked='true'] { background: var(--amarillo); color: var(--tinta); }
 	.pintas button { padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); } .pintas span { padding: 3px 4px 5px; font-size: 15px; line-height: 1.1; }
 	em { position: absolute; top: 3px; right: 3px; font-style: normal; font-size: 16px; line-height: 1; font-variant-numeric: tabular-nums; background: #1a1622; color: var(--amarillo); border-radius: 6px; padding: 4px 7px; } em.mia { background: var(--turquesa); color: var(--tinta); }
