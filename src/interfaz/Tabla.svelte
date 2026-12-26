@@ -32,7 +32,7 @@
 	td:first-child { text-align: left; border-radius: 7px 0 0 7px; }
 	.dos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; }
 	.muchos { font-size: 16px; } .muchos td { padding: 3px 8px; }
-	@media (max-width: 640px) { .dos { gap: 6px; } .muchos th:nth-child(3), .muchos td:nth-child(3) { display: none; } .muchos td:nth-child(2) { border-radius: 0 7px 7px 0; } .muchos { font-size: 14px; } .muchos td { padding: 3px 5px; } .muchos th:nth-child(2) { width: 44px; } }
+	@media (max-width: 640px) { .muchos small { display: none; } .dos { gap: 6px; } .muchos th:nth-child(3), .muchos td:nth-child(3) { display: none; } .muchos td:nth-child(2) { border-radius: 0 7px 7px 0; } .muchos { font-size: 14px; } .muchos td { padding: 3px 5px; } .muchos th:nth-child(2) { width: 44px; } }
 	td div { display: flex; align-items: center; gap: 8px; }
 	td:last-child { border-radius: 0 7px 7px 0; }
 	tr { border-bottom: 3px solid transparent; background-clip: padding-box; }

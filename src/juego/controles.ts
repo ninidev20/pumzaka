@@ -107,7 +107,7 @@ export class Controles {
 		e.mx += lx; e.mz -= ly;
 		const curva = (v: number) => Math.sign(v) * Math.abs(v) ** 1.7, s = 3.6 * dt * this.ajustes().sensibilidad * this.lentitud() * this.freno;
 		this.mirar(curva(rx) * s, curva(ry) * s * 0.75);
-		e.disparar ||= b[7]; e.apuntar ||= b[6]; e.saltar ||= b[0]; e.agachar ||= b[1] || b[11]; e.recargar ||= b[2]; e.bailar ||= b[13]; e.lanzar ||= b[4]; e.usar ||= b[2];
+		e.disparar ||= b[7]; e.apuntar ||= b[6]; e.saltar ||= b[0]; e.agachar ||= b[1] || b[11]; for (const [i, n] of [[2, 'recarga'], [2, 'usa'], [13, 'baila'], [4, 'lanza']] as const) if (b[i] && !this.anterior[i]) this.toque.add(n);
 		if (b[3] && !this.anterior[3]) this.rueda++;
 		if (b[5] && !this.anterior[5]) this.rueda++;
 		if (b[12] && !this.anterior[12]) this.avisa.frases();
@@ -126,8 +126,10 @@ export class Controles {
 		e.mx = (k('der') ? 1 : 0) - (k('izq') ? 1 : 0) + d.mx;
 		e.mz = (k('arriba') ? 1 : 0) - (k('abajo') ? 1 : 0) + d.mz;
 		e.disparar = k('dispara') || d.disparar; e.apuntar = k('apunta') || d.apuntar; e.saltar = k('salta') || d.saltar; e.agachar = k('agacha') || d.agachar;
-		e.recargar = k('recarga') || d.recargar; e.bailar = k('baila') || d.bailar; e.lanzar = k('lanza') || d.lanzar; e.usar = k('usa') || d.usar;
+		// Estas van una vez por toque: con pocos cuadros por segundo, dejar la tecla puesta te subía y te bajaba.
+		const una = (n: string) => this.toque.has(n);
 		this.leerControl(dt, e);
+		e.recargar = una('recarga') || d.recargar; e.bailar = una('baila') || d.bailar; e.lanzar = una('lanza') || d.lanzar; e.usar = una('usa') || d.usar;
 		if (this.pide >= 0) e.arma = this.pide;
 		else if (d.arma >= 0) e.arma = d.arma;
 		else if (this.rueda) e.arma = (((arma + Math.sign(this.rueda)) % armas) + armas) % armas;

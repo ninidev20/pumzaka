@@ -12,5 +12,6 @@
 <style>
 	.salidas { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; max-width: 560px; text-shadow: none; }
 	button { min-height: 46px; padding: 4px 13px; border-radius: 10px; border: 3px solid var(--tinta); background: #3a3148; color: var(--crema); font-size: 16px; font-weight: 700; touch-action: none; }
+	@media (max-height: 430px) { button { min-height: 44px; font-size: 15px; } }
 	button[aria-checked='true'] { background: var(--turquesa); color: var(--tinta); }
 </style>

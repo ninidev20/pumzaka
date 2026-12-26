@@ -65,7 +65,7 @@
 		<div class="caido"><b>Te tumbaron</b><span>{h.sola ? 'Aguanta: te levantas solo esta vez' : `Pide ayuda: te quedan ${h.tumbado} s`}</span><div class="alza"><i style:transform="scaleX({h.ayuda})"></i></div></div>
 	{:else if h.muerto}
 		<div class="caido"><b>{h.verdugo ? `Te eliminó ${h.verdugo}` : h.con === 'agua' ? 'Al agua, pato' : 'Esa fue tuya'}</b><span>{#if h.verdugo && h.con !== 'agua'}<Arma n={h.con} alto={16} />{/if} Vuelves en {h.vuelve.toFixed(1).replace('.', ',')}</span>
-			{#if h.zonas.length && !tacto}<div class="sitio"><Salidas {j} /></div>{/if}
+			{#if h.zonas.length && !tacto}<div class={['sitio', { oculto: j.verTabla }]}><Salidas {j} /></div>{/if}
 		</div>
 	{:else if h.baile}
 		<div class="caido baila"><b>{h.celebra ? 'Celebrando' : 'Bailando'}</b><span>Muévete para seguir</span></div>
@@ -74,7 +74,7 @@
 	<div class={['vida', { baja: h.vida < 35 }]}><strong>{h.vida}</strong><div><i style:transform="scaleX({h.vida / h.vidaMax})"></i></div></div>
 	{#if h.horda}<div class="puntos"><strong>{h.puntos}</strong> puntos</div>{/if}
 	{#if h.carro}
-		<div class={['tablero', { mal: h.carro.vida < 0.35, solo: h.carro.maneja || h.carro.artilla }]}>
+		<div class={['tablero', { abajo: h.zonas.length, mal: h.carro.vida < 0.35, solo: h.carro.maneja || h.carro.artilla }]}>
 			{#if h.carro.maneja}<strong>{h.carro.v}<small> km/h</small></strong>{#if vuela}<strong class="altura">{h.carro.alto}<small> m</small></strong>{/if}{/if}
 			<div class="chapa"><span>{NAVE[h.carro.clase]}</span><div><i style:transform="scaleX({h.carro.vida})"></i></div></div>
 			{#if h.carro.maneja && h.carro.clase === 'pickup'}<div class="chapa turbo"><span>Turbo</span><div><i style:transform="scaleX({h.carro.turbo})"></i></div></div>{/if}
@@ -91,7 +91,7 @@
 		{#if j.red.estado === 'volviendo'}<div class="red">Se cayó la red. Volviendo a tu partida…</div>{:else if j.red.ping > 220}<div class="red">Red lenta: {j.red.ping} ms</div>{/if}
 	{/if}
 	{#if tacto && j.robados >= 3}<div class="red">Esta app te suelta los dedos. En Chrome funciona mejor.</div>{/if}
-	{#if j.verTabla}<div class="tabla"><Tabla filas={j.filas} /></div>{/if}
+	{#if j.verTabla}<div class={['tabla', { ancha: j.filas.length > 12 }]}><Tabla filas={j.filas} /></div>{/if}
 </div>
 
 <style>
@@ -103,9 +103,10 @@
 	.marcador strong { font-size: 23px; } .marcador time.poco { color: #ff8f7a; }
 	.marcador .nos { font: 400 23px/1 var(--letrero); color: #6fb0ff; } .marcador .ellos { font: 400 23px/1 var(--letrero); color: #ff7a66; } .marcador .meta { font-size: 15px; color: #c9bccf; }
 	.zonas { display: flex; gap: 4px; margin-top: 5px; text-shadow: none; }
-	.zonas div { position: relative; width: 78px; height: 24px; border-radius: 6px; background: #1a1622b8; overflow: hidden; display: grid; place-items: center; font-size: 13px; font-weight: 700; border: 2px solid #1a1622; }
+	.zonas div { position: relative; width: min(78px, calc((100vw - var(--orilla) - var(--orillad) - 16px) / 5)); height: 24px; border-radius: 6px; background: #1a1622b8; overflow: hidden; display: grid; place-items: center; font-size: 13px; font-weight: 700; border: 2px solid #1a1622; }
 	.zonas i { position: absolute; inset: 0; background: #d8432eb0; transform-origin: right; } .zonas i.mia { background: #2f74dcb0; transform-origin: left; }
 	.zonas span { position: relative; } .zonas .nos { border-color: #6fb0ff; } .zonas .ellos { border-color: #ff7a66; } .zonas .aqui { box-shadow: 0 0 0 2px var(--amarillo); }
+	@media (max-width: 420px) { .zonas div { font-size: 12px; font-stretch: condensed; } }
 	.toma { position: absolute; left: 0; right: 0; bottom: calc(var(--abajo) + 84px); display: grid; justify-items: center; gap: 5px; font-size: 18px; }
 	.toma div { width: 190px; height: 11px; border-radius: 5px; background: #1a1622c0; border: 2px solid #1a1622; overflow: hidden; } .toma i { display: block; height: 100%; background: #ff5a44; transform-origin: left; } .toma .mia i { background: #4f9bff; }
 	.tacto .toma { bottom: auto; top: calc(var(--arriba) + 128px); }
@@ -113,7 +114,7 @@
 	.fija i { position: absolute; width: 13px; height: 13px; margin: -6.5px; border: solid currentColor; border-width: 3px 0 0 3px; --d: calc(-38px + var(--f) * 18px); transform: rotate(0deg) translate(var(--d), var(--d)); }
 	.fija i:nth-child(2) { transform: rotate(90deg) translate(var(--d), var(--d)); } .fija i:nth-child(3) { transform: rotate(180deg) translate(var(--d), var(--d)); } .fija i:nth-child(4) { transform: rotate(270deg) translate(var(--d), var(--d)); }
 	.alerta { position: absolute; left: 0; right: 0; top: 33%; text-align: center; font: 400 22px/1.1 var(--letrero); color: #ff7a66; } .alerta.calma { font: 700 18px/1.3 var(--texto); color: var(--crema); }
-	.sitio { pointer-events: auto; }
+	.sitio { pointer-events: auto; } .oculto { visibility: hidden; }
 	.altura { margin-left: 10px; }
 	.marca.zona i { background: #ff5a44; } .marca.zona.mio i { background: #4f9bff; } .marca.zona.libre i { background: #e9e4d8; } .marca.zona { font-size: 14px; }
 	.lema.baja { top: calc(var(--arriba) + 80px); }
@@ -187,7 +188,9 @@
 	.vidrio { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, transparent 41.5vmin, #0c0a10 42vmin); }
 	.vidrio::before, .vidrio::after { content: ''; position: absolute; background: #0c0a10; } .vidrio::before { left: calc(50% - .75px); width: 1.5px; top: calc(50% - 42vmin); height: 84vmin; } .vidrio::after { top: calc(50% - .75px); height: 1.5px; left: calc(50% - 42vmin); width: 84vmin; }
 	.vidrio i { position: absolute; z-index: 1; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; background: #ff4a36; border-radius: 50%; }
+	.tacto .tablero.abajo { top: calc(var(--arriba) + 128px); } .tacto .tablero.solo .chapa { grid-template-columns: auto 60px; }
 	.tabla { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(520px, calc(100% - 24px)); text-shadow: none; }
+	.tabla.ancha { width: min(780px, calc(100% - 24px)); }
 	@keyframes entra { from { transform: translateX(20px); opacity: 0; } }
 	.tacto .vida { bottom: auto; top: var(--arriba); } .tacto .vida strong { font-size: 25px; -webkit-text-stroke-width: 6px; } .tacto .vida div { width: min(96px, 16vw); height: 14px; }
 	.tacto .armas { display: none; } .tacto .cartel { top: 24%; }

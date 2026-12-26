@@ -24,11 +24,12 @@
 
 {#snippet flecha(d: string)}<svg viewBox="0 0 24 24"><path {d} fill="none" stroke="currentColor" stroke-width="3" /></svg>{/snippet}
 
-<div class="zona" role="application" aria-label="Controles táctiles" bind:this={zona}>
+<div class={['zona', { baja5: h.zonas.length }]} role="application" aria-label="Controles táctiles" bind:this={zona}>
 	{#if palanca}<div class="palanca" style:left="{palanca.x}px" style:top="{palanca.y}px"><i style:transform="translate({palanca.dx}px, {palanca.dy}px)"></i></div>
 	{:else}<div class="palanca quieta"><i></i></div>{/if}
 
-	{#if carro?.maneja || carro?.artilla}
+	{#if h.muerto && h.zonas.length}<!-- Caído solo se escoge dónde volver. -->
+	{:else if carro?.maneja || carro?.artilla}
 		{#if carro.artilla}<button class="dispara" aria-label="Disparar" data-b="disparar"><Arma n={carro.clase === 'heli' ? 'feria' : carro.clase === 'avion' ? 'pelota' : 'canon'} alto={24} /></button>
 		{:else}<button class="dispara turbo" aria-label="Turbo" data-b="disparar"><b>Turbo</b></button>{/if}
 		{#if carro.maneja && carro.clase === 'heli'}<button class="salta" aria-label="Subir" data-b="saltar">{@render flecha('M4 15l8-9 8 9')}</button><button class="barre" aria-label="Bajar" data-b="agachar">{@render flecha('M4 9l8 9 8-9')}</button>{/if}
@@ -43,12 +44,12 @@
 		<div class="armas">{#each h.armas as a, i (a)}<button class={{ puesta: i === h.arma }} aria-label={a} data-b="arma{i}"><Arma n={a} alto={15} /></button>{/each}</div>
 	{/if}
 	{#if carro}<button class="sube baja" aria-label="Bajarte" data-b="usar">{carro.alto > 2 ? 'Tirarte' : 'Bajarte'}</button>{:else if h.sube}<button class="sube si" data-b="usar">{h.sube}</button>{/if}
-	{#if h.muerto && h.zonas.length}<div class="salidas"><Salidas {j} /></div>{/if}
+	{#if h.muerto && h.zonas.length && !j.verTabla}<div class="salidas"><Salidas {j} /></div>{/if}
 	<button class="pausa" aria-label="Pausa" data-b="pausa">II</button>
-	{#if !carro}<button class="baila pinta" aria-label="Pintar" data-b="pinta">Pintar</button>{/if}
-	{#if h.granadas && !carro}<button class="bomba" aria-label="Tirar granada" data-b="lanzar"><Arma n="granada" alto={20} /><small>{h.granadas}</small></button>{/if}
+	{#if !carro && !h.muerto}<button class="baila pinta" aria-label="Pintar" data-b="pinta">Pintar</button>{/if}
+	{#if h.granadas && !carro && !(h.muerto && h.zonas.length)}<button class="bomba" aria-label="Tirar granada" data-b="lanzar"><Arma n="granada" alto={20} /><small>{h.granadas}</small></button>{/if}
 	{#if h.compra}<button class={['compra', { no: h.compra.no }]} data-b="usar"><b>{h.compra.nombre}</b><small>{h.compra.no || `Comprar por ${h.compra.precio}`}</small></button>{/if}
-	{#if !carro}<button class="baila" aria-label="Bailar" data-b="bailar">Bailar</button>{/if}
+	{#if !carro && !h.muerto}<button class="baila" aria-label="Bailar" data-b="bailar">Bailar</button>{/if}
 	{#if j.red}<button class="habla" aria-label="Decir algo" data-b="habla">Decir</button>{/if}
 </div>
 
@@ -69,16 +70,17 @@
 	.bomba { right: calc(var(--orillad) + 158px); bottom: calc(var(--abajo) + 94px); width: 50px; height: 50px; align-content: center; justify-items: center; line-height: 1; } .bomba small { font-size: 13px; }
 	.armas { position: absolute; right: calc(var(--orillad) + 74px); bottom: calc(var(--abajo) + 156px); display: flex; gap: 6px; }
 	.armas button { position: static; width: 54px; height: 42px; border-radius: 10px; } .armas .puesta { background: var(--amarillo); color: var(--tinta); }
-	.salidas { position: absolute; left: 0; right: 0; top: calc(22% + 92px); display: grid; justify-items: center; padding: 0 12px; }
-	.pausa { left: var(--orilla); top: calc(var(--arriba) + 44px); width: 44px; height: 44px; border-radius: 10px; font: 400 16px var(--letrero); }
+	.salidas { position: absolute; left: 0; right: 0; top: calc(22% + 100px); display: grid; justify-items: center; padding: 0 12px; }
+	.baja5 { --baja: 32px; }
+	.pausa { left: var(--orilla); top: calc(var(--arriba) + 44px + var(--baja, 0px)); width: 44px; height: 44px; border-radius: 10px; font: 400 16px var(--letrero); }
 	.compra { left: 50%; bottom: calc(var(--abajo) + 26px); transform: translateX(-50%); width: auto; min-width: 136px; padding: 7px 14px 8px; border-radius: 12px; background: var(--amarillo); color: var(--tinta); border-color: var(--tinta); line-height: 1.15; } .compra b { font: 400 17px/1.1 var(--letrero); } .compra small { font-size: 15px; font-weight: 700; } .compra.no { background: #3a3148e0; color: var(--crema); border-color: #fff4de90; }
 	@media (max-aspect-ratio: 1/1) { .compra { bottom: calc(var(--abajo) + 232px); left: 34%; } }
 	.dispara.turbo { background: #1f8f94c8; } .dispara b { font: 400 16px/1 var(--letrero); } .freno, .pita { font: 700 14px/1 var(--texto); }
 	.sube { left: 50%; bottom: calc(var(--abajo) + 26px); transform: translateX(-50%); width: auto; min-width: 104px; height: 48px; padding: 0 16px; border-radius: 12px; font-size: 16px; font-weight: 700; } .sube.si { background: var(--amarillo); color: var(--tinta); border-color: var(--tinta); }
 	@media (max-aspect-ratio: 1/1) { .sube { bottom: calc(var(--abajo) + 224px); left: 32%; } }
-	.zona .baja { left: calc(var(--orilla) + 52px); right: auto; bottom: auto; top: calc(var(--arriba) + 44px); transform: none; height: 44px; min-width: 92px; padding: 0 12px; border-radius: 10px; }
+	.zona .baja { left: calc(var(--orilla) + 52px); right: auto; bottom: auto; top: calc(var(--arriba) + 44px + var(--baja, 0px)); transform: none; height: 44px; min-width: 92px; padding: 0 12px; border-radius: 10px; }
 	.habla { right: var(--orillad); top: 27%; width: auto; padding: 0 12px; height: 44px; border-radius: 10px; font-size: 15px; font-weight: 700; }
-	.baila { left: calc(var(--orilla) + 52px); top: calc(var(--arriba) + 44px); width: auto; padding: 0 12px; height: 44px; border-radius: 10px; font-size: 15px; font-weight: 700; }
+	.baila { left: calc(var(--orilla) + 52px); top: calc(var(--arriba) + 44px + var(--baja, 0px)); width: auto; padding: 0 12px; height: 44px; border-radius: 10px; font-size: 15px; font-weight: 700; }
 	.pinta { left: calc(var(--orilla) + 126px); }
 	@media (max-aspect-ratio: 1/1) { .recarga { right: calc(var(--orillad) + 148px); width: 50px; height: 50px; } .bomba { right: calc(var(--orillad) + 148px); width: 46px; height: 46px; } .recarga small { font-size: 11px; } .quieta { left: var(--orilla); margin: 0; } .quieta { width: 98px; height: 98px; } .quieta i { left: 25px; top: 25px; } }
 </style>
