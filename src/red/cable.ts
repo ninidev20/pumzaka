@@ -300,7 +300,7 @@ export type DelNavegador =
 export type DelServidor =
 	| { que: 'entra'; id: number; ficha: string; sala: string; privada: boolean; mapa: string; modo: Modo; semilla: number; t: number; gente: Quien[] }
 	| { que: 'gente'; gente: Quien[] }
-	| { que: 'otra'; en: number }
+	| { que: 'lugares'; /** De qué lugar quedó cada quien. */ l: [number, number][] } | { que: 'otra'; en: number }
 	| { que: 'frase'; id: number; n: number }
 	| { que: 'espray'; id: number; n: number; p: Pegado }
 	| { que: 'gano'; g: Ganancia; p: Progreso }

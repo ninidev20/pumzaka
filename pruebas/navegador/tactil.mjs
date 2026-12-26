@@ -19,7 +19,7 @@ const prueba = (n, ok, d = '') => { console.log(ok ? '✓' : '✗', n, d); if (!
 
 /** Que ningún botón ni letrero del juego se monte sobre otro ni se salga. */
 async function sueltos(f, w, donde) {
-	const cajas = await f.evaluate(() => [...document.querySelectorAll('.zona button, .zona .quieta, .marcador, .hud .vida, .hud .puntos, .hud .tablero')].filter((q) => q.offsetParent !== null || getComputedStyle(q).position === 'fixed').map((q) => { const r = q.getBoundingClientRect(); return { n: q.getAttribute('aria-label') || q.className, a: r.left, b: r.top, c: r.right, d: r.bottom }; }));
+	const cajas = await f.evaluate(() => [...document.querySelectorAll('.zona button, .zona .quieta, .marcador, .hud .vida, .hud .puntos, .hud .tablero, .hud .mapa, .viendo, .ver button')].filter((q) => q.offsetParent !== null || getComputedStyle(q).position === 'fixed').map((q) => { const r = q.getBoundingClientRect(); return { n: q.getAttribute('aria-label') || q.className, a: r.left, b: r.top, c: r.right, d: r.bottom }; }));
 	const choques = []; for (const [i, q] of cajas.entries()) { if (q.a < -1 || q.c > w + 1) choques.push(q.n + ' se sale'); for (const o of cajas.slice(i + 1)) if (Math.min(q.c, o.c) - Math.max(q.a, o.a) > 6 && Math.min(q.d, o.d) - Math.max(q.b, o.b) > 6) choques.push(`${q.n} con ${o.n}`); }
 	prueba('ningún botón se monta sobre otro: ' + donde, choques.length === 0, choques.join(', '));
 }
@@ -124,6 +124,41 @@ async function naves(p, f, foto, w, tactil) {
 	if (tactil) await f.tap('.salidas button:nth-child(4)'); else await p.keyboard.press('Digit4', { delay: 100 });
 	prueba('escoges salir en una zona tuya', await f.waitForFunction(() => window.pumzaka.yo.pide === 2, null, { timeout: 4000 }).then(() => true, () => false));
 	await f.evaluate(() => { const j = window.pumzaka; j.verTabla = true; j.hacerTabla(); }); await p.waitForTimeout(400); await foto(`isla-tabla-${w}`); await f.evaluate(() => { window.pumzaka.verTabla = false; });
+}
+
+/** Último en pie: caer, el mapita, recoger y cambiar, la lluvia, quedar fuera y mirar a otro. */
+async function ultimo(p, f, foto, w, tactil) {
+	const espera = (g, a) => f.waitForFunction(g, a, { timeout: 20000 }).then(() => true, () => false);
+	await f.evaluate(() => { const j = window.pumzaka; if (j.pantalla !== 'menu') j.salir(); j.ajustes.modo = 'ultimo'; j.ajustes.mapa = ''; });
+	await p.waitForTimeout(300); await f.click('.cual'); await p.waitForTimeout(400); await foto(`ultimo-escoger-${w}`);
+	const corta = await f.evaluate(() => [...document.querySelectorAll('.modos button')].filter((q) => q.scrollWidth > q.clientWidth + 1).map((q) => q.textContent).join(', ')); prueba('los nombres de los modos caben', !corta, corta);
+	await f.evaluate(() => { window.pumzaka.jugar(); }); await p.waitForTimeout(1200);
+	prueba('hay mapita y dice cuántos quedan', await f.locator('.mapa canvas').count() === 1 && /24/.test(await f.locator('.marcador').innerText()));
+	if (tactil) await sueltos(f, w, 'cayendo'); await foto(`ultimo-cayendo-${w}`);
+	await f.evaluate(() => {
+		const j = window.pumzaka, y = j.yo, u = j.p.ultimo; j.bots = [];
+		window.__junta = (quien) => j.p.jugadores.forEach((q, i) => { if (q !== quien && q.vivo) Object.assign(q, { x: 30 + (i % 6) * 5, z: -20 + (i >> 2) * 5, y: 3, vy: 0 }); }); window.__junta(y);
+		u.botin.forEach((q) => { q.hay = false; });
+		Object.assign(y, { x: 0, z: 0, y: j.p.mundo.piso(0, 30, 0) + 0.05, vx: 0, vy: 0, vz: 0, armas: ['pistola', 'rifle', 'escopeta'], balas: [12, 30, 6], arma: 1, escudo: 75, vida: 80 });
+		j.controles.giro = 0; j.controles.alza = -0.25;
+		[['arma', 'sniper', 0.3, -1.6], ['vida', 'pistola', -1.8, -3.2], ['escudo', 'pistola', -0.4, -4], ['granadas', 'pistola', 1, -3.4], ['arma', 'bazuca', 2.4, -4.6]].forEach(([que, arma, x, z], i) => Object.assign(u.botin[i], { que, arma, x, z, y: j.p.mundo.piso(x, 8, z), hay: true }));
+	});
+	prueba('sale el arma por la que puedes cambiar', await espera(() => window.pumzaka.hud.cambia === 'Sniper' || window.pumzaka.hud.cambia !== '')); await p.waitForTimeout(500);
+	if (tactil) await sueltos(f, w, 'con el botín'); await foto(`ultimo-botin-${w}`);
+	if (tactil) await f.tap('.sube'); else await p.keyboard.press('KeyF', { delay: 150 });
+	prueba('la cambias', await espera(() => window.pumzaka.yo.armas.includes('sniper')));
+	await f.evaluate(() => { const j = window.pumzaka, u = j.p.ultimo; Object.assign(u, { x: 0, z: -40, r: 24, dx: 0, dz: -40, dr: 24, mx: 4, mz: -44, mr: 10, cierra: true, falta: 25 }); j.controles.alza = 0; });
+	prueba('avisa que te estás mojando', await espera(() => window.pumzaka.hud.mojado)); await p.waitForTimeout(700); await foto(`ultimo-lluvia-${w}`);
+	await f.evaluate(() => { const j = window.pumzaka; window.__junta(j.yo); j.p.ultimo.r = 200; j.p.ultimo.dr = j.p.ultimo.mr = 200; Object.assign(j.p.ultimo, { cierra: false }); j.yo.vida = 1; j.yo.escudo = 0; Object.assign(j.p.ultimo, { x: 0, z: -230, dx: 0, dz: -230, mx: 0, mz: -230 }); });
+	prueba('quedas fuera y ves a otra persona', await espera(() => window.pumzaka.hud.lugar > 0 && window.pumzaka.hud.viendo)); await p.waitForTimeout(500);
+	if (tactil) await sueltos(f, w, 'mirando'); await foto(`ultimo-fuera-${w}`);
+	const v = await f.evaluate(() => window.pumzaka.hud.viendo);
+	if (tactil) await f.tap('.ver button'); else { await p.mouse.down(); await p.waitForTimeout(200); await p.mouse.up(); }
+	prueba('pasas a otra', await f.waitForFunction((v) => window.pumzaka.hud.viendo !== v, v, { timeout: 9000 }).then(() => true, () => false));
+	await f.evaluate(() => { const j = window.pumzaka; j.p.ultimo.r = j.p.ultimo.dr = j.p.ultimo.mr = 900; j.verTabla = true; j.hacerTabla(); }); await p.waitForTimeout(400); await foto(`ultimo-tabla-${w}`);
+	await f.evaluate(() => { const j = window.pumzaka; j.verTabla = false; const l = j.p.jugadores.filter((q) => q.vivo); l.slice(1).forEach((q, i) => Object.assign(q, { vivo: false, lugar: 2 + i, vuelve: 9999 })); });
+	prueba('termina y sale tu lugar', await espera(() => window.pumzaka.pantalla === 'fin') && /Quedaste de/.test(await f.locator('h2').innerText())); await p.waitForTimeout(900); await foto(`ultimo-fin-${w}`);
+	const sale = await f.evaluate(() => { const r = document.querySelector('section .caja').getBoundingClientRect(); return r.bottom > innerHeight + 1 || r.top < 0 ? `${Math.round(r.top)} a ${Math.round(r.bottom)} de ${innerHeight}` : ''; }); prueba('el final cabe en la pantalla', !sale, sale);
 }
 
 /** El armario: cada hoja se abre, cabe en la pantalla, no corta palabras y cambia lo que llevas. */
@@ -266,7 +301,7 @@ for (const [w, h, tactil] of [[320, 568, true], [390, 844, true], [1280, 720, fa
 }
 
 // Los carros, en todas las medidas.
-for (const [w, h, tactil] of [[320, 568, true], [360, 780, true], [390, 844, true], [780, 360, true], [1280, 720, false]]) if (toca('carros') || toca('naves')) {
+for (const [w, h, tactil] of [[320, 568, true], [360, 780, true], [390, 844, true], [780, 360, true], [1280, 720, false]]) if (toca('carros') || toca('naves') || toca('ultimo')) {
 	const c = await b.newContext(tactil ? { viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: UA } : { viewport: { width: w, height: h } }), p = await c.newPage(), errores = [];
 	p.on('pageerror', (e) => errores.push(e.message));
 	await p.goto('http://localhost:8123/#prueba'); await p.waitForFunction(() => window.pumzaka?.pantalla === 'menu');
@@ -274,6 +309,7 @@ for (const [w, h, tactil] of [[320, 568, true], [360, 780, true], [390, 844, tru
 	const foto = async (n) => { if (process.env.FOTOS_EN_REGISTRO) console.log(`FOTO ${n} ${(await p.screenshot({ type: 'jpeg', quality: 45, scale: 'css' })).toString('base64')}`); };
 	if (toca('carros')) await carros(p, p, foto, w, tactil);
 	if (toca('naves')) await naves(p, p, foto, w, tactil);
+	if (toca('ultimo')) await ultimo(p, p, foto, w, tactil);
 	prueba('sin errores', errores.length === 0, errores.slice(0, 3).join(' | '));
 	await c.close();
 }

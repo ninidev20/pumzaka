@@ -213,7 +213,8 @@ export class Sala {
 			if (q.frases > 0) q.frases--;
 			if (!q.mandar) { if (++q.caido > GUARDA) { this.salir(q); continue; } }
 			const l = this.tomar(q);
-			if (q.mandar) {
+			// Quien ya quedó fuera de un Último en pie puede mirar sin que lo saquen por quieto.
+			if (q.mandar && !(p.ultimo && p.jugadores.some((j) => j.id === q.id && j.lugar))) {
 				const u = l[l.length - 1], s = u ? `${u.mx},${u.mz},${u.giro},${u.disparar}` : q.ultima;
 				if (s === q.ultima) { if (++q.quieto > QUIETO_MAX) { this.json(q, { que: 'no', por: 'quieto' }); this.salir(q); continue; } } else { q.quieto = 0; q.ultima = s; }
 			}
@@ -227,6 +228,7 @@ export class Sala {
 		if (p.carros.length) this.rodadas[p.t % 32] = new Map(p.carros.filter((c) => c.vuelve <= 0).map((c) => [c.id, { clase: c.clase, x: c.x, y: c.y, z: c.z, giro: c.giro }]));
 		for (const e of p.eventos) this.pasado.push({ t: p.t, e });
 		for (const q of this.personas.values()) q.cuaderno?.lee(p);
+		if (p.fin && p.ultimo) this.aTodos({ que: 'lugares', l: p.jugadores.map((j) => [j.id, j.lugar]) });
 		if (p.t % cadaDe(this.plazas) === 0 || p.fin) this.repartir();
 		if (p.fin) { this.aTodos({ que: 'otra', en: DESCANSO / TICS }); for (const q of this.personas.values()) this.pagar(q); }
 	}

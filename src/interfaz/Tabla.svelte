@@ -7,14 +7,15 @@
 	let { filas, j }: { filas: Fila[]; j?: Juego } = $props();
 	let abierta = $state(0);
 	const mio = $derived(filas.find((f) => f.yo)?.equipo ?? -1);
+	const royale = $derived(filas.some((f) => f.lugar !== undefined));
 	const color = (n: number) => '#' + ASPECTOS[n % ASPECTOS.length].colores[0].toString(16).padStart(6, '0');
 </script>
 
-{#if filas.length > 12 && mio >= 0}<div class="dos"><Tabla filas={filas.filter((f) => f.equipo === mio)} {j} /><Tabla filas={filas.filter((f) => f.equipo !== mio)} {j} /></div>{:else}
-<table class={{ muchos: filas.length > 9 }}>
+{#if filas.length > 12 && royale}<div class="dos"><Tabla filas={filas.slice(0, 12)} {j} /><Tabla filas={filas.slice(12)} {j} /></div>{:else if filas.length > 12 && mio >= 0}<div class="dos"><Tabla filas={filas.filter((f) => f.equipo === mio)} {j} /><Tabla filas={filas.filter((f) => f.equipo !== mio)} {j} /></div>{:else}
+<table class={{ muchos: filas.length > 9, royale }}>
 	<thead><tr><th>Jugador</th><th>Bajas</th><th>Caídas</th></tr></thead>
 	<tbody>
-		{#each filas as f, i (f.id)}<tr class={{ yo: f.yo, corte: f.equipo >= 0 && i > 0 && filas[i - 1].equipo !== f.equipo, nuestro: f.equipo >= 0 && f.equipo === mio }}><td><div><b>{f.equipo >= 0 ? '' : i + 1}</b><i style:background={color(f.aspecto)}></i><span>{f.nombre}</span>{#if f.bot}<small>bot</small>{:else if j?.red && !f.yo}<button class="mas" aria-expanded={abierta === f.id} aria-label="Opciones de {f.nombre}" onclick={() => (abierta = abierta === f.id ? 0 : f.id)}>···</button>{/if}</div></td><td>{f.bajas}</td><td>{f.muertes}</td></tr>
+		{#each filas as f, i (f.id)}<tr class={{ yo: f.yo, corte: f.equipo >= 0 && i > 0 && filas[i - 1].equipo !== f.equipo, nuestro: f.equipo >= 0 && f.equipo === mio }}><td><div><b>{royale ? f.lugar || '·' : f.equipo >= 0 ? '' : i + 1}</b><i style:background={color(f.aspecto)}></i><span>{f.nombre}</span>{#if f.bot}<small>bot</small>{:else if j?.red && !f.yo}<button class="mas" aria-expanded={abierta === f.id} aria-label="Opciones de {f.nombre}" onclick={() => (abierta = abierta === f.id ? 0 : f.id)}>···</button>{/if}</div></td><td>{f.bajas}</td><td>{f.muertes}</td></tr>
 			{#if j?.red && abierta === f.id}<tr class="opciones"><td colspan="3"><div>
 				<button onclick={() => j.callar(f.id)}>{j.callados.includes(f.id) ? 'Volver a oírlo' : 'Callar'}</button>
 				{#if j.reportados.includes(f.id)}<span>Gracias, lo revisamos</span>{:else}<span>Reportar por:</span>{#each MOTIVOS as m, n}<button onclick={() => j.reportar(f.id, n)}>{m}</button>{/each}{/if}
@@ -26,6 +27,7 @@
 
 <style>
 	table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 18px; font-variant-numeric: tabular-nums; }
+	.royale th:nth-child(3), .royale td:nth-child(3) { display: none; } .royale b { width: 1.4em; }
 	th { text-align: right; font-size: 14px; color: #c9bccf; font-weight: 600; padding: 0 10px 4px; }
 	th:first-child { text-align: left; } th:nth-child(2) { width: 68px; } th:nth-child(3) { width: 76px; }
 	td { padding: 5px 10px; text-align: right; background: #1a1622c4; }

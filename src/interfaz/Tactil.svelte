@@ -6,7 +6,7 @@
 	import Arma from './Arma.svelte';
 	import Salidas from './Salidas.svelte';
 	let { j }: { j: Juego } = $props();
-	const h = $derived(j.hud), carro = $derived(j.hud.carro);
+	const h = $derived(j.hud), carro = $derived(j.hud.carro), fuera = $derived(j.hud.muerto && j.hud.grupo > 0);
 	let zona: HTMLDivElement, palanca = $state.raw<Palanca | null>(null), apunta = $state(false);
 	function toca(b: Boton) {
 		const d = j.controles.dedo;
@@ -14,6 +14,8 @@
 		else if (b === 'recargar' || b === 'bailar' || b === 'lanzar' || b === 'usar') d[b] = true;
 		else if (b === 'pausa') j.pausar();
 		else if (b === 'pinta') j.pintar();
+		else if (b === 'otro') j.verOtro();
+		else if (b === 'nueva') j.otra();
 		else if (b === 'habla') j.verFrases = !j.verFrases;
 		else if (b.startsWith('sale')) j.salirEn(+b.slice(4) - 1);
 		else if (b.startsWith('arma')) d.arma = +b.slice(4);
@@ -25,10 +27,11 @@
 {#snippet flecha(d: string)}<svg viewBox="0 0 24 24"><path {d} fill="none" stroke="currentColor" stroke-width="3" /></svg>{/snippet}
 
 <div class={['zona', { baja5: h.zonas.length }]} role="application" aria-label="Controles táctiles" bind:this={zona}>
-	{#if palanca}<div class="palanca" style:left="{palanca.x}px" style:top="{palanca.y}px"><i style:transform="translate({palanca.dx}px, {palanca.dy}px)"></i></div>
+	{#if fuera}{:else if palanca}<div class="palanca" style:left="{palanca.x}px" style:top="{palanca.y}px"><i style:transform="translate({palanca.dx}px, {palanca.dy}px)"></i></div>
 	{:else}<div class="palanca quieta"><i></i></div>{/if}
 
 	{#if h.muerto && h.zonas.length}<!-- Caído solo se escoge dónde volver. -->
+	{:else if fuera}{#if h.viendo}<div class="ver"><button data-b="otro">Ver a otro</button>{#if !j.red?.privada}<button class="si" data-b="nueva">Otra partida</button>{/if}</div>{/if}
 	{:else if carro?.maneja || carro?.artilla}
 		{#if carro.artilla}<button class="dispara" aria-label="Disparar" data-b="disparar"><Arma n={carro.clase === 'heli' ? 'feria' : carro.clase === 'avion' ? 'pelota' : 'canon'} alto={24} /></button>
 		{:else}<button class="dispara turbo" aria-label="Turbo" data-b="disparar"><b>Turbo</b></button>{/if}
@@ -43,11 +46,11 @@
 		<button class="recarga" aria-label="Recargar" data-b="recargar"><b class={{ pocas: h.balas <= h.cargador * 0.2 }}>{h.balas}</b><small>{h.recarga ? 'cargando' : 'recargar'}</small></button>
 		<div class="armas">{#each h.armas as a, i (a)}<button class={{ puesta: i === h.arma }} aria-label={a} data-b="arma{i}"><Arma n={a} alto={15} /></button>{/each}</div>
 	{/if}
-	{#if carro}<button class="sube baja" aria-label="Bajarte" data-b="usar">{carro.alto > 2 ? 'Tirarte' : 'Bajarte'}</button>{:else if h.sube}<button class="sube si" data-b="usar">{h.sube}</button>{/if}
+	{#if carro}<button class="sube baja" aria-label="Bajarte" data-b="usar">{carro.alto > 2 ? 'Tirarte' : 'Bajarte'}</button>{:else if h.cambia}<button class="sube si" data-b="usar">Tomar {h.cambia.toLowerCase()}</button>{:else if h.sube}<button class="sube si" data-b="usar">{h.sube}</button>{/if}
 	{#if h.muerto && h.zonas.length && !j.verTabla}<div class="salidas"><Salidas {j} /></div>{/if}
 	<button class="pausa" aria-label="Pausa" data-b="pausa">II</button>
 	{#if !carro && !h.muerto}<button class="baila pinta" aria-label="Pintar" data-b="pinta">Pintar</button>{/if}
-	{#if h.granadas && !carro && !(h.muerto && h.zonas.length)}<button class="bomba" aria-label="Tirar granada" data-b="lanzar"><Arma n="granada" alto={20} /><small>{h.granadas}</small></button>{/if}
+	{#if h.granadas && !carro && !(h.muerto && (h.zonas.length || fuera))}<button class="bomba" aria-label="Tirar granada" data-b="lanzar"><Arma n="granada" alto={20} /><small>{h.granadas}</small></button>{/if}
 	{#if h.compra}<button class={['compra', { no: h.compra.no }]} data-b="usar"><b>{h.compra.nombre}</b><small>{h.compra.no || `Comprar por ${h.compra.precio}`}</small></button>{/if}
 	{#if !carro && !h.muerto}<button class="baila" aria-label="Bailar" data-b="bailar">Bailar</button>{/if}
 	{#if j.red}<button class="habla" aria-label="Decir algo" data-b="habla">Decir</button>{/if}
@@ -71,6 +74,7 @@
 	.armas { position: absolute; right: calc(var(--orillad) + 74px); bottom: calc(var(--abajo) + 156px); display: flex; gap: 6px; }
 	.armas button { position: static; width: 54px; height: 42px; border-radius: 10px; } .armas .puesta { background: var(--amarillo); color: var(--tinta); }
 	.salidas { position: absolute; left: 0; right: 0; top: calc(31% + 72px); display: grid; justify-items: center; padding: 0 12px; }
+	.ver { position: absolute; left: 0; right: 0; bottom: calc(var(--abajo) + 14px); display: flex; justify-content: center; gap: 10px; } .ver button { position: static; height: 48px; padding: 0 16px; border-radius: 12px; font-size: 17px; font-weight: 700; } .ver .si { background: var(--amarillo); color: var(--tinta); border-color: var(--tinta); }
 	.baja5 { --baja: 32px; }
 	.pausa { left: var(--orilla); top: calc(var(--arriba) + 44px + var(--baja, 0px)); width: 44px; height: 44px; border-radius: 10px; font: 400 16px var(--letrero); }
 	.compra { left: 50%; bottom: calc(var(--abajo) + 26px); transform: translateX(-50%); width: auto; min-width: 136px; padding: 7px 14px 8px; border-radius: 12px; background: var(--amarillo); color: var(--tinta); border-color: var(--tinta); line-height: 1.15; } .compra b { font: 400 17px/1.1 var(--letrero); } .compra small { font-size: 15px; font-weight: 700; } .compra.no { background: #3a3148e0; color: var(--crema); border-color: #fff4de90; }

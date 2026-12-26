@@ -31,3 +31,6 @@
 - **Fijar:** dejar la cruz de la bazuca sobre una nave enemiga hasta que el cohete la siga.
 - **Paraguas:** lo que se abre al mantener el salto mientras caes.
 - **Pedazo:** un cuadro de los adornos de un mapa grande. Se arma cuando te acercas.
+- **Último en pie:** el battle royale. **Aguacero:** la lluvia que lo va cerrando; **seco** es estar dentro del círculo.
+- **Botín:** lo que hay tirado en la isla. **Escudo:** lo que aguanta antes de la vida; se llena con raspao.
+- **Lugar:** de qué puesto quedaste, 1 si ganaste.

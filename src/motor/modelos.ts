@@ -182,6 +182,16 @@ export function puesto(): Forma {
 export function olla(): Forma { const f = new Forma(); f.torno([[0, 0], [0.16, 0.005], [0.2, 0.05], [0.2, 0.2], [0.215, 0.21], [0.18, 0.215], [0, 0.2]], [METAL, METAL, METAL, METAL, METAL, 0xe8b04a, 0xe8b04a], 18); for (const s of [-1, 1]) f.caja(s * 0.23, 0.15, 0, 0.06, 0.03, 0.1, OSC, 0.01); f.bola(0.06, 0.215, 0.03, 0.045, 0xfff0b0, 0.6, 1, 8); f.bola(-0.07, 0.215, -0.04, 0.04, 0x6aa84a, 0.6, 1, 8); f.bola(-0.02, 0.215, 0.08, 0.035, 0xd8783a, 0.6, 1, 8); return f; }
 export function engranaje(): Forma { const f = new Forma(); f.tubo(0, 0.16, -0.04, 0.04, 0.13, 0xf2c94c, 18); f.tubo(0, 0.16, -0.05, 0.05, 0.055, OSC, 12); for (let k = 0; k < 8; k++) f.en(0, 0.16, 0, 0, 0, (k / 8) * Math.PI * 2, () => f.caja(0, 0.15, 0, 0.06, 0.06, 0.08, 0xf2c94c, 0.012)); return f; }
 
+/** Raspao: cono de papel, hielo de sabores y su leche condensada. Es lo que te da escudo. */
+export function raspao(): Forma {
+	const f = new Forma();
+	f.torno([[0.015, 0], [0.15, 0.3], [0.165, 0.31], [0.13, 0.315]], [0xfff4de, 0xfff4de, 0x3fb8c9, 0x3fb8c9], 12);
+	f.bola(0, 0.35, 0, 0.145, 0x2f8fe0, 1.02, 1, 14); f.bola(-0.05, 0.42, 0.02, 0.1, 0xe8436a, 1, 1, 12); f.bola(0.05, 0.44, -0.02, 0.085, 0xffc83a, 1, 1, 12);
+	f.bola(0, 0.5, 0, 0.055, 0xfffaf0, 0.8, 1, 10);
+	f.en(0.07, 0.46, 0.05, 0.25, 0, -0.35, () => f.tubo(0, 0.09, -0.01, 0.01, 0.016, 0xe0473c, 6));
+	return f;
+}
+
 /** Manga y guante para la primera persona. */
 export function brazoPropio(lado: number): Forma {
 	const f = new Forma();

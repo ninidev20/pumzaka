@@ -42,6 +42,8 @@ export interface Escena {
 	/** Quads ya armados: x y z, u v, r g b a, suma. */
 	manchas: Quads;
 	chispas: Quads;
+	/** La pared de lluvia que cierra la isla: centro y radio. */
+	cortina?: { x: number; z: number; r: number };
 	/** Tiñe la pantalla de rojo al morir, de 0 a 1. */
 	gris: number;
 }
@@ -137,6 +139,17 @@ void main(){
 	c*=.82;c=clamp(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),0.,1.);c=pow(c,vec3(.4545));
 	float g=dot(c,vec3(.3,.6,.1));gl_FragColor=vec4(mix(c,vec3(g*1.02,g*.93,g*.98),uGris),1.);
 }`;
+const VS_CORTINA = `attribute vec3 aP;uniform mat4 uVP;uniform vec3 uC;varying vec3 vP;varying float vA;void main(){vP=vec3(uC.x+cos(aP.z)*uC.z,mix(-3.,58.,aP.y),uC.y+sin(aP.z)*uC.z);vA=abs(cos(aP.z))>abs(sin(aP.z))?1.:0.;gl_Position=uVP*vec4(vP,1.);}`;
+const FS_CORTINA = `precision highp float;uniform vec3 uOjo;uniform float uTm;varying vec3 vP;varying float vA;
+float h(float n){return fract(sin(n*12.9898)*43758.5453);}
+float capa(float w,float v,float l){float u=(vA>.5?vP.z:vP.x)/w,c=floor(u),k=h(c+w);return step(abs(fract(u)-.5),.17)*step(1.-l,fract(vP.y*.11/w*.4+uTm*v*(.7+.6*k)+k*7.));}
+void main(){
+	float d=distance(vP,uOjo),cerca=1.-smoothstep(18.,70.,d);
+	float g=mix(.22,max(capa(.22,2.6,.3),capa(.6,1.5,.42)*.7),cerca)*.5+capa(2.4,.5,.55)*.16;
+	float a=(.3+g)*(1.-smoothstep(20.,58.,vP.y))*smoothstep(.3,2.5,d);
+	a=max(a,.75*(1.-smoothstep(0.,.5,abs(vP.y))));
+	gl_FragColor=vec4(mix(vec3(.16,.33,.66),vec3(.72,.88,1.),g*1.15)*a,a);
+}`;
 const VS_CHISPA = `attribute vec3 aP;attribute vec2 aT;attribute vec4 aC;attribute float aS;uniform mat4 uVP;varying vec2 vT;varying vec4 vC;varying float vS;void main(){vT=aT;vC=aC;vS=aS;gl_Position=uVP*vec4(aP,1.);}`;
 const FS_CHISPA = `precision mediump float;uniform sampler2D uT;varying vec2 vT;varying vec4 vC;varying float vS;void main(){vec4 t=texture2D(uT,vT)*vC;gl_FragColor=vec4(t.rgb*t.a,t.a*(1.-vS));}`;
 
@@ -144,7 +157,7 @@ type Prog = { p: WebGLProgram; a: Record<string, number>; u: Record<string, WebG
 
 export class Pintor {
 	readonly gl: WebGLRenderingContext;
-	private mundo: Prog; private cosa: Prog; private solida: Prog; private cielo: Prog; private chispa: Prog;
+	private mundo: Prog; private cosa: Prog; private solida: Prog; private cielo: Prog; private chispa: Prog; private cortina: Prog | null = null; private bCortina!: WebGLBuffer;
 	private tex = new Map<string, WebGLTexture>();
 	private mapa: { v: WebGLBuffer; i: WebGLBuffer; tramos: { tex: NombreTextura; de: number; n: number }[]; pega: { de: number; n: number }; luz: WebGLTexture; sol: number[]; alto: number; aire: Float32Array; niebla: number } | null = null;
 	private pantalla: WebGLBuffer; private bChispa: WebGLBuffer; private iChispa: WebGLBuffer;
@@ -204,6 +217,16 @@ export class Pintor {
 		for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_ATTRIBUTES); i++) { const n = gl.getActiveAttrib(p, i)!.name; a[n] = gl.getAttribLocation(p, n); }
 		for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i)!.name; u[n.replace('[0]', '')] = gl.getUniformLocation(p, n); }
 		return { p, a, u };
+	}
+	/** La pared de agua. Su programa se arma la primera vez que hace falta. */
+	private llover(vp: Float32Array, e: Escena, c: { x: number; z: number; r: number }) {
+		const gl = this.gl, N = 96, p = (this.cortina ??= this.programa(VS_CORTINA, FS_CORTINA));
+		if (!this.bCortina) { const v: number[] = []; for (let i = 0; i <= N; i++) for (const y of [0, 1]) v.push(0, y, (i / N) * Math.PI * 2); this.bCortina = this.bufer(new Float32Array(v)); }
+		this.usar(p);
+		gl.uniformMatrix4fv(p.u.uVP, false, vp); gl.uniform3f(p.u.uC, c.x, c.z, c.r); gl.uniform3f(p.u.uOjo, e.camara.x, e.camara.y, e.camara.z); gl.uniform1f(p.u.uTm, e.t % 600);
+		gl.bindBuffer(gl.ARRAY_BUFFER, this.bCortina);
+		gl.vertexAttribPointer(p.a.aP, 3, gl.FLOAT, false, 0, 0);
+		gl.drawArrays(gl.TRIANGLE_STRIP, 0, (N + 1) * 2);
 	}
 	private bufer(d: ArrayBufferView) { const b = this.gl.createBuffer()!; this.gl.bindBuffer(this.gl.ARRAY_BUFFER, b); this.gl.bufferData(this.gl.ARRAY_BUFFER, d, this.gl.STATIC_DRAW); return b; }
 	private indices(d: ArrayBufferView) { const b = this.gl.createBuffer()!; this.gl.bindBuffer(this.gl.ELEMENT_ARRAY_BUFFER, b); this.gl.bufferData(this.gl.ELEMENT_ARRAY_BUFFER, d, this.gl.STATIC_DRAW); return b; }
@@ -404,6 +427,7 @@ export class Pintor {
 		this.quads(vp, e.manchas, 'chispas');
 		if (e.esprais?.n) { if (!this.tex.has('esprais')) this.tex.set('esprais', this.textura(this.lamina!(), false)); this.quads(vp, e.esprais, 'esprais'); }
 		gl.disable(gl.POLYGON_OFFSET_FILL);
+		if (e.cortina && e.cortina.r > 0.5) this.llover(vp, e, e.cortina);
 		this.quads(vp, e.chispas, 'chispas');
 		gl.enable(gl.CULL_FACE);
 		gl.disable(gl.BLEND);

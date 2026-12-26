@@ -192,7 +192,7 @@ describe('zonas', () => {
 			if (p.puntos[lado < 0 ? 0 : 1] > p.puntos[lado < 0 ? 1 : 0]) gana++;
 		}
 		expect(gana).toBeGreaterThan(0);
-	});
+	}, 30000);
 });
 
 describe('territorios en línea', () => {

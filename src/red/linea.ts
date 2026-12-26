@@ -106,6 +106,7 @@ export class Linea {
 		switch (m.que) {
 			case 'entra': this.entrar(m); break;
 			case 'gente': this.ponerGente(m.gente); break;
+			case 'lugares': for (const [id, n] of m.l) { const j = this.p?.jugadores.find((q) => q.id === id); if (j) j.lugar = n; } break;
 			case 'otra': this.otra = m.en; this.poner('fin'); break;
 			case 'frase': this.avisos.frase(m.id, m.n); break;
 			case 'espray': this.avisos.espray?.(m.id, m.n, m.p); break;

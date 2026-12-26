@@ -14,7 +14,7 @@ Una etapa está **lista** cuando se probó con gente y aparatos de verdad. Si so
 | 8. Cuentas y casillero | Niveles, retos, llave del aparato, amigos, borrar datos | Hecha, falta probarla con aparatos reales |
 | 9. Carros y tanques | Choques 5 contra 5, pickup, tanque, pinturas y bocinas | Hecha, falta probarla con gente |
 | 10. Aire y territorios | 12 contra 12 en Isla Pumzaka, cinco zonas, helicóptero, avioneta y paraguas | Hecha, falta probarla con gente |
-| 11. Battle royale | 24 jugadores | — |
+| 11. Último en pie | Battle royale de 24, solos o en parejas, con botín, aguacero que cierra y pantalla para mirar a los demás | Hecha, falta probarla con gente |
 | 12. Ligas | | — |
 | 13. Tienda | Venta directa, sin cajas ni moneda inventada | — |
 | 14. Ensayo general y apertura | | — |

@@ -2,6 +2,7 @@
 	import { ARMAS } from '../nucleo/datos';
 	import type { Juego } from '../juego/juego.svelte';
 	import Arma from './Arma.svelte';
+	import Mapita from './Mapita.svelte';
 	import Salidas from './Salidas.svelte';
 	import Tabla from './Tabla.svelte';
 	let { j }: { j: Juego } = $props();
@@ -24,10 +25,12 @@
 	{#each j.heridas as q (q.k)}<div class="herida" style:transform="rotate({q.giro}rad)"><i></i></div>{/each}
 
 	<div class="arriba">
-		<div class="marcador">{#if h.horda}<b>{h.nuestros ? `Oleada ${h.nuestros}` : 'Prepárate'}</b>{#if h.ellos}<span><strong>{h.ellos}</strong> quedan</span>{:else if h.nuestros}<span>Respira</span>{/if}{:else if h.equipos}<span class="nos" aria-label="Nosotros">{h.nuestros}</span><span class="meta">a {h.meta}</span><span class="ellos" aria-label="Ellos">{h.ellos}</span>{:else}<b class={{ gana: h.puesto === 1 }}>{h.puesto}.º</b><span><strong>{h.bajas}</strong> / {h.meta}</span>{/if}{#if !h.horda}<time class={{ poco: h.queda <= 30 }}>{reloj}</time>{/if}</div>
+		<div class="marcador">{#if h.horda}<b>{h.nuestros ? `Oleada ${h.nuestros}` : 'Prepárate'}</b>{#if h.ellos}<span><strong>{h.ellos}</strong> quedan</span>{:else if h.nuestros}<span>Respira</span>{/if}{:else if h.grupo}<span><strong>{h.vivos}</strong> {h.grupo > 1 ? 'parejas' : 'en pie'}</span><span class="meta">{h.bajas} {h.bajas === 1 ? 'baja' : 'bajas'}</span>{:else if h.equipos}<span class="nos" aria-label="Nosotros">{h.nuestros}</span><span class="meta">a {h.meta}</span><span class="ellos" aria-label="Ellos">{h.ellos}</span>{:else}<b class={{ gana: h.puesto === 1 }}>{h.puesto}.º</b><span><strong>{h.bajas}</strong> / {h.meta}</span>{/if}{#if !h.horda}<time class={{ poco: h.grupo ? h.cierra : h.queda <= 30 }}>{#if h.grupo}<Arma n="aguacero" alto={13} />{/if}{reloj}</time>{/if}</div>
 		{#if h.zonas.length}<div class="zonas" aria-label="Zonas">{#each h.zonas as z, i (i)}<div class={[z.de, { aqui: i === h.enZona }]}><i style:transform="scaleX({Math.abs(z.va)})" class={{ mia: z.va > 0 }}></i><span>{z.nombre}</span></div>{/each}</div>{/if}
 		{#if h.jefe}<div class="jefe"><span>Don Lunes</span><div><i style:transform="scaleX({h.jefe})"></i></div></div>{/if}
 	</div>
+	{#if j.mapita}<div class={['mapa', { baja: h.zonas.length }]}><Mapita {j} /></div>{/if}
+	{#if h.mojado}<div class="mojado"></div>{/if}
 	{#if j.pistas && !h.muerto && !h.carro && !(h.horda && h.nuestros)}<div class={['lema', { horda: h.horda, baja: h.zonas.length }]}>{h.lema}</div>{/if}
 	{#each j.marcas as m (m.k)}<div class={['marca', m.tipo, { mio: m.mio, borde: m.borde, libre: m.libre }]} style:left="{m.x}%" style:top="{m.y}%">{#if m.tipo === 'aliado'}{m.texto}{:else}<i></i><span>{m.texto} <small>{m.lejos} m</small></span>{/if}</div>{/each}
 	<ul class="avisos" aria-live="polite">{#each j.avisos as q (q.k)}<li class={{ bueno: q.bueno }}>{q.texto}</li>{/each}</ul>
@@ -37,7 +40,7 @@
 
 	{#if h.enZona >= 0 && !h.muerto}{@render tomando()}{/if}
 	{#if h.fija && !h.muerto}<div class={['fija', { ya: h.fija >= 1 }]} style:left="{h.fijaX}%" style:top="{h.fijaY}%" style:--f={h.fija}><i></i><i></i><i></i><i></i></div>{/if}
-	{#if h.sigue}<div class="alerta">¡Te sigue un cohete!</div>{:else if h.cae}<div class="alerta calma">Mantén {#if tacto}saltar{:else}<kbd>{j.aparato === 'control' ? 'A' : 'Espacio'}</kbd>{/if} y abres el paraguas</div>{/if}
+	{#if h.sigue}<div class="alerta">¡Te sigue un cohete!</div>{:else if h.mojado && !h.cae}<div class="alerta">Te estás mojando: corre al círculo</div>{:else if h.cae}<div class="alerta calma">Mantén {#if tacto}saltar{:else}<kbd>{j.aparato === 'control' ? 'A' : 'Espacio'}</kbd>{/if} y abres el paraguas</div>{/if}
 
 	{#if h.carro?.artilla && !h.muerto}
 		<div class={['punta', { listo: h.carro.carga >= 1, cerca: Math.hypot(h.carro.x - 50, h.carro.y - 50) < 2.5 }]} style:left="{h.carro.x}%" style:top="{h.carro.y}%"></div>
@@ -57,12 +60,15 @@
 	{#key j.cartel?.k}{#if j.cartel}<div class={['cartel', { horda: h.horda }]}>{#if j.cartel.titulo}<b>{j.cartel.titulo}</b>{/if}<span>{j.cartel.sub}</span></div>{/if}{/key}
 
 	{#if h.compra && !tacto}<div class={['oferta', { no: h.compra.no }]}><b>{h.compra.nombre}</b><span>{#if h.compra.no}{h.compra.no}{:else}<kbd>{j.aparato === 'control' ? 'X' : 'F'}</kbd> comprar por {h.compra.precio}{/if}</span>{#if h.compra.que}<small>{h.compra.que}</small>{/if}</div>{/if}
-	{#if h.sube && !tacto}<div class="oferta"><b>{h.sube}</b><span><kbd>{j.aparato === 'control' ? 'X' : 'F'}</kbd> súbete</span></div>{/if}
+	{#if h.cambia && !tacto}<div class="oferta"><b>{h.cambia}</b><span><kbd>{j.aparato === 'control' ? 'X' : 'F'}</kbd> cambiar por tu {ARMAS[h.armas[h.arma]].nombre.toLowerCase()}</span></div>{:else if h.sube && !tacto}<div class="oferta"><b>{h.sube}</b><span><kbd>{j.aparato === 'control' ? 'X' : 'F'}</kbd> súbete</span></div>{/if}
 	{#if h.carro?.libre}<div class="oferta"><b>Nadie maneja</b><span>{#if tacto}Toca saltar{:else}<kbd>{j.aparato === 'control' ? 'A' : 'Espacio'}</kbd>{/if} y pásate al timón</span></div>{/if}
 	{#if h.muerto && h.horda}
 		<div class="caido"><b>Quedaste fuera</b><span>Vuelves cuando tu equipo acabe la oleada</span></div>
 	{:else if h.tumbado}
 		<div class="caido"><b>Te tumbaron</b><span>{h.sola ? 'Aguanta: te levantas solo esta vez' : `Pide ayuda: te quedan ${h.tumbado} s`}</span><div class="alza"><i style:transform="scaleX({h.ayuda})"></i></div></div>
+	{:else if h.muerto && h.grupo}
+		<div class="caido fuera"><b>{h.lugar ? `Quedaste de ${h.lugar}.º` : 'Quedaste fuera'}</b><span>{#if h.verdugo}<Arma n={h.con} alto={16} /> {h.verdugo}{:else}{h.con === 'aguacero' ? 'Te agarró el aguacero' : h.con === 'agua' ? 'Al agua, pato' : 'Esa fue tuya'}{/if}</span></div>
+		{#if h.viendo}<div class="viendo"><span>Viendo a <b>{h.viendo}</b></span>{#if !tacto}<span><kbd>{j.aparato === 'control' ? 'Gatillo' : 'Clic'}</kbd> ver a otro</span>{#if !j.red?.privada}<span><kbd>{j.aparato === 'control' ? 'X' : 'F'}</kbd> otra partida</span>{/if}{/if}</div>{/if}
 	{:else if h.muerto}
 		<div class="caido"><b>{h.verdugo ? `Te eliminó ${h.verdugo}` : h.con === 'agua' ? 'Al agua, pato' : 'Esa fue tuya'}</b><span>{#if h.verdugo && h.con !== 'agua'}<Arma n={h.con} alto={16} />{/if} Vuelves en {h.vuelve.toFixed(1).replace('.', ',')}</span>
 			{#if h.zonas.length && !tacto}<div class={['sitio', { oculto: j.verTabla }]}><Salidas {j} /></div>{/if}
@@ -71,16 +77,16 @@
 		<div class="caido baila"><b>{h.celebra ? 'Celebrando' : 'Bailando'}</b><span>Muévete para seguir</span></div>
 	{/if}
 
-	<div class={['vida', { baja: h.vida < 35 }]}><strong>{h.vida}</strong><div><i style:transform="scaleX({h.vida / h.vidaMax})"></i></div></div>
+	<div class={['vida', { baja: h.vida < 35, ido: h.muerto && h.grupo }]}><strong>{h.vida}</strong><section>{#if h.grupo}<div class="escudo" aria-label="Escudo"><i style:transform="scaleX({h.escudo / 100})"></i></div>{/if}<div><i style:transform="scaleX({h.vida / h.vidaMax})"></i></div></section></div>
 	{#if h.horda}<div class="puntos"><strong>{h.puntos}</strong> puntos</div>{/if}
 	{#if h.carro}
-		<div class={['tablero', { abajo: h.zonas.length, mal: h.carro.vida < 0.35, solo: h.carro.maneja || h.carro.artilla }]}>
+		<div class={['tablero', { alado: j.mapita, abajo: h.zonas.length, mal: h.carro.vida < 0.35, solo: h.carro.maneja || h.carro.artilla }]}>
 			{#if h.carro.maneja}<strong>{h.carro.v}<small> km/h</small></strong>{#if vuela}<strong class="altura">{h.carro.alto}<small> m</small></strong>{/if}{/if}
 			<div class="chapa"><span>{NAVE[h.carro.clase]}</span><div><i style:transform="scaleX({h.carro.vida})"></i></div></div>
 			{#if h.carro.maneja && h.carro.clase === 'pickup'}<div class="chapa turbo"><span>Turbo</span><div><i style:transform="scaleX({h.carro.turbo})"></i></div></div>{/if}
 		</div>
 	{/if}
-	{#if !h.carro || (!h.carro.maneja && !h.carro.artilla)}<div class="armas">
+	{#if !(h.muerto && h.grupo) && (!h.carro || (!h.carro.maneja && !h.carro.artilla))}<div class="armas">
 		<div class={['balas', { pocas: h.balas <= h.cargador * 0.2 }]}>{#if h.granadas && !tacto}<span class="bombas"><kbd>G</kbd> <Arma n="granada" alto={18} /> {h.granadas}</span>{/if}<strong>{h.balas}</strong><span>/ {h.cargador}</span></div>
 		<ol>{#each h.armas as a, i (a)}<li class={{ puesta: i === h.arma }}>{#if !tacto}<small>{i + 1}</small>{/if}<Arma n={a} alto={15} />{#if i === h.arma && !tacto}<span>{ARMAS[a].nombre}{h.mejorada ? ' doble' : ''}</span>{/if}</li>{/each}</ol>
 	</div>{/if}
@@ -160,6 +166,14 @@
 	.vida strong, .balas strong { font: 400 42px/1 var(--letrero); -webkit-text-stroke: 8px #1a1622; paint-order: stroke fill; text-shadow: none; }
 	.vida div { width: min(210px, 24vw); height: 16px; background: #1a1622c0; border: 3px solid #1a1622; border-radius: 6px; overflow: hidden; }
 	.vida div i { display: block; height: 100%; background: #5fd66a; transform-origin: left; transition: transform .12s; }
+	.vida section { display: grid; gap: 4px; } .vida .escudo { height: 11px; } .vida .escudo i { background: var(--turquesa); } .ido { visibility: hidden; }
+	.mapa { position: absolute; left: var(--orilla); top: var(--arriba); width: 154px; height: 110px; text-shadow: none; }
+	.tacto .mapa { width: 93px; height: 66px; top: calc(var(--arriba) + 94px); } .tacto .mapa.baja { top: calc(var(--arriba) + 126px); }
+	.marcador time { display: flex; align-items: center; gap: 6px; }
+	.mojado { position: absolute; inset: 0; box-shadow: inset 0 0 26vmin #1c4fb0c0; }
+	.caido.fuera { top: 13%; } .caido.fuera b { color: var(--amarillo); }
+	.viendo { position: absolute; left: 0; right: 0; bottom: calc(var(--abajo) + 6px); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 20px; font-size: 18px; } .viendo b { color: var(--amarillo); }
+	.tacto .viendo { bottom: calc(var(--abajo) + 74px); }
 	.vida.baja strong { color: #ff7a66; } .vida.baja div i { background: #ff5a44; }
 	.armas { position: absolute; right: var(--orillad); bottom: var(--abajo); display: grid; justify-items: end; gap: 6px; }
 	.balas { display: flex; align-items: baseline; gap: 6px; font-size: 21px; } .balas.pocas strong { color: #ff7a66; }
@@ -188,6 +202,7 @@
 	.vidrio { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, transparent 41.5vmin, #0c0a10 42vmin); }
 	.vidrio::before, .vidrio::after { content: ''; position: absolute; background: #0c0a10; } .vidrio::before { left: calc(50% - .75px); width: 1.5px; top: calc(50% - 42vmin); height: 84vmin; } .vidrio::after { top: calc(50% - .75px); height: 1.5px; left: calc(50% - 42vmin); width: 84vmin; }
 	.vidrio i { position: absolute; z-index: 1; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; background: #ff4a36; border-radius: 50%; }
+	.tacto .tablero.alado { left: calc(var(--orilla) + 101px); }
 	.tacto .tablero.abajo { top: calc(var(--arriba) + 128px); } .tacto .tablero.solo .chapa { grid-template-columns: auto 60px; }
 	.tabla { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(520px, calc(100% - 24px)); text-shadow: none; }
 	.tabla.ancha { width: min(780px, calc(100% - 24px)); }

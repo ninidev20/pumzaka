@@ -68,7 +68,7 @@ export class Bot {
 		if (!this.estabaVivo) {
 			this.estabaVivo = true;
 			this.giro = j.giro; this.alza = 0; this.ruta = []; this.meta = -1; this.blanco = 0; this.bailara = 0;
-			this.cayendo = null; this.espera = 0; this.antoja = 0; this.insiste = p.carros.length && !p.ultimo && z.n() < 0.8 ? (p.zonas.length ? 24 : 16) : 0;
+			this.cayendo = null; this.espera = 0; this.antoja = 0; this.malos.clear(); this.quiere = -1; this.insiste = p.carros.length && !p.ultimo && z.n() < 0.8 ? (p.zonas.length ? 24 : 16) : 0;
 			this.antes = { x: j.x, z: j.z };
 		}
 		if (j.en && this.volante.decidir(p, c, j, e, this.nivel.tiembla)) { this.giro = e.giro; this.alza = e.alza; this.blanco = 0; return e; }
@@ -199,7 +199,7 @@ export class Bot {
 			if (o === j || !o.vivo || o.aire || !enemigos(j, o)) continue;
 			const dx = o.x - j.x, dy = o.y - j.y, dz = o.z - j.z, d = Math.hypot(dx, dy, dz);
 			// En Último en pie nadie anda buscando bronca desde el principio: se pelea con quien se cruza.
-			if (d > (p.ultimo ? Math.min(this.nivel.vista, j.armas.length < 2 ? 9 : 14 + p.ultimo.fase * 7) : this.nivel.vista) && !(j.ultimo === o.id && j.sano < 2)) continue;
+			if (d > (p.ultimo ? Math.min(this.nivel.vista, j.armas.length < 2 || p.t < 2400 ? 7.5 : 14 + p.ultimo.fase * 7) : this.nivel.vista) && !(j.ultimo === o.id && j.sano < 2)) continue;
 			const cara = (-Math.sin(this.giro) * dx - Math.cos(this.giro) * dz) / (Math.hypot(dx, dz) || 1);
 			const leDio = j.ultimo === o.id && j.sano < 1.2;
 			if (cara < 0.35 && !leDio && !(d < 5)) continue;
@@ -222,6 +222,8 @@ export class Bot {
 			const aqui = c.cercano(j.x, j.y, j.z);
 			this.meta = this.elegir(p, c, j, o);
 			this.ruta = c.ruta(aqui, this.meta);
+			// Si no hay cómo llegar, no se le ocurre otra vez enseguida: buscar en balde es lo más caro que hace.
+			if (p.ultimo && !this.ruta.length && aqui !== this.meta) { if (this.quiere >= 0) this.malos.add(this.quiere); this.espera = Math.max(this.espera, z.entre(0.7, 1.6)); }
 			if (!this.ruta.length && aqui >= 0) this.ruta = [{ n: aqui, modo: 0 }];
 		}
 		let wx = 0, wz = 0;
@@ -285,17 +287,20 @@ export class Bot {
 		return e;
 	}
 	/** Último en pie: primero no mojarse, después armarse, y si ya está listo, buscar pelea hacia el centro. */
+	/** Lo que va a recoger, y lo que ya sabe que no alcanza: está en un techo. */
+	private quiere = -1; private malos = new Set<number>();
 	private supervivencia(p: Partida, j: Jugador): { x: number; y: number; z: number } | null {
 		const u = p.ultimo!, z = this.azar, lejos = Math.hypot(j.x - u.mx, j.z - u.mz), apura = u.cierra || u.falta < 8 + lejos / 7;
 		if (!seco(u, j.x, j.z, 3) || (apura && lejos > Math.max(3, u.mr * 0.92))) { const a = Math.atan2(j.z - u.mz, j.x - u.mx) + z.entre(-0.45, 0.45), r = u.mr * (0.6 + z.n() * 0.28); return { x: u.mx + Math.cos(a) * r, y: p.mundo.piso(u.mx + Math.cos(a) * r, 2, u.mz + Math.sin(a) * r), z: u.mz + Math.sin(a) * r }; }
 		let m: Botin | null = null, nota = -Infinity;
+		this.quiere = -1;
 		const larga = j.armas.length > 1;
 		for (const q of u.botin) {
-			if (!q.hay || !sirve(j, q) || (q.que === 'arma' && j.armas.length >= 3) || !seco(u, q.x, q.z, 4)) continue;
+			if (!q.hay || this.malos.has(q.id) || !sirve(j, q) || (q.que === 'arma' && j.armas.length >= 3) || !seco(u, q.x, q.z, 4)) continue;
 			const d = Math.hypot(q.x - j.x, (q.y - j.y) * 3, q.z - j.z), n = (q.que === 'arma' ? (larga ? 12 : 70) + valor(q.arma) * 2 : q.que === 'vida' ? (100 - j.vida) * 0.9 : q.que === 'escudo' ? 34 : 8) - d + z.n() * 8;
 			if (n > nota) { nota = n; m = q; }
 		}
-		if (m && nota > (larga ? 0 : -90)) return m;
+		if (m && nota > (larga ? 0 : -90)) { this.quiere = m.id; return m; }
 		const o = u.grupo > 1 ? p.jugadores.find((q) => q !== j && q.equipo === j.equipo && q.vivo) : undefined;
 		if (o && Math.hypot(o.x - j.x, o.z - j.z) > 14) return { x: o.x + z.entre(-4, 4), y: o.y, z: o.z + z.entre(-4, 4) };
 		if (u.fase > 2 && z.n() < 0.3) return null;

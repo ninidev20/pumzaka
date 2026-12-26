@@ -4,8 +4,8 @@
 	import Tabla from './Tabla.svelte';
 	let { j }: { j: Juego } = $props();
 	const g = $derived(j.perfil.ganancia), n = $derived(j.perfil.nivel);
-	const puesto = $derived(j.filas.findIndex((f) => f.yo) + 1);
-	const dicho = $derived(j.hud.horda ? `Oleada ${j.hud.nuestros}` : j.hud.equipos ? (j.ganaron > 0 ? '¡Ganamos!' : j.ganaron < 0 ? 'Ganaron ellos' : 'Empate') : puesto === 1 ? '¡Ganaste!' : puesto <= 3 ? 'Al podio' : `Quedaste de ${puesto}.º`);
+	const royale = $derived(j.hud.grupo > 0), puesto = $derived(royale ? (j.filas.find((f) => f.yo)?.lugar ?? 0) : j.filas.findIndex((f) => f.yo) + 1), filas = $derived(royale ? j.filas.filter((f, i) => i < 8 || f.yo) : j.filas);
+	const dicho = $derived(j.hud.horda ? `Oleada ${j.hud.nuestros}` : j.hud.equipos ? (j.ganaron > 0 ? '¡Ganamos!' : j.ganaron < 0 ? 'Ganaron ellos' : 'Empate') : puesto === 1 ? (j.hud.grupo > 1 ? '¡Ganaron!' : '¡Ganaste!') : puesto <= 3 ? 'Al podio' : `Quedaste de ${puesto}.º`);
 </script>
 
 <section aria-label="Fin de la partida">
@@ -13,7 +13,7 @@
 	<div class="caja">
 		{#if j.hud.horda}<p>{j.hud.nuestros > 1 ? `Aguantaron ${j.hud.nuestros - 1} ${j.hud.nuestros === 2 ? 'oleada' : 'oleadas'}` : 'Ni una oleada. Dale otra vez.'}</p>{:else if j.hud.equipos}<p>Nosotros {j.hud.nuestros}, ellos {j.hud.ellos}</p>{/if}
 		{#if g}<div class="gano" role="status"><b>+{g.xp} XP</b><div class="barra"><i style:width="{(n.lleva / n.pide) * 100}%"></i></div><span>Nivel {n.nivel}</span>{#if g.premios.length}<p>Se abrió: {g.premios.map(nombreDe).join(' y ')}</p>{/if}{#if g.retos.length}<p>Reto hecho: {g.retos.join(' y ')}</p>{/if}</div>{/if}
-		<Tabla filas={j.filas} {j} />
+		<Tabla {filas} {j} />
 		{#if j.red}<p>{j.red.otra > 0 ? `La próxima arranca en ${j.red.otra}` : 'Ya casi arranca la próxima'}</p>{/if}
 		<div class="fila">{#if j.red}<button class="boton" onclick={() => (j.verFrases = !j.verFrases)}>Decir algo</button>{:else}<button class="boton" onclick={() => j.jugar()}>Otra partida</button>{/if}<button class="boton otro" onclick={() => j.salir()}>Salir</button></div>
 	</div>

@@ -176,6 +176,21 @@ export function motor(n: 0 | 1, q: Ronco | undefined) {
 }
 export function callarMotores() { motor(0, undefined); motor(1, undefined); }
 
+// La lluvia: ruido que suena seguido y solo cambia de volumen. De lejos es grave, encima es brillante.
+let agua: { vol: GainNode; filtro: BiquadFilterNode } | null = null;
+export function llover(v: number) {
+	if (!ctx || ctx.state !== 'running' || (!agua && v <= 0.01)) return;
+	if (!agua) {
+		const b = ctx.createBuffer(1, FS * 2, FS), d = b.getChannelData(0), s = ctx.createBufferSource(), vol = ctx.createGain(), filtro = ctx.createBiquadFilter();
+		for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (Math.random() < 0.02 ? 1 : 0.45);
+		s.buffer = b; s.loop = true; filtro.type = 'lowpass'; vol.gain.value = 0;
+		s.connect(filtro).connect(vol).connect(sale); s.start();
+		agua = { vol, filtro };
+	}
+	agua.vol.gain.setTargetAtTime(Math.min(1, v) * 0.16, ctx.currentTime, 0.2);
+	agua.filtro.frequency.setTargetAtTime(700 + Math.min(1, v) ** 2 * 6500, ctx.currentTime, 0.2);
+}
+
 // Tamborera del menú y del final: un patrón nuestro de dieciséis golpes.
 let paso = 0, sigue = 0;
 const GRAVE = 'x..x..x...x.x...', AGUDO = '..x.xx.x..x..xx.';

@@ -3,6 +3,7 @@
 import { Azar } from '../nucleo/azar';
 import { CARROS, guardado, type Carro, type ClaseCarro } from '../nucleo/carros';
 import { ARMAS, CUERPO, type TipoArma } from '../nucleo/datos';
+import type { Clase, Ultimo } from '../nucleo/ultimo';
 import { cargaDe } from '../nucleo/objetivos';
 import { enemigos, type Jugador, type Partida } from '../nucleo/partida';
 import type { Venta } from '../nucleo/zombis';
@@ -10,7 +11,7 @@ import { huesosNuevos, posar, posarManos, type Manos } from '../motor/animar';
 import { HUESOS_CARRO, avion, heli, paraguas, pickup, PINTA_CARRO, posarCarro, tanque } from '../motor/carros';
 import { Chispas, plano, S } from '../motor/chispas';
 import { giroCorto, giroXYZ, hacia, mezclar, por, topar } from '../motor/mates';
-import { arma, bandera, bola, brazoPropio, cargador, cohete, engranaje, granada, olla, personaje, puesto, PINTA, PUNTOS } from '../motor/modelos';
+import { arma, bandera, bola, brazoPropio, cargador, cohete, engranaje, granada, olla, personaje, raspao, puesto, PINTA, PUNTOS } from '../motor/modelos';
 import { Quads, type Dibujo, type Camara, type Escena, type Figura, type Luz, type Malla, type Pintor } from '../motor/pintor';
 import { lamina, PINTADO, TELAS } from '../arte/pintas';
 import { ESPRAY, G, pintaDe, type Pegado } from '../nucleo/galas';
@@ -45,13 +46,15 @@ const TIPOS = Object.keys(ARMAS) as TipoArma[];
 
 const rgb = (r: number, g: number, b: number) => { const q = (v: number) => Math.min(255, Math.round((0.12 + v * 0.62) * 255)); return (q(r) << 16) | (q(g) << 8) | q(b); };
 
+const COLOR_BOTIN: Record<Clase, [number, number, number]> = { arma: [1, 0.78, 0.2], vida: [0.35, 1, 0.4], escudo: [0.25, 0.8, 1], granadas: [1, 0.5, 0.2] };
+
 export class Escenario {
 	readonly chispas: Chispas;
 	private vistas = new Map<number, Vista>();
 	private cuerpos: Malla[]; private armas: Record<string, Malla> = {}; private cargas: Record<string, Malla> = {}; private brazos: Malla[]; private cohete: Malla; private granada: Malla; private bandera: Malla; private bola: Malla; private puesto: Malla; private olla: Malla; private engranaje: Malla; private paraguas: Malla; private carros: Record<ClaseCarro, Malla>;
 	private rodados = new Map<number, VistaCarro>();
 	private pintas: Record<string, Float32Array> = {};
-	private manchas = new Quads(420); private quads = new Quads(1400); private destellos = new Quads(16);
+	private manchas = new Quads(520); private quads = new Quads(1400); private destellos = new Quads(16);
 	private luces: (Luz & { t: number; dura: number })[] = [];
 	private cohetes = new Map<number, { x: number; y: number; z: number; estela: number }>();
 	readonly manos: Manos = { arma: 'metralleta', mira: 0, saca: 0, recarga: 0, atras: 0, sube: 0, rezaX: 0, rezaY: 0, fase: 0, corre: 0, cae: 0, barre: 0, t: 0 };
@@ -178,6 +181,7 @@ export class Escenario {
 			case 'ruge': { const v = this.vistas.get(e.id); if (v) v.zarpa = 0.01; break; }
 			case 'pisoton': { const v = this.vistas.get(e.id); if (v) { for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2; c.polvo(v.x + Math.cos(a) * (1.2 + (k % 3) * 1.4), v.y, v.z + Math.sin(a) * (1.2 + (k % 3) * 1.4), 3, 1.8); } this.sacude = Math.min(1.2, this.sacude + topar(1.3 - Math.hypot(v.x - cam.x, v.z - cam.z) / 14, 0, 1)); } break; }
 			case 'levanta': case 'compra': { const v = this.vistas.get(e.id); if (v) c.aparece(v.x, v.y, v.z, 0.4, 1, 0.5); break; }
+			case 'toma': { const b = p.ultimo?.botin.find((o) => o.id === e.n) ?? this.vistas.get(e.id), [r, g, z] = COLOR_BOTIN[e.que]; if (b) c.aparece(b.x, b.y - 0.6, b.z, r, g, z); break; }
 			case 'recarga': break;
 			case 'cohete': if (e.que === 'feria' || e.que === 'pelota') { const l = Math.hypot(e.vx, e.vy, e.vz); c.fogonazo(e.x, e.y, e.z, e.vx / l, e.vy / l, e.vz / l, e.que === 'feria' ? 1.2 : 0.7); this.luz(e.x, e.y, e.z, 6, 3.6, 1.6, 6, 0.06); } else if (e.que === 'canon') {
 				const l = Math.hypot(e.vx, e.vy, e.vz), dx = e.vx / l, dy = e.vy / l, dz = e.vz / l, j = p.jugadores.find((q) => q.id === e.de), v = j && this.rodados.get(j.en);
@@ -362,6 +366,7 @@ export class Escenario {
 		if (p.carros.length) this.ponerCarros(p, f, mq, yo, cam, corre);
 		this.ponerCosas(p, f, mq, yo, cam);
 		if (p.horda) this.ponerPuestos(p, f, mq);
+		if (p.ultimo) this.ponerBotin(p.ultimo, f, mq, cam);
 		for (const c of p.cohetes) {
 			if (c.que === 'pelota') { this.chispas.pelota(c.x, c.y, c.z, c.id); continue; }
 			if (c.que === 'granada') {
@@ -380,6 +385,7 @@ export class Escenario {
 		const cg = Math.cos(cam.giro), sg = Math.sin(cam.giro), ca = Math.cos(cam.alza), sa = Math.sin(cam.alza);
 		this.chispas.armar(this.quads, mq, [cg, 0, -sg], [sg * sa, ca, cg * sa], cam);
 
+		if (p.ultimo) this.llueve(cam, cg, sg);
 		if (!this.muestra?.espray && this.muestra?.espray !== 0) this.pegados.delete(-1);
 		for (const [id, q] of this.pegados) {
 			// Sale con un golpe de tamaño. Recibe algo de sombra para que no parezca encendido.
@@ -407,7 +413,7 @@ export class Escenario {
 			}
 		} else if (propia && yo?.vivo) posarManos(m, this.mm[0], this.mm[1], this.mm[2], this.mm[3]);
 		const luces = [...this.luces].sort((a, b) => b.r * (1 - b.t / b.dura) - a.r * (1 - a.t / a.dura)).slice(0, 3).map((l) => { const q = (1 - l.t / l.dura) * (this.calma ? 0.5 : 1); return { ...l, r: l.r * q, g: l.g * q, b: l.b * q }; });
-		return { camara: cam, t: this.t, figuras: f, manos, fovManos: this.fovManos, destellos: this.destellos, esprais: this.esprais, luces, manchas: mq, chispas: this.quads, gris };
+		return { camara: cam, t: this.t, figuras: f, manos, fovManos: this.fovManos, destellos: this.destellos, esprais: this.esprais, luces, manchas: mq, chispas: this.quads, gris, cortina: p.ultimo && !p.fin ? p.ultimo : undefined };
 	}
 	/** Flota delante de la cámara, a un lado del armario. */
 	private mostrar(f: Figura[], cam: Camara) {
@@ -448,6 +454,33 @@ export class Escenario {
 			const m = v === 'granadas' ? this.granada : v === 'botiquin' ? this.olla : v === 'taller' ? this.engranaje : this.armas[v];
 			f.push({ malla: m, huesos: giroXYZ(s.x, y, s.z, 0, g, 0), paleta: this.pintas[v] ?? this.pintas.bazuca, sol: 1, cielo: 1, borde: [0.9, 0.75, 0.2] });
 			plano(mq, s.x, s.y + 0.02, s.z, 0, 1, 0, 1.5, 0, S.brillo, 1, 0.8, 0.25, 0.4 + Math.sin(this.t * 3) * 0.1);
+		}
+	}
+	private raspao: Malla | null = null;
+	/** Lo que hay tirado: gira sobre su mancha de luz. De lejos solo se ve la luz. */
+	private ponerBotin(u: Ultimo, f: Figura[], mq: Quads, cam: Camara) {
+		const sg = Math.sin(cam.giro), cg = Math.cos(cam.giro);
+		this.raspao ??= this.pintor.malla(raspao());
+		for (const q of u.botin) {
+			if (!q.hay) continue;
+			const dx = q.x - cam.x, dz = q.z - cam.z, d = Math.hypot(dx, dz);
+			if (d > 95 || (d > 2.5 && -sg * dx - cg * dz < 0) || mq.lleno) continue;
+			const [r, g, b] = COLOR_BOTIN[q.que], late = 0.42 + Math.sin(this.t * 3 + q.id) * 0.08;
+			plano(mq, q.x, q.y + 0.02, q.z, 0, 1, 0, 0.95, 0, S.brillo, r, g, b, late);
+			if (d > 42) continue;
+			const y = q.y + 0.42 + Math.sin(this.t * 2.2 + q.id) * 0.05, a = this.t * 1.3 + q.id;
+			if (q.que === 'arma') { const v = this.vestir(q.arma, 0); f.push({ malla: this.armas[q.arma], huesos: giroXYZ(q.x, y, q.z, 0.12, a, 0), paleta: v.paleta, dibujo: v.dibujo, sol: 0.8, cielo: 1, borde: [r * 0.6, g * 0.6, b * 0.6] }); }
+			else f.push({ malla: q.que === 'vida' ? this.olla : q.que === 'escudo' ? this.raspao : this.granada, huesos: giroXYZ(q.x, q.que === 'granadas' ? y + 0.1 : y - 0.12, q.z, 0, a, q.que === 'escudo' ? 0.12 : 0), paleta: this.pintas.bazuca, sol: 0.9, cielo: 1, borde: [r * 0.5, g * 0.5, b * 0.5] });
+		}
+	}
+	/** Cuánta lluvia te cae encima, de 0 a 1. */
+	lluvia = 0;
+	private llueve(cam: Camara, cg: number, sg: number) {
+		const q = this.quads, n = Math.round(170 * this.lluvia * Math.max(0.4, this.chispas.cuanto)), h = (k: number) => { const s = Math.sin(k * 127.1) * 43758.5453; return s - Math.floor(s); };
+		for (let i = 0; i < n && !q.lleno; i++) {
+			// Cada gota vive en su casilla del mundo y se repite alrededor de la cámara.
+			const L = 14, x = cam.x + ((((h(i) * L - cam.x) % L) + L) % L) - L / 2, z = cam.z + ((((h(i + 300) * L - cam.z) % L) + L) % L) - L / 2, y = cam.y + ((((h(i + 600) * 9 - this.t * (17 + h(i + 900) * 5) - cam.y) % 9) + 9) % 9) - 4, w = 0.017;
+			for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) q.pon(x + cg * w * a, y + b * 0.38, z - sg * w * a, 0.6, 0.6, 0.86, 0.95, 1, b > 0 ? 0.12 : 0.72, 0);
 		}
 	}
 	/** Banderas en su base, tiradas o en la espalda de alguien, y la bola si nadie la lleva. */
