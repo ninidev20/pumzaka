@@ -9,6 +9,7 @@ import type { Mundo, Punto } from './mapa';
 import { cuerpoNuevo, HECHO, mover, type Cuerpo, type Pasos } from './movimiento';
 import { cargaDe, objetivos, ponerCosas, soltar, type Cosa } from './objetivos';
 import type { Reglas } from './reglas';
+import { caer, cambiar, pareja, ponerUltimo, quedaFuera, ultimo, type Clase as ClaseBotin, type Ultimo } from './ultimo';
 import { comprar, hordaNueva, llenarHorda, MEJORA, moverZombi, oleadas, PAGA, tumbar, type Clase, type Horda } from './zombis';
 export { TODOS } from './reglas';
 export type { Reglas } from './reglas';
@@ -99,6 +100,10 @@ export interface Jugador extends Cuerpo {
 	/** Zonas que ayudó a tomar, y dónde pidió salir: 0 la base, 1 en adelante una zona, -1 donde convenga. */
 	tomas: number;
 	pide: number;
+	/** Último en pie: lo que aguanta antes de la vida, si todavía viene cayendo, y en qué lugar quedó (0 si sigue). */
+	escudo: number;
+	aire: boolean;
+	lugar: number;
 }
 /** El número del cohete sale de quién lo tiró y de su cuenta de tiros: navegador y servidor le ponen el mismo. */
 export interface Cohete { id: number; de: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; vida: number; que: Que; /** Carro al que sigue, o 0. */ sigue: number }
@@ -106,7 +111,7 @@ export type Que = 'cohete' | 'granada' | 'canon' | 'feria' | 'pelota';
 export interface Caido { id: number; x: number; y: number; z: number; de: number; t: number }
 
 /** Con qué se eliminó a alguien. */
-export type Causa = TipoArma | 'agua' | 'granada' | 'zarpa' | 'canon' | 'atropello' | 'feria' | 'pelota';
+export type Causa = TipoArma | 'agua' | 'granada' | 'zarpa' | 'canon' | 'atropello' | 'feria' | 'pelota' | 'aguacero';
 export type Evento =
 	| { tipo: 'disparo'; id: number; arma: TipoArma; x: number; y: number; z: number; hx: number; hy: number; hz: number; toca: 'nada' | 'mapa' | 'jugador'; nx: number; ny: number; nz: number; mat: string; /** Balín que acompaña a otro del mismo tiro. */ eco: boolean }
 	| { tipo: 'golpe'; de: number; a: number; dano: number; cabeza: boolean; x: number; y: number; z: number; mata: boolean }
@@ -115,8 +120,10 @@ export type Evento =
 	| { tipo: 'zona'; n: number; equipo: number; de: number }
 	| { tipo: 'cohete'; que: Que; sigue: number; id: number; de: number; x: number; y: number; z: number; vx: number; vy: number; vz: number }
 	| { tipo: 'explosion'; que: Que; x: number; y: number; z: number; de: number; cohete: number }
-	| { tipo: 'recarga' | 'vacio' | 'salto' | 'barrida' | 'trampolin' | 'saca' | 'baila' | 'zarpa' | 'ruge' | 'pisoton' | 'tumba' | 'levanta' | 'compra'; id: number }
+	| { tipo: 'recarga' | 'vacio' | 'salto' | 'barrida' | 'trampolin' | 'saca' | 'baila' | 'zarpa' | 'ruge' | 'pisoton' | 'tumba' | 'levanta' | 'compra' | 'moja'; id: number }
 	| { tipo: 'carro'; que: 'sube' | 'baja' | 'bocina' | 'choca' | 'chapa' | 'revienta'; carro: number; id: number; fuerza: number; x: number; y: number; z: number }
+	| { tipo: 'toma'; id: number; n: number; que: ClaseBotin; arma: TipoArma }
+	| { tipo: 'aguacero'; fase: number; cierra: boolean }
 	| { tipo: 'oleada'; n: number; empieza: boolean }
 	| { tipo: 'aparece'; id: number; giro: number }
 	| { tipo: 'cae'; id: number; fuerza: number }
@@ -151,10 +158,12 @@ export interface Partida {
 	carros: Carro[];
 	zonas: Zona[];
 	horda: Horda | null;
+	ultimo: Ultimo | null;
 }
 
 export function crearPartida(mundo: Mundo, reglas: Reglas, semilla: number): Partida {
-	const p: Partida = { t: 0, semilla, previa: false, azar: new Azar(semilla), mundo, reglas, jugadores: [], cohetes: [], caidos: [], eventos: [], queda: reglas.segundos, fin: false, sigue: 1, puntos: [0, 0], cosas: [], carros: [], zonas: [], horda: reglas.zombis ? hordaNueva() : null };
+	const p: Partida = { t: 0, semilla, previa: false, azar: new Azar(semilla), mundo, reglas, jugadores: [], cohetes: [], caidos: [], eventos: [], queda: reglas.segundos, fin: false, sigue: 1, puntos: [0, 0], cosas: [], carros: [], zonas: [], horda: reglas.zombis ? hordaNueva() : null, ultimo: null };
+	p.ultimo = ponerUltimo(p);
 	if (p.horda) llenarHorda(p);
 	ponerCosas(p);
 	ponerCarros(p);
@@ -168,13 +177,13 @@ export function jugadorNuevo(id: number, nombre: string, bot: boolean, aspecto: 
 		...cuerpoNuevo(), id, nombre, bot, aspecto, gala: bot ? galaDeBot(id) : SENCILLA, equipo, giro: 0, alza: 0, vivo: false, vida: 0, vuelve: 0, protegido: 0, sano: 99, ultimo: 0,
 		armas: [...armas], arma: 0, granadas: 0, teniaLanzar: false, balas: armas.map((a) => ARMAS[a].cargador), enfria: 0, recarga: 0, saca: 0, calor: 0, mira: 0, teniaGatillo: false,
 		bajas: 0, muertes: 0, racha: 0, tiros: 0, baile: 0, celebra: false,
-		zombi: 0, talla: 1, vidaMax: VIDA, puntos: 0, derribo: 0, ayuda: 0, seguros: 0, mejoras: 0, golpea: 0, teniaUsar: false, en: 0, puesto: 0, fija: 0, fijando: 0, tomas: 0, pide: -1
+		zombi: 0, talla: 1, vidaMax: VIDA, puntos: 0, derribo: 0, ayuda: 0, seguros: 0, mejoras: 0, golpea: 0, teniaUsar: false, en: 0, puesto: 0, fija: 0, fijando: 0, tomas: 0, pide: -1, escudo: 0, aire: false, lugar: 0
 	};
 }
 /** Mete a alguien. Sin equipo pedido, va al que tenga menos gente. */
 export function meter(p: Partida, nombre: string, bot: boolean, aspecto: number, armas?: TipoArma[], equipo?: number): Jugador {
 	const n = (q: number) => p.jugadores.filter((j) => j.equipo === q).length;
-	const j = jugadorNuevo(p.sigue++, nombre, bot, aspecto, p.horda ? 0 : p.reglas.equipos ? (equipo ?? (n(0) <= n(1) ? 0 : 1)) : -1, p.reglas.armas ?? (p.reglas.con ? mochila(armas, p.reglas.con) : armas));
+	const j = jugadorNuevo(p.sigue++, nombre, bot, aspecto, p.horda ? 0 : p.reglas.equipos ? (equipo ?? (n(0) <= n(1) ? 0 : 1)) : p.reglas.grupo === 2 ? pareja(p, bot) : p.reglas.grupo ? p.sigue - 1 : -1, p.reglas.armas ?? (p.reglas.con ? mochila(armas, p.reglas.con) : armas));
 	if (p.horda) { j.seguros = 1; j.puntos = 500 + Math.max(0, p.horda.oleada - 1) * 250; }
 	p.jugadores.push(j);
 	aparecer(p, j);
@@ -183,7 +192,7 @@ export function meter(p: Partida, nombre: string, bot: boolean, aspecto: number,
 export const jugador = (p: Partida, id: number) => p.jugadores.find((j) => j.id === id);
 export const armaDe = (j: Jugador) => ARMAS[j.armas[j.arma]];
 export const altoOjos = (j: Cuerpo) => (j.alto < CUERPO.alto ? CUERPO.ojosBajo : CUERPO.ojos);
-export const tabla = (p: Partida) => p.jugadores.filter((j) => !j.zombi).sort((a, b) => b.bajas - a.bajas || a.muertes - b.muertes || a.id - b.id);
+export const tabla = (p: Partida) => p.ultimo ? [...p.jugadores].sort((a, b) => a.lugar - b.lugar || b.bajas - a.bajas || a.id - b.id) : p.jugadores.filter((j) => !j.zombi).sort((a, b) => b.bajas - a.bajas || a.muertes - b.muertes || a.id - b.id);
 
 /** El sitio más tranquilo: lejos de los vivos y, si se puede, sin que nadie lo vea. */
 function sitio(p: Partida, j: Jugador): Punto {
@@ -211,12 +220,13 @@ function junto(p: Partida, j: Jugador): Punto {
 	return o ? l.reduce((m, s) => (Math.hypot(s.x - o.x, s.z - o.z) < Math.hypot(m.x - o.x, m.z - o.z) ? s : m)) : p.azar.de(l);
 }
 export function aparecer(p: Partida, j: Jugador) {
-	const s = p.horda ? junto(p, j) : p.zonas.length ? nacer(p, j) : sitio(p, j);
+	const s = p.horda ? junto(p, j) : p.ultimo ? caer(p, j) : p.zonas.length ? nacer(p, j) : sitio(p, j);
 	if (p.horda) { j.armas = [...p.reglas.armas!]; Object.assign(j, { arma: 0, vidaMax: VIDA, mejoras: 0, derribo: 0, ayuda: 0 }); }
 	Object.assign(j, cuerpoNuevo(), {
 		x: s.x, y: s.y, z: s.z, giro: s.giro ?? 0, alza: 0, vivo: true, vida: VIDA, vuelve: 0, protegido: PROTEGIDO, sano: 99, ultimo: 0,
 		balas: j.armas.map((a) => ARMAS[a].cargador), enfria: 0, recarga: 0, saca: 0, calor: 0, mira: 0, teniaGatillo: true, teniaLanzar: true, granadas: p.reglas.granadas, racha: 0, baile: 0, celebra: false, en: 0, puesto: 0, fija: 0, fijando: 0
 	});
+	if (p.ultimo) Object.assign(j, { armas: [...p.reglas.armas!], balas: [ARMAS.pistola.cargador], arma: 0, escudo: 50, aire: true, suelo: false, lugar: 0, protegido: 5 });
 	p.eventos.push({ tipo: 'aparece', id: j.id, giro: j.giro });
 }
 
@@ -231,7 +241,7 @@ export function avanzar(p: Partida, entradas: Map<number, Entrada | Entrada[]>) 
 		const e = entradas.get(j.id) ?? { ...QUIETO, giro: j.giro, alza: j.alza };
 		if (j.zombi) { if (j.vivo) moverZombi(p, j, Array.isArray(e) ? e[0] : e); continue; }
 		if (!j.vivo) {
-			if (p.horda) continue;
+			if (p.horda || p.ultimo) continue;
 			j.vuelve -= DT;
 			if (j.vuelve <= 0) aparecer(p, j);
 			continue;
@@ -243,9 +253,10 @@ export function avanzar(p: Partida, entradas: Map<number, Entrada | Entrada[]>) 
 	if (p.cosas.length) objetivos(p);
 	if (p.zonas.length) zonas(p);
 	if (p.horda) oleadas(p);
+	if (p.ultimo) ultimo(p);
 	for (const c of p.caidos) c.t += DT;
 	p.caidos = p.caidos.filter((c) => c.t < 6);
-	if (!p.fin && (p.queda <= 0 || (p.horda ? false : p.reglas.equipos ? Math.max(...p.puntos) >= p.reglas.meta : p.jugadores.some((j) => j.bajas >= p.reglas.meta)))) {
+	if (!p.fin && (p.queda <= 0 || (p.horda ? false : p.ultimo ? p.ultimo.eran > 1 && p.ultimo.vivos <= 1 : p.reglas.equipos ? Math.max(...p.puntos) >= p.reglas.meta : p.jugadores.some((j) => j.bajas >= p.reglas.meta)))) {
 		p.fin = true;
 		p.eventos.push({ tipo: 'fin' });
 	}
@@ -277,11 +288,12 @@ export function actuar(p: Partida, j: Jugador, e: Entrada) {
 	const carga = p.cosas.length ? cargaDe(p, j) : undefined;
 	const paso = a.paso * (1 - (1 - MIRA_LENTA) * j.mira) * (carga ? 0.93 : 1);
 	mover(p.mundo, j, baila ? { ...QUIETO, giro: e.giro } : tumbado ? { mx: e.mx, mz: e.mz, giro: e.giro, saltar: false, agachar: true } : e, tumbado ? 0.14 : paso);
-	if (p.zonas.length) aLaIsla(p, j);
+	if (p.zonas.length || p.ultimo) aLaIsla(p, j);
 	if (HECHO.salto) p.eventos.push({ tipo: 'salto', id: j.id });
 	if (HECHO.barrida) p.eventos.push({ tipo: 'barrida', id: j.id });
 	if (HECHO.trampolin) p.eventos.push({ tipo: 'trampolin', id: j.id });
 	if (HECHO.caida > 4) p.eventos.push({ tipo: 'cae', id: j.id, fuerza: HECHO.caida });
+	if (p.ultimo && e.usar && !j.teniaUsar && !p.previa && !baila && cambiar(p, j)) j.teniaUsar = true;
 	if (p.carros.length) {
 		apartar(p, j);
 		if (e.usar && !j.teniaUsar && !p.previa && !baila) { j.teniaUsar = true; if (subir(p, j)) return; }
@@ -291,13 +303,16 @@ export function actuar(p: Partida, j: Jugador, e: Entrada) {
 		return;
 	}
 
+	// Mientras vienes cayendo ni das ni te dan: las dos manos van en el paraguas.
+	if (j.aire) { j.protegido = 1.5; if (j.suelo) j.aire = false; j.teniaGatillo = e.disparar; j.teniaUsar = e.usar; return; }
 	cuidar(p, j);
 	armas(p, j, e, tumbado, baila);
 }
 function cuidar(p: Partida, j: Jugador) {
 	j.protegido = Math.max(0, j.protegido - DT);
 	j.sano += DT;
-	if (!p.previa && j.derribo <= 0 && j.sano > CURA.espera && j.vida < j.vidaMax) j.vida = Math.min(j.vidaMax, j.vida + CURA.ritmo * DT);
+	// En Último en pie nadie se cura solo: hay que encontrar con qué.
+	if (!p.previa && !p.ultimo && j.derribo <= 0 && j.sano > CURA.espera && j.vida < j.vidaMax) j.vida = Math.min(j.vidaMax, j.vida + CURA.ritmo * DT);
 }
 /** El arma en la mano: a pie o de pasajero es lo mismo. */
 function armas(p: Partida, j: Jugador, e: Entrada, tumbado: boolean, baila: boolean) {
@@ -456,7 +471,8 @@ export function contraCuerpo(o: { x: number; y: number; z: number; alto: number 
 
 export function danar(p: Partida, a: Jugador, de: Jugador, dano: number, arma: Causa, cabeza: boolean, x: number, y: number, z: number) {
 	if (p.previa || !a.vivo || a.protegido > 0 || a.derribo > 0) return;
-	const n = Math.max(1, Math.round(dano));
+	let n = Math.max(1, Math.round(dano));
+	if (a.escudo > 0 && dano < 900) { const q = Math.min(a.escudo, n); a.escudo -= q; if (q >= n) { a.sano = 0; if (de !== a) a.ultimo = de.id; p.eventos.push({ tipo: 'golpe', de: de.id, a: a.id, dano: n, cabeza, x, y, z, mata: false }); return; } n -= q; }
 	if (a.zombi && !de.zombi) de.puntos += PAGA.golpe;
 	a.vida -= n;
 	a.sano = 0;
@@ -483,9 +499,10 @@ export function matar(p: Partida, a: Jugador, de: number, arma: Causa, cabeza: b
 		if (p.reglas.equipos && p.reglas.cuenta === 'bajas') p.puntos[q.equipo]++;
 		if (a.zombi && !q.zombi) q.puntos += PAGA.baja + (cabeza ? PAGA.cabeza : 0) + (a.zombi === 4 ? PAGA.jefe : 0);
 		q.racha++;
-		if (q.vivo && !p.horda) q.vida = Math.min(VIDA, q.vida + PREMIO_VIDA);
+		if (q.vivo && !p.horda && !p.ultimo) q.vida = Math.min(VIDA, q.vida + PREMIO_VIDA);
 		lejos = Math.hypot(q.x - a.x, q.y - a.y, q.z - a.z);
-	} else a.bajas = Math.max(0, a.bajas - 1);
+	} else if (!p.ultimo) a.bajas = Math.max(0, a.bajas - 1);
+	if (p.ultimo) quedaFuera(p, a);
 	if (arma !== 'agua') p.caidos.push({ id: a.id, x: a.x, y: Math.max(a.y - 6, p.mundo.piso(a.x, a.y + 0.1, a.z)), z: a.z, de, t: 0 });
 	p.eventos.push({ tipo: 'baja', de, a: a.id, arma, cabeza, racha: q && q !== a ? q.racha : 0, lejos });
 }

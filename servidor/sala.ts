@@ -37,6 +37,8 @@ const ATRAS = 20;
 export const GUARDA = 20 * TICS;
 const QUIETO_MAX = 90 * TICS;
 const DESCANSO = 10 * TICS;
+/** Hasta cuándo se acepta gente en una partida de Último en pie. */
+export const ENTRADA = 40 * TICS;
 /** Los bots también escogen: siempre una para el medio y algo más. */
 export const armasDeBot = (z: Azar): TipoArma[] => mochila([z.de(['metralleta', 'metralleta', 'rifle', 'escopeta'] as const), z.de(['sniper', 'bazuca', 'escopeta'] as const), 'pistola']);
 interface Rodada { clase: ClaseCarro; x: number; y: number; z: number; giro: number }
@@ -67,7 +69,8 @@ export class Sala {
 	get conectadas() { let n = 0; for (const q of this.personas.values()) if (q.mandar) n++; return n; }
 	/** Cuánta gente cabe: ocho, o cuatro contra los zombis. */
 	get plazas() { return MODOS[this.modo].plazas; }
-	get cabe() { return this.personas.size < this.plazas; }
+	/** En Último en pie se entra mientras la gente viene cayendo; después hay que esperar otra. */
+	get cabe() { return this.personas.size < this.plazas && !(this.p.ultimo && !this.p.fin && this.p.t > ENTRADA); }
 
 	private nueva() {
 		if (this.jugadas) { this.mapa = this.mapas[(this.mapas.indexOf(this.mapa) + 1) % this.mapas.length]; this.caminos = this.caminosDe(this.mapa); }
@@ -80,7 +83,7 @@ export class Sala {
 		for (const q of this.personas.values()) this.saludar(q);
 	}
 	private sentar(q: Persona) {
-		const j = meter(this.p, q.nombre, false, q.aspecto, q.armas, this.lado());
+		const j = meter(this.p, q.nombre, false, q.aspecto, q.armas, this.p.reglas.equipos ? this.lado() : undefined);
 		j.gala = q.gala;
 		Object.assign(q, { id: j.id, equipo: j.equipo, pinto: 0, cola: [], credito: 0, llenando: true, hambre: 0, ack: 0, quieto: 0 });
 		q.reportes.clear();
@@ -91,13 +94,19 @@ export class Sala {
 	private lado() { const n = (e: number) => this.p.jugadores.filter((j) => !j.bot && j.equipo === e).length; return n(0) <= n(1) ? 0 : 1; }
 	/** Los bots ocupan los puestos libres y se levantan cuando llega gente. */
 	private rellenar() {
-		if (this.p.horda) return;
+		if (this.p.horda || (this.p.ultimo && this.p.t > ENTRADA)) return;
 		while (this.p.jugadores.length < this.plazas) {
 			const z = this.p.azar, usados = this.p.jugadores.map((j) => j.nombre), libres = NOMBRES.filter((n) => !usados.includes(n)), asp = [0, 1, 2, 3, 4, 5, 6, 7].filter((a) => !this.p.jugadores.some((j) => j.aspecto === a));
 			const j = meter(this.p, z.de(libres.length ? libres : NOMBRES), true, asp.length ? z.de(asp) : z.entero(8), armasDeBot(z));
 			this.bots.push(new Bot(j.id, NIVELES[(['normal', 'suave', 'normal', 'bravo'] as const)[z.entero(4)]], this.siguiente ^ (j.id * 7919)));
 		}
 		while (this.p.jugadores.length > this.plazas && this.bots.length) {
+			if (this.p.ultimo) {
+				// Se va un bot de la pareja que quedó de tres; si nadie sobra, el que peor va.
+				const l = this.bots.map((q) => this.p.jugadores.find((j) => j.id === q.id)!), con = (e: number) => this.p.jugadores.filter((j) => j.equipo === e).length, g = this.p.ultimo.grupo;
+				this.quitar((l.find((j) => con(j.equipo) > g) ?? l.sort((a, b) => Number(a.vivo) - Number(b.vivo) || a.bajas - b.bajas)[0]).id);
+				continue;
+			}
 			// Se va el que menos cambia la tabla, y del equipo que esté más lleno.
 			const lleno = this.p.jugadores.filter((j) => j.equipo === 0).length > this.plazas / 2 ? 0 : 1, l = this.bots.map((q) => this.p.jugadores.find((j) => j.id === q.id)!), b = (l.some((j) => j.equipo === lleno) ? l.filter((j) => j.equipo === lleno) : l).sort((a, c) => a.bajas - c.bajas)[0];
 			this.quitar(b.id);

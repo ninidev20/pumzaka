@@ -6,12 +6,13 @@ import type { Cosa } from '../nucleo/objetivos';
 import type { Zona } from '../nucleo/zonas';
 import { type Causa, type Que, type Entrada, type Evento, type Jugador, type Partida } from '../nucleo/partida';
 import type { Modo } from '../nucleo/reglas';
+import { CLASES, type Botin, type Ultimo } from '../nucleo/ultimo';
 import type { Gala, Pegado } from '../nucleo/galas';
 import type { Ganancia, Progreso } from '../nucleo/progreso';
 import type { Clase } from '../nucleo/zombis';
 
 /** Sube cada vez que cambia lo que viaja: una página vieja se entera y pide recargar. */
-export const VERSION = 8;
+export const VERSION = 9;
 /** Cada cuántos tics sale una foto de la partida; con mucha gente, un poco menos seguido para no gastar datos. */
 export const CADA = 2, cadaDe = (plazas: number) => (plazas > 12 ? 3 : CADA);
 export const TIPO = { entradas: 1, foto: 2, eco: 3 } as const;
@@ -90,7 +91,7 @@ export function escribirPropio(w: Escribe, j: Jugador, c?: Carro) {
 	for (const k of PROPIOS) w.f32(j[k]);
 	w.u8((j.suelo ? 1 : 0) | (j.alto < CUERPO.alto ? 2 : 0) | (j.teniaSalto ? 4 : 0) | (j.teniaAgacha ? 8 : 0) | (j.teniaGatillo ? 16 : 0) | (j.celebra ? 32 : 0) | (j.vivo ? 64 : 0) | (j.teniaLanzar ? 128 : 0));
 	w.u8(j.granadas | (j.planea ? 128 : 0));
-	w.u16(Math.min(65535, j.puntos)); w.u8(j.vidaMax); w.u8(j.mejoras); w.u8(j.seguros);
+	w.u16(Math.min(65535, j.puntos)); w.u8(j.vidaMax); w.u8(j.mejoras); w.u8(j.seguros); w.u8(Math.ceil(j.escudo) | (j.aire ? 128 : 0)); w.u8(j.lugar);
 	w.u8(Math.max(0, Math.min(255, Math.ceil(j.vida))));
 	w.u8(j.arma);
 	w.u16(j.tiros & 65535);
@@ -107,7 +108,7 @@ export function leerPropio(r: Lee, j: Jugador): Rueda | null {
 	const b = r.u8();
 	j.suelo = !!(b & 1); j.alto = b & 2 ? CUERPO.agachado : CUERPO.alto; j.teniaSalto = !!(b & 4); j.teniaAgacha = !!(b & 8); j.teniaGatillo = !!(b & 16); j.celebra = !!(b & 32); j.vivo = !!(b & 64); j.teniaLanzar = !!(b & 128);
 	const gr = r.u8(); j.granadas = gr & 127; j.planea = !!(gr & 128);
-	j.puntos = r.u16(); j.vidaMax = r.u8(); j.mejoras = r.u8(); j.seguros = r.u8();
+	j.puntos = r.u16(); j.vidaMax = r.u8(); j.mejoras = r.u8(); j.seguros = r.u8(); const es = r.u8(); j.escudo = es & 127; j.aire = !!(es & 128); j.lugar = r.u8();
 	j.vida = r.u8(); j.arma = r.u8(); j.tiros = r.u16(); j.bajas = r.u16(); j.muertes = r.u16();
 	const n = r.u8(), armas: TipoArma[] = [], balas: number[] = [];
 	for (let i = 0; i < n; i++) { armas.push(TIPOS[r.u8()]); balas.push(r.u8()); }
@@ -172,9 +173,9 @@ export function leerAjeno(r: Lee): Ajeno {
 }
 
 // ── Lo que pasó ───────────────────────────────────────────────────────────────────────────────────
-const SIMPLES = ['recarga', 'vacio', 'salto', 'barrida', 'trampolin', 'saca', 'baila', 'zarpa', 'ruge', 'pisoton', 'tumba', 'levanta', 'compra'] as const;
-const EV = { disparo: 1, golpe: 2, baja: 3, explosion: 4, cohete: 5, cae: 6, fin: 7, aparece: 8, cosa: 9, oleada: 10, carro: 11, zona: 12, simple: 16 };
-const CAUSAS: Causa[] = [...TIPOS, 'agua', 'granada', 'zarpa', 'canon', 'atropello', 'feria', 'pelota'], QUE: Que[] = ['cohete', 'granada', 'canon', 'feria', 'pelota'], CARS = ['sube', 'baja', 'bocina', 'choca', 'chapa', 'revienta'] as const, QUES = ['toma', 'suelta', 'vuelve', 'anota'] as const;
+const SIMPLES = ['recarga', 'vacio', 'salto', 'barrida', 'trampolin', 'saca', 'baila', 'zarpa', 'ruge', 'pisoton', 'tumba', 'levanta', 'compra', 'moja'] as const;
+const EV = { disparo: 1, golpe: 2, baja: 3, explosion: 4, cohete: 5, cae: 6, fin: 7, aparece: 8, cosa: 9, oleada: 10, carro: 11, zona: 12, toma: 13, aguacero: 14, simple: 16 };
+const CAUSAS: Causa[] = [...TIPOS, 'agua', 'granada', 'zarpa', 'canon', 'atropello', 'feria', 'pelota', 'aguacero'], QUE: Que[] = ['cohete', 'granada', 'canon', 'feria', 'pelota'], CARS = ['sube', 'baja', 'bocina', 'choca', 'chapa', 'revienta'] as const, QUES = ['toma', 'suelta', 'vuelve', 'anota'] as const;
 const TOCA = ['nada', 'mapa', 'jugador'] as const;
 export function escribirEvento(w: Escribe, e: Evento) {
 	const p = (x: number, y: number, z: number) => { w.i16(x * 100); w.i16(y * 100); w.i16(z * 100); };
@@ -188,6 +189,8 @@ export function escribirEvento(w: Escribe, e: Evento) {
 		case 'carro': w.u8(EV.carro); w.u8(CARS.indexOf(e.que)); w.u8(e.carro); w.u16(e.id); w.u8(Math.min(255, Math.max(0, Math.round(e.fuerza)))); p(e.x, e.y, e.z); break;
 		case 'cohete': w.u8(EV.cohete); w.u8(QUE.indexOf(e.que)); w.u8(e.sigue); w.u16(e.de); w.u32(e.id); p(e.x, e.y, e.z); w.f32(e.vx); w.f32(e.vy); w.f32(e.vz); break;
 		case 'zona': w.u8(EV.zona); w.u8(e.n | ((e.equipo + 1) << 4) | ((e.de + 1) << 6)); break;
+		case 'toma': w.u8(EV.toma); w.u16(e.id); w.u16(e.n); w.u8(CLASES.indexOf(e.que) | (TIPOS.indexOf(e.arma) << 4)); break;
+		case 'aguacero': w.u8(EV.aguacero); w.u8(e.fase | (e.cierra ? 128 : 0)); break;
 		case 'cae': w.u8(EV.cae); w.u16(e.id); w.u8(Math.min(255, e.fuerza * 6)); break;
 		case 'fin': w.u8(EV.fin); break;
 		case 'aparece': w.u8(EV.aparece); w.u16(e.id); w.u16(giro16(e.giro)); break;
@@ -206,6 +209,8 @@ export function leerEvento(r: Lee): Evento {
 		case EV.carro: { const que = CARS[r.u8()], carro = r.u8(), id = r.u16(), fuerza = r.u8(), [x, y, z] = p(); return { tipo: 'carro', que, carro, id, fuerza, x, y, z }; }
 		case EV.cohete: { const que = QUE[r.u8()] ?? 'cohete', sigue = r.u8(), de = r.u16(), id = r.u32(), [x, y, z] = p(); return { tipo: 'cohete', que, sigue, de, id, x, y, z, vx: r.f32(), vy: r.f32(), vz: r.f32() }; }
 		case EV.zona: { const b = r.u8(); return { tipo: 'zona', n: b & 15, equipo: ((b >> 4) & 3) - 1, de: (b >> 6) - 1 }; }
+		case EV.toma: { const id = r.u16(), n = r.u16(), b = r.u8(); return { tipo: 'toma', id, n, que: CLASES[b & 15], arma: TIPOS[b >> 4] }; }
+		case EV.aguacero: { const b = r.u8(); return { tipo: 'aguacero', fase: b & 127, cierra: !!(b & 128) }; }
 		case EV.cae: return { tipo: 'cae', id: r.u16(), fuerza: r.u8() / 6 };
 		case EV.aparece: return { tipo: 'aparece', id: r.u16(), giro: r.u16() / K16 };
 		case EV.fin: return { tipo: 'fin' };
@@ -213,8 +218,32 @@ export function leerEvento(r: Lee): Evento {
 	}
 }
 
+// ── Último en pie ─────────────────────────────────────────────────────────────────────────────────
+/** El círculo va en cada foto. Lo tirado, cada tanto: un bit por cosa fija y completo lo que soltó alguien. */
+export type UltimoVisto = Pick<Ultimo, 'fase' | 'cierra' | 'falta' | 'x' | 'z' | 'r' | 'mx' | 'mz' | 'mr' | 'vivos' | 'eran'> & { hay: boolean[] | null; sueltos: Botin[] };
+function escribirUltimo(w: Escribe, p: Partida, u: Ultimo) {
+	const todo = p.t % 18 === 0 || p.t < 120;
+	w.u8(u.fase | (u.cierra ? 16 : 0) | (todo ? 32 : 0)); w.u16(Math.max(0, u.falta) * 10);
+	for (const v of [u.x, u.z, u.r, u.mx, u.mz, u.mr]) w.i16(v * 50);
+	w.u8(u.vivos); w.u8(u.eran);
+	if (!todo) return;
+	w.u8(u.fijos);
+	for (let i = 0; i < u.fijos; i += 8) { let b = 0; for (let k = 0; k < 8; k++) if (u.botin[i + k]?.hay && i + k < u.fijos) b |= 1 << k; w.u8(b); }
+	const l = u.botin.slice(u.fijos).filter((q) => q.hay);
+	w.u8(l.length);
+	for (const q of l) { w.u16(q.id); w.u8(CLASES.indexOf(q.que) | (TIPOS.indexOf(q.arma) << 4)); w.i16(q.x * 100); w.i16(q.y * 100); w.i16(q.z * 100); }
+}
+function leerUltimo(r: Lee): UltimoVisto {
+	const b = r.u8(), falta = r.u16() / 10, [x, z, R, mx, mz, mr] = Array.from({ length: 6 }, () => r.i16() / 50), u: UltimoVisto = { fase: b & 15, cierra: !!(b & 16), falta, x, z, r: R, mx, mz, mr, vivos: r.u8(), eran: r.u8(), hay: null, sueltos: [] };
+	if (!(b & 32)) return u;
+	const n = r.u8(); u.hay = [];
+	for (let i = 0; i < n; i += 8) { const q = r.u8(); for (let k = 0; k < 8 && i + k < n; k++) u.hay.push(!!(q & (1 << k))); }
+	for (let k = r.u8(); k > 0; k--) { const id = r.u16(), c = r.u8(); u.sueltos.push({ id, que: CLASES[c & 15], arma: TIPOS[c >> 4], x: r.i16() / 100, y: r.i16() / 100, z: r.i16() / 100, hay: true }); }
+	return u;
+}
+
 // ── La foto ───────────────────────────────────────────────────────────────────────────────────────
-export interface Foto { t: number; queda: number; fin: boolean; ack: number; propio: ((j: Jugador) => void) | null; /** El carro en el que vas, completo. */ rueda: Rueda | null; carros: CarroVisto[]; ajenos: Ajeno[]; puntos: [number, number]; cosas: Pick<Cosa, 'x' | 'y' | 'z' | 'lleva' | 'tirada'>[]; zonas: Pick<Zona, 'va' | 'dueno' | 'hay'>[]; eventos: { t: number; e: Evento }[] }
+export interface Foto { t: number; queda: number; fin: boolean; ack: number; propio: ((j: Jugador) => void) | null; /** El carro en el que vas, completo. */ rueda: Rueda | null; carros: CarroVisto[]; ajenos: Ajeno[]; puntos: [number, number]; cosas: Pick<Cosa, 'x' | 'y' | 'z' | 'lleva' | 'tirada'>[]; zonas: Pick<Zona, 'va' | 'dueno' | 'hay'>[]; ultimo: UltimoVisto | null; eventos: { t: number; e: Evento }[] }
 /** Encabezado y estado propio van por persona; los demás y lo que pasó se escriben una sola vez para toda la sala. */
 export function escribirFoto(w: Escribe, t: number, queda: number, fin: boolean, ack: number, j: Jugador | null, comun: Uint8Array, carro?: Carro): Uint8Array<ArrayBuffer> {
 	w.vaciar();
@@ -236,6 +265,8 @@ export function escribirComun(w: Escribe, p: Partida, eventos: { t: number; e: E
 	for (const c of p.carros) escribirCarro(w, c);
 	w.u8(p.zonas.length);
 	for (const z of p.zonas) { w.i8(z.va * 120); w.u8((z.dueno + 1) | (Math.min(7, z.hay[0]) << 2) | (Math.min(7, z.hay[1]) << 5)); }
+	w.u8(p.ultimo ? 1 : 0);
+	if (p.ultimo) escribirUltimo(w, p, p.ultimo);
 	w.u16(eventos.length);
 	for (const q of eventos) { w.u8(Math.min(255, t - q.t)); escribirEvento(w, q.e); }
 	return w.sacar();
@@ -252,8 +283,9 @@ export function leerFoto(r: Lee, carroDe: (id: number) => Carro | undefined = ()
 	for (let n = r.u8(); n > 0; n--) carros.push(leerCarro(r, carroDe));
 	const zonas: Foto['zonas'] = [];
 	for (let n = r.u8(); n > 0; n--) { const va = r.i8() / 120, b = r.u8(); zonas.push({ va, dueno: (b & 3) - 1, hay: [(b >> 2) & 7, b >> 5] }); }
+	const ultimo = r.u8() ? leerUltimo(r) : null;
 	for (let n = r.u16(); n > 0; n--) { const d = r.u8(); eventos.push({ t: t - d, e: leerEvento(r) }); }
-	return { t, queda, fin: !!(b & 1), ack, propio, rueda, ajenos, puntos, cosas, carros, zonas, eventos };
+	return { t, queda, fin: !!(b & 1), ack, propio, rueda, ajenos, puntos, cosas, carros, zonas, ultimo, eventos };
 }
 
 // ── Avisos en JSON ────────────────────────────────────────────────────────────────────────────────

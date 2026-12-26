@@ -160,6 +160,11 @@ export class Linea {
 		p.queda = f.queda;
 		p.puntos = f.puntos;
 		f.zonas.forEach((q, i) => { if (p.zonas[i]) Object.assign(p.zonas[i], q); });
+		if (p.ultimo && f.ultimo) {
+			const { hay, sueltos, ...q } = f.ultimo, u = p.ultimo;
+			Object.assign(u, q);
+			if (hay) { hay.forEach((h, i) => { if (u.botin[i]) u.botin[i].hay = h; }); u.botin.length = u.fijos; u.botin.push(...sueltos); }
+		}
 		if (p.horda) p.horda.oleada = f.puntos[0];
 		for (const a of f.ajenos) { const j = p.jugadores.find((q) => q.id === a.id); if (j) { j.bajas = a.bajas; j.muertes = a.muertes; } }
 		for (const q of f.eventos) this.repartir(q);
@@ -214,7 +219,7 @@ export class Linea {
 		}
 		if ((e.tipo === 'golpe' || e.tipo === 'baja') && (e.de === yo || e.a === yo)) { if (e.tipo === 'baja' && e.a !== yo) this.muertos.set(e.a, q.t); this.ya.push(e); return; }
 		if (e.tipo === 'carro' && (e.id === yo || (this.yo?.en && e.carro === this.yo.en))) { this.ya.push(e); return; }
-		if (e.tipo === 'aparece' && e.id === yo) { this.ya.push(e); return; }
+		if ((e.tipo === 'aparece' || e.tipo === 'toma' || e.tipo === 'moja') && e.id === yo) { this.ya.push(e); return; }
 		if (e.tipo === 'fin') { this.ya.push(e); return; }
 		this.espera.push(q);
 		// Con la pestaña escondida nadie los ve: no hace falta guardarlos todos.
@@ -268,6 +273,7 @@ export class Linea {
 			if (q.tipo === 'cohete' && q.de !== yo?.id) p.cohetes.push({ id: q.id, de: q.de, x: q.x, y: q.y, z: q.z, vx: q.vx, vy: q.vy, vz: q.vz, vida: q.que === 'granada' ? GRANADA.mecha : 4, que: q.que, sigue: q.sigue }); else if (q.tipo === 'cohete' && q.sigue) { const c = p.cohetes.find((o) => o.id === q.id); if (c) c.sigue = q.sigue; }
 			if (q.tipo === 'explosion') p.cohetes = p.cohetes.filter((c) => c.id !== q.cohete);
 			if (q.tipo === 'baja' && q.arma !== 'agua') { const a = p.jugadores.find((j) => j.id === q.a); if (a) p.caidos.push({ id: a.id, x: a.x, y: Math.max(a.y - 6, p.mundo.piso(a.x, a.y + 0.1, a.z)), z: a.z, de: q.de, t: 0 }); }
+			if (q.tipo === 'toma') { const b = p.ultimo?.botin.find((o) => o.id === q.n); if (b) b.hay = false; }
 			if (q.tipo === 'fin') { p.fin = true; this.avisos.termina(); }
 		}
 	}

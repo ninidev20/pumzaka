@@ -20,7 +20,7 @@ export class Cuaderno {
 			case 'baja': {
 				if (e.de !== this.id || e.a === this.id) break;
 				r.bajas++; if (e.cabeza) r.cabezas++; if (e.lejos >= 28) r.lejos++;
-				if (e.arma !== 'agua' && e.arma !== 'zarpa') r.con[e.arma] = (r.con[e.arma] ?? 0) + 1;
+				if (e.arma !== 'agua' && e.arma !== 'aguacero' && e.arma !== 'zarpa') r.con[e.arma] = (r.con[e.arma] ?? 0) + 1;
 				if (p.jugadores.find((j) => j.id === e.a)?.zombi === 4) r.jefes++;
 				break;
 			}
@@ -34,6 +34,8 @@ export class Cuaderno {
 		r.segundos = Math.round((p.t - this.desde) / 60);
 		r.termina = p.fin;
 		if (p.zonas.length && yo) r.capturas = yo.tomas;
+		// En Último en pie tu partida acaba cuando caes: lo que cuenta es en qué lugar quedaste.
+		if (p.ultimo && yo) { r.termina = p.fin || !yo.vivo; r.puesto = yo.vivo ? 1 : yo.lugar; r.gana = r.termina && r.puesto === 1; return r; }
 		if (p.fin && yo && !p.horda) {
 			if (yo.equipo >= 0) { r.gana = p.puntos[yo.equipo] > p.puntos[1 - yo.equipo]; r.puesto = r.gana ? 1 : 2; }
 			else { r.puesto = tabla(p).findIndex((j) => j.id === this.id) + 1; r.gana = r.puesto === 1; }
@@ -45,9 +47,9 @@ export class Cuaderno {
 /** Lo que deja una partida, con un tope para que ninguna valga por diez. */
 export function xpDe(r: Resumen): number {
 	const hizo = r.bajas + r.capturas + r.oleadas;
-	if (!hizo) return r.termina ? 20 : 0;
+	if (!hizo && r.modo !== 'ultimo' && r.modo !== 'duos') return r.termina ? 20 : 0;
 	const pelea = r.modo === 'zombis' ? r.bajas * 2 + r.cabezas + r.oleadas * 25 + r.jefes * 60 : r.bajas * 10 + r.cabezas * 3 + r.capturas * (r.modo === 'territorios' ? 18 : 40);
-	const final = !r.termina ? 0 : 20 + (r.modo === 'zombis' ? 0 : r.gana ? 60 : r.modo === 'todos' && r.puesto <= 3 ? 30 : 0);
+	const final = !r.termina ? 0 : 20 + (r.modo === 'zombis' ? 0 : r.gana ? 60 : r.modo === 'todos' && r.puesto <= 3 ? 30 : 0) + (r.modo === 'ultimo' ? Math.max(0, 24 - r.puesto) * 4 : r.modo === 'duos' ? Math.max(0, 12 - r.puesto) * 8 : 0);
 	return Math.min(600, Math.round(pelea + final + Math.min(12, r.segundos / 60) * 10));
 }
 

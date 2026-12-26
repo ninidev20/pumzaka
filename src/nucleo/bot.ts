@@ -4,6 +4,7 @@ import { Azar } from './azar';
 import { aLaMano, bando, carroDe, guardado, hasta, tipoDe, type Carro } from './carros';
 import { ARMAS, GRANADA, type TipoArma } from './datos';
 import { cargaDe, enCasa } from './objetivos';
+import { cambio, CIELO, seco, sirve, valor, type Botin } from './ultimo';
 import { dentro, segura } from './zonas';
 import type { Caminos } from './caminos';
 import { Volante } from './volante';
@@ -67,10 +68,11 @@ export class Bot {
 		if (!this.estabaVivo) {
 			this.estabaVivo = true;
 			this.giro = j.giro; this.alza = 0; this.ruta = []; this.meta = -1; this.blanco = 0; this.bailara = 0;
-			this.antoja = 0; this.insiste = p.carros.length && z.n() < 0.8 ? (p.zonas.length ? 24 : 16) : 0;
+			this.cayendo = null; this.espera = 0; this.antoja = 0; this.insiste = p.carros.length && !p.ultimo && z.n() < 0.8 ? (p.zonas.length ? 24 : 16) : 0;
 			this.antes = { x: j.x, z: j.z };
 		}
 		if (j.en && this.volante.decidir(p, c, j, e, this.nivel.tiembla)) { this.giro = e.giro; this.alza = e.alza; this.blanco = 0; return e; }
+		if (j.aire && p.ultimo) return this.bajar(p, j, e);
 		const ojos = j.y + altoOjos(j);
 		// Mirar alrededor se hace cada tantos tics y repartido: con muchos bots no se juntan en el mismo.
 		if ((p.t + this.piensa) % 8 === 0) this.buscar(p, j, ojos);
@@ -98,7 +100,7 @@ export class Bot {
 			return e;
 		}
 		if (!j.en) this.andar(p, c, j, e, o, ve, d);
-		if (p.carros.length && !j.en) this.antojarse(p, j, e, dt);
+		if (p.carros.length && !j.en && !p.ultimo) this.antojarse(p, j, e, dt);
 
 		// Adónde mira.
 		let g: number, a: number;
@@ -153,6 +155,7 @@ export class Bot {
 			}
 		}
 		if (ve) this.bombas = 0;
+		if (p.ultimo && p.t % 20 === this.piensa) { const q = cambio(p, j); if (q && valor(q.arma) > valor(j.armas[j.arma]) + 0.6 && !(o && ve)) e.usar = true; }
 		if (p.horda && p.t % 20 === this.piensa) { const s = puestoCerca(p, j); if (s && this.antojo(p, j) === s) e.usar = true; }
 		return e;
 	}
@@ -193,9 +196,10 @@ export class Bot {
 	private buscar(p: Partida, j: Jugador, ojos: number) {
 		let mejor = 0, nota = 0;
 		for (const o of p.jugadores) {
-			if (o === j || !o.vivo || !enemigos(j, o)) continue;
+			if (o === j || !o.vivo || o.aire || !enemigos(j, o)) continue;
 			const dx = o.x - j.x, dy = o.y - j.y, dz = o.z - j.z, d = Math.hypot(dx, dy, dz);
-			if (d > this.nivel.vista) continue;
+			// En Último en pie nadie anda buscando bronca desde el principio: se pelea con quien se cruza.
+			if (d > (p.ultimo ? Math.min(this.nivel.vista, j.armas.length < 2 ? 9 : 14 + p.ultimo.fase * 7) : this.nivel.vista) && !(j.ultimo === o.id && j.sano < 2)) continue;
 			const cara = (-Math.sin(this.giro) * dx - Math.cos(this.giro) * dz) / (Math.hypot(dx, dz) || 1);
 			const leDio = j.ultimo === o.id && j.sano < 1.2;
 			if (cara < 0.35 && !leDio && !(d < 5)) continue;
@@ -209,6 +213,8 @@ export class Bot {
 
 	private andar(p: Partida, c: Caminos, j: Jugador, e: Entrada, o: Jugador | undefined, ve: boolean, d: number) {
 		const z = this.azar, dt = 1 / 60;
+		// Escondido un rato, mirando a los lados: se acaba si ve a alguien, si le dan o si se moja.
+		if (this.espera > 0) { this.espera -= dt; this.atasco = 0; if (!o && j.sano > 1 && seco(p.ultimo!, j.x, j.z)) return; this.espera = 0; this.ruta = []; }
 		if (Math.hypot(j.x - this.antes.x, j.z - this.antes.z) > 0.6) { this.antes = { x: j.x, z: j.z }; this.atasco = 0; }
 		else this.atasco += dt;
 		if (this.ruta.length === 0 || this.atasco > 1.1) {
@@ -260,6 +266,46 @@ export class Bot {
 		return null;
 	}
 
+	/** Adónde quiere caer, y lo que anda buscando. */
+	private cayendo: Botin | null = null;
+	private espera = 0;
+	private bajar(p: Partida, j: Jugador, e: Entrada): Entrada {
+		const u = p.ultimo!, z = this.azar;
+		// A media bajada mira los paraguas de los demás y, si va a caer encima de alguien, cambia de sitio.
+		if (!this.cayendo || (j.y > 14 && p.t % 45 === this.piensa && p.jugadores.some((o) => o.vivo && enemigos(j, o) && Math.hypot(o.x - this.cayendo!.x, o.z - this.cayendo!.z) < 18))) {
+			const solo = (q: Botin) => !p.jugadores.some((o) => o.vivo && enemigos(j, o) && Math.hypot(o.x - q.x, o.z - q.z) < 18), l = u.botin.filter((q) => q.que === 'arma' && Math.hypot(q.x - j.x, q.z - j.z) < (this.cayendo ? j.y * 0.8 : 40) && solo(q));
+
+			this.cayendo = l.length ? z.de(l) : u.botin.reduce((m, q) => (Math.hypot(q.x - j.x, q.z - j.z) < Math.hypot(m.x - j.x, m.z - j.z) ? q : m));
+		}
+		const t = this.cayendo, dx = t.x - j.x, dz = t.z - j.z, d = Math.hypot(dx, dz);
+		this.giro = e.giro = d > 1 ? Math.atan2(-dx, -dz) : this.giro;
+		e.mz = Math.min(1, d / 3);
+		// Se deja caer y abre el paraguas cuando ya hace falta para llegar.
+		e.saltar = j.y - t.y < 9 + d * 0.75 || j.y > CIELO + 8;
+		return e;
+	}
+	/** Último en pie: primero no mojarse, después armarse, y si ya está listo, buscar pelea hacia el centro. */
+	private supervivencia(p: Partida, j: Jugador): { x: number; y: number; z: number } | null {
+		const u = p.ultimo!, z = this.azar, lejos = Math.hypot(j.x - u.mx, j.z - u.mz), apura = u.cierra || u.falta < 8 + lejos / 7;
+		if (!seco(u, j.x, j.z, 3) || (apura && lejos > Math.max(3, u.mr * 0.92))) { const a = Math.atan2(j.z - u.mz, j.x - u.mx) + z.entre(-0.45, 0.45), r = u.mr * (0.6 + z.n() * 0.28); return { x: u.mx + Math.cos(a) * r, y: p.mundo.piso(u.mx + Math.cos(a) * r, 2, u.mz + Math.sin(a) * r), z: u.mz + Math.sin(a) * r }; }
+		let m: Botin | null = null, nota = -Infinity;
+		const larga = j.armas.length > 1;
+		for (const q of u.botin) {
+			if (!q.hay || !sirve(j, q) || (q.que === 'arma' && j.armas.length >= 3) || !seco(u, q.x, q.z, 4)) continue;
+			const d = Math.hypot(q.x - j.x, (q.y - j.y) * 3, q.z - j.z), n = (q.que === 'arma' ? (larga ? 12 : 70) + valor(q.arma) * 2 : q.que === 'vida' ? (100 - j.vida) * 0.9 : q.que === 'escudo' ? 34 : 8) - d + z.n() * 8;
+			if (n > nota) { nota = n; m = q; }
+		}
+		if (m && nota > (larga ? 0 : -90)) return m;
+		const o = u.grupo > 1 ? p.jugadores.find((q) => q !== j && q.equipo === j.equipo && q.vivo) : undefined;
+		if (o && Math.hypot(o.x - j.x, o.z - j.z) > 14) return { x: o.x + z.entre(-4, 4), y: o.y, z: o.z + z.entre(-4, 4) };
+		if (u.fase > 2 && z.n() < 0.3) return null;
+		// Casi siempre se queda por donde está, escondido o buscando; no cruza la isla porque sí.
+		if (u.fase < 3 && z.n() < 0.8) { this.espera = z.entre(7, 18); return j; }
+		if (z.n() < 0.75) { const a = z.n() * Math.PI * 2, r = z.entre(6, 22), x = j.x + Math.cos(a) * r, w = j.z + Math.sin(a) * r; if (seco(u, x, w, 6)) return { x, y: p.mundo.piso(x, j.y + 1, w), z: w }; }
+		const a = z.n() * Math.PI * 2, r = Math.max(4, u.mr) * Math.sqrt(z.n()) * 0.9, x = u.mx + Math.cos(a) * r, w = u.mz + Math.sin(a) * r;
+		return { x, y: p.mundo.piso(x, 2, w), z: w };
+	}
+
 	private zona = -1;
 	/** Va a la zona que más conviene y se queda adentro hasta voltearla; algunos se quedan cuidando. */
 	private territorio(p: Partida, j: Jugador): { x: number; y: number; z: number } | null {
@@ -278,6 +324,7 @@ export class Bot {
 	/** Adónde ir por el objetivo del modo, o null para pelear por ahí. */
 	private mision(p: Partida, j: Jugador): { x: number; y: number; z: number } | null {
 		if (p.zonas.length) return this.territorio(p, j);
+		if (p.ultimo) return this.supervivencia(p, j);
 		const z = this.azar, mia = cargaDe(p, j), cerca = (q: { x: number; y: number; z: number }, r: number) => ({ x: q.x + z.entre(-r, r), y: q.y, z: q.z + z.entre(-r, r) });
 		if (p.reglas.cosa === 'bola') {
 			const b = p.cosas[0], d = p.jugadores.find((q) => q.id === b.lleva);
@@ -296,7 +343,7 @@ export class Bot {
 
 	/** A la bulla: donde suena o donde lo vio por última vez; si no, a cualquier parte. */
 	private elegir(p: Partida, c: Caminos, j: Jugador, o?: Jugador): number {
-		const z = this.azar, va = p.cosas.length || (p.zonas.length && !(this.antoja && this.insiste > 0)) ? this.mision(p, j) : this.antoja && this.insiste > 0 ? (p.carros.find((q) => q.id === this.antoja) ?? null) : p.horda ? this.compania(p, j) : null;
+		const z = this.azar, va = p.cosas.length || p.ultimo || (p.zonas.length && !(this.antoja && this.insiste > 0)) ? this.mision(p, j) : this.antoja && this.insiste > 0 ? (p.carros.find((q) => q.id === this.antoja) ?? null) : p.horda ? this.compania(p, j) : null;
 		if (va) return c.cercano(va.x, va.y, va.z);
 		if (o || this.perdido > 0) if (Math.hypot(this.donde.x - j.x, this.donde.z - j.z) > 3) return c.cercano(this.donde.x, this.donde.y, this.donde.z);
 		const vivos = p.jugadores.filter((q) => q !== j && q.vivo && enemigos(j, q));

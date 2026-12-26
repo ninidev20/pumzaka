@@ -102,7 +102,7 @@ const listo = (c: Carro): Omit<Carro, 'id' | 'clase' | 'nace'> => ({
 	turbo: 1, soplando: false, derrapa: false, vuelve: 0, solo: 0, ultimo: 0, sano: 99, toca: 0, choco: 0, pinta: 0, bocina: 0, movido: -1
 });
 export function ponerCarros(p: Partida) {
-	p.carros = p.reglas.carros ? (p.mundo.datos.lugares.carros ?? []).map((nace, i) => { const c = { id: i + 1, clase: nace.vende as ClaseCarro, nace } as Carro; return Object.assign(c, listo(c)); }) : [];
+	p.carros = p.reglas.carros ? (p.mundo.datos.lugares.carros ?? []).filter((q) => !p.reglas.solo || (p.reglas.solo.includes(q.vende as ClaseCarro) && Math.abs(q.x) < 60)).map((nace, i) => { const c = { id: i + 1, clase: nace.vende as ClaseCarro, nace } as Carro; return Object.assign(c, listo(c)); }) : [];
 }
 export const carroDe = (p: Partida, j: Jugador) => (j.en ? p.carros.find((c) => c.id === j.en) : undefined);
 /** Va metido adentro: ni se ve ni le entran las balas. */
