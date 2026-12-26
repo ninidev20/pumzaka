@@ -325,7 +325,7 @@ export class Juego {
 			if (d < cerca && this.p.mundo.ve(yo.x, oy, yo.z, j.x, j.y + j.alto * 0.66, j.z)) { cerca = d; mejor = { id: j.id, g, a }; }
 		}
 		if (mejor) {
-			c.freno = 0.5 + cerca * 3;
+			c.freno = 0.62 + cerca * 3;
 			if (this.seguido?.id === mejor.id) { const f = this.aparato === 'tactil' ? 0.42 : 0.34; c.giro += topar(giroCorto(mejor.g - this.seguido.g) * f, -0.05, 0.05); c.alza += topar((mejor.a - this.seguido.a) * f, -0.03, 0.03); }
 		}
 		this.seguido = mejor;

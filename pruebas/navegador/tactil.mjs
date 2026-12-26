@@ -26,7 +26,7 @@ for (const [nombre, w, h, ruta] of [['parado', 360, 780, '/'], ['acostado', 780,
 	console.log(`\n${nombre} ${w}×${h}: abrió en ${Math.round(await J(() => window.pumzaka.medida.listo))} ms, aparato ${await J(() => window.pumzaka.aparato)}`);
 	await f.tap('#jugar');
 	await f.waitForFunction(() => window.pumzaka.pantalla === 'jugando');
-	await J(() => { const j = window.pumzaka; j.yoP = () => j.p.jugadores[0]; window.__inmortal = setInterval(() => { const y = j.yoP(); y.vida = 100; y.protegido = y.protegido || 0; }, 30); for (const q of j.p.jugadores.slice(1)) { q.x = 0; } });
+	await J(() => { const j = window.pumzaka; j.yoP = () => j.p.jugadores[0]; window.__inmortal = setInterval(() => { const y = j.yoP(); y.vida = 100; y.protegido = 1; for (const q of j.p.jugadores.slice(1)) { q.vivo = false; q.vuelve = 9; } }, 8); });
 	await p.waitForTimeout(500);
 	if (nombre.startsWith('dice')) { await f.tap('canvas'); await p.waitForTimeout(200); }
 	prueba('salen los controles táctiles', await f.locator('.zona').count() === 1);
@@ -59,7 +59,9 @@ for (const [nombre, w, h, ruta] of [['parado', 360, 780, '/'], ['acostado', 780,
 	await arrastra(3, fx, fy, fx - 60, fy - 10);
 	const a4 = await est();
 	prueba('se apunta arrastrando el botón de disparar', Math.abs(a4.giro - a3.giro) > 0.05, `${(((a4.giro - a3.giro) * 180) / Math.PI).toFixed(0)}°`);
-	await p.screenshot({ path: `fotos/tactil-${nombre.replace(' ', '-')}.png` });
+	await p.screenshot({ path: `fotos/tactil-${nombre.replaceAll(' ', '-')}.png` });
+	// Copia chica en el registro, para verla sin bajar nada.
+	if (process.env.FOTOS_EN_REGISTRO) console.log(`FOTO ${nombre.replaceAll(' ', '-')} ${(await p.screenshot({ type: 'jpeg', quality: 45, scale: 'css' })).toString('base64')}`);
 	await quita(3); await quita(2); await quita(1);
 	await p.waitForTimeout(80);
 	const a5 = await est();
