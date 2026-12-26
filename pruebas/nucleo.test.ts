@@ -3,7 +3,9 @@ import { Bot, NIVELES } from '../src/nucleo/bot';
 import { Caminos } from '../src/nucleo/caminos';
 import { ARMAS, CUERPO, DT, MARCHA } from '../src/nucleo/datos';
 import { Mundo, type DatosMapa } from '../src/nucleo/mapa';
+import { MAPAS } from '../src/nucleo/mapas';
 import { patio } from '../src/nucleo/mapas/patio';
+import { ADORNOS } from '../src/motor/adornos';
 import { cuerpoNuevo, mover, type Pasos } from '../src/nucleo/movimiento';
 import { avanzar, crearPartida, meter, QUIETO, TODOS, type Entrada, type Partida } from '../src/nucleo/partida';
 
@@ -109,6 +111,26 @@ describe('disparar', () => {
 		expect(a.celebra).toBe(true);
 		correr(p, 30, () => ({ mz: 1 }));
 		expect(a.baile).toBe(0);
+	});
+});
+
+describe('los otros mapas', () => {
+	const altos: Record<string, [number, number, number][]> = { casco: [[-11, 3.2, -7.5], [1.5, 3.2, -9.5], [0, 0.8, 0], [3.4, 4.1, 0], [11, 3.2, 7.5]], selva: [[-20, 3.2, -15.5], [-22, 2.6, 12], [0, 2, 0], [0, -0.7, 0], [20, 3.2, 15.5]] };
+	for (const [id, l] of Object.entries(altos)) test(id, () => {
+		const m = new Mundo(MAPAS[id]()), c = new Caminos(m), a = m.datos.aparecer, s = c.alcanza(c.cercano(a[0].x, a[0].y, a[0].z));
+		for (const q of [...a, ...m.datos.lugares.bases, ...m.datos.lugares.bola]) {
+			expect(m.ocupado(q.x, q.y + 0.01, q.z, CUERPO.radio, CUERPO.alto)).toBe(false);
+			const n = c.cercano(q.x, q.y, q.z);
+			expect(s.has(n)).toBe(true);
+			expect(c.alcanza(n).size).toBe(s.size);
+		}
+		for (const [x, y, z] of l) { const n = c.cercano(x, y, z); expect(Math.abs(c.nodos[n].y - y)).toBeLessThan(0.3); expect(s.has(n)).toBe(true); }
+		// Justo para los dos lados: desde cada base se camina lo mismo a la bola.
+		const [b0, b1] = m.datos.lugares.bases.map((b) => c.ruta(c.cercano(b.x, b.y, b.z), c.cercano(0, m.datos.lugares.bola[0].y, 0)).length);
+		expect(Math.abs(b0 - b1)).toBeLessThan(4);
+	});
+	test('los adornos caben en una malla', () => {
+		for (const [id, a] of Object.entries(ADORNOS)) for (const f of [a.cerca(MAPAS[id]()), a.lejos()]) { expect(f.v.length / 12).toBeLessThan(65536); expect(f.i.length / 3).toBeLessThan(50000); }
 	});
 });
 

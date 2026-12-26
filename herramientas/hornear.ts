@@ -2,15 +2,26 @@
 // cambia un mapa (`bun run hornear`) y deja src/arte/luz-<mapa>.webp. Así el celular no calcula nada.
 import sharp from 'sharp';
 import { ANCHO_LUZ, caras, mezcla, type Cara } from '../src/motor/caras';
-import { cielo, SOL, TOPE_LUZ } from '../src/motor/cielo';
+import { AIRES, cielo, TOPE_LUZ } from '../src/motor/cielo';
 import { Azar } from '../src/nucleo/azar';
 import { Mundo, type Bloque } from '../src/nucleo/mapa';
 import { MAPAS } from '../src/nucleo/mapas';
+import { ARBOLES } from '../src/nucleo/mapas/selva';
 
+let AIRE = AIRES.patio;
 const RAYOS = Number(process.env.RAYOS ?? 72), REBOTES = 2;
+/** Las copas no chocan, pero sí dan sombra: elipses que dejan pasar algunos rayos. */
+const COPAS: Record<string, number[][]> = { selva: ARBOLES.flatMap(([x, z]) => [[x, 10.4, z, 5, 2.4], [-x, 10.4, -z, 5, 2.4]]) };
+const enCopa = (id: string, x: number, y: number, z: number, dx: number, dy: number, dz: number) => (COPAS[id] ?? []).some(([a, b, c, r, h]) => {
+	const e = r / h, oy = (y - b) * e, vy = dy * e, ox = x - a, oz = z - c, A = dx * dx + vy * vy + dz * dz, B = ox * dx + oy * vy + oz * dz, C = ox * ox + oy * oy + oz * oz - r * r;
+	return B < 0 && B * B > A * C;
+});
+/** Lo que rebota cada textura que ya trae su color. */
+const PROPIO: Partial<Record<string, number[]>> = { adoquin: [0.36, 0.19, 0.13], teja: [0.48, 0.14, 0.06], pasto: [0.13, 0.3, 0.06], hoja: [0.05, 0.16, 0.05], arena: [0.6, 0.44, 0.22], piedra: [0.33, 0.33, 0.24], tronco: [0.2, 0.12, 0.07], rio: [0.05, 0.22, 0.2], penca: [0.42, 0.28, 0.12] };
 const cuales = process.argv.slice(2);
 for (const [id, crear] of Object.entries(MAPAS)) {
 	if (cuales.length && !cuales.includes(id)) continue;
+	AIRE = AIRES[id];
 	const t0 = performance.now(), m = new Mundo(crear()), { caras: cs, alto } = caras(m);
 	const l = Math.hypot(...m.datos.sol), S = m.datos.sol.map((v) => v / l), z = new Azar(5), N = ANCHO_LUZ * alto;
 	const directa = new Float32Array(N * 3), suma = new Float32Array(N * 3);
@@ -18,7 +29,7 @@ for (const [id, crear] of Object.entries(MAPAS)) {
 	const porBloque = new Map<Bloque, Cara[]>();
 	for (const c of cs) porBloque.set(c.b, [...(porBloque.get(c.b) ?? []), c]);
 	const lineal = (t: number) => [16, 8, 0].map((s) => 0.62 * (((t >> s) & 255) / 255) ** 2.2);
-	const color = new Map(cs.map((c) => [c, c.tex === 'asfalto' ? [0.13, 0.125, 0.13] : c.tex.startsWith('bus') ? [0.5, 0.12, 0.08] : lineal(c.b.tinte)]));
+	const color = new Map(cs.map((c) => [c, c.tex === 'asfalto' ? [0.13, 0.125, 0.13] : PROPIO[c.tex] ? PROPIO[c.tex]! : c.tex.startsWith('bus') ? [0.5, 0.12, 0.08] : lineal(c.b.tinte)]));
 	const luzEn = (b: Bloque, x: number, y: number, w: number, nx: number, ny: number, nz: number, out: number[]) => {
 		out[0] = out[1] = out[2] = 0;
 		const c = porBloque.get(b)?.find((q) => q.n[0] * nx + q.n[1] * ny + q.n[2] * nz > 0.95);
@@ -45,9 +56,9 @@ for (const [id, crear] of Object.entries(MAPAS)) {
 		const n = 12;
 		for (let q = 0; q < n; q++) {
 			const dx = S[0] + z.entre(-0.022, 0.022), dy = S[1] + z.entre(-0.022, 0.022), dz = S[2] + z.entre(-0.022, 0.022), g = Math.hypot(dx, dy, dz);
-			if (!m.rayo(x, y, w, dx / g, dy / g, dz / g, 90)) v++;
+			if (!m.rayo(x, y, w, dx / g, dy / g, dz / g, 90)) v += enCopa(id, x + Math.sin(x * 5 + w * 3) * 0.5, y, w + Math.cos(w * 5 - x * 3) * 0.5, dx / g, dy / g, dz / g) ? 0.22 : 1;
 		}
-		for (let q = 0; q < 3; q++) directa[i * 3 + q] = (SOL[q] * k * v) / n;
+		for (let q = 0; q < 3; q++) directa[i * 3 + q] = (AIRE.sol[q] * k * v) / n;
 	});
 	const col = [0, 0, 0];
 	for (let r = 0; r <= REBOTES; r++) {
@@ -64,7 +75,7 @@ for (const [id, crear] of Object.entries(MAPAS)) {
 				const dx = tx * a + bx * b + nx * h, dy = ty * a + by * b + ny * h, dz = tz * a + bz * b + nz * h;
 				const t = m.rayo(x, y, w, dx, dy, dz, 60);
 				if (t) luzEn(t.b!, x + dx * t.d, y + dy * t.d, w + dz * t.d, t.nx, t.ny, t.nz, col);
-				else { const k = cielo(dx, Math.abs(dy), dz, S), e = dy < 0 ? 0.45 : 1.02; col[0] = k[0] * e; col[1] = k[1] * e; col[2] = k[2] * e; }
+				else { const k = cielo(dx, Math.abs(dy), dz, S, AIRE), e = dy < 0 ? 0.45 : 1.02; col[0] = k[0] * e; col[1] = k[1] * e; col[2] = k[2] * e; }
 				for (let k = 0; k < 3; k++) suma[i * 3 + k] += col[k] / RAYOS;
 			}
 		});

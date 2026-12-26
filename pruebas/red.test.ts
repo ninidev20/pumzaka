@@ -13,12 +13,12 @@ import { jugadorNuevo, QUIETO, type Entrada, type Evento } from '../src/nucleo/p
 import { Escribe, escribirEntradas, escribirEvento, escribirPropio, Lee, leerEntradas, leerEvento, leerPropio, redondear, resta16, type Orden } from '../src/red/cable';
 import { Linea, type Avisos } from '../src/red/linea';
 
-const mundo = new Mundo(MAPAS.patio()), caminos = new Caminos(mundo);
+const hechos = new Map<string, Caminos>(), caminosDe = (id: string) => { let c = hechos.get(id); if (!c) hechos.set(id, (c = new Caminos(new Mundo(MAPAS[id]())))); return c; };
 const nada = (): Avisos => ({ empieza() {}, termina() {}, estado() {}, frase() {}, gente() {}, corrige() {} });
 const MS = 1000 / 60;
 const armar = (ida: number, brinco = 0) => {
 	const z = new Azar(77), notas: { que: string; d: object }[] = [], casa = new Casa({ salas: 40 }, () => Math.floor(z.n() * 4294967296), (que, d) => notas.push({ que, d })), red = new RedFalsa(casa, ida, brinco);
-	const linea = (nombre: string, mas: object = {}, av: Partial<Avisos> = {}) => new Linea(red.conectar, { nombre, aspecto: 0, ...mas }, () => mundo, { ...nada(), ...av }, red.luego);
+	const linea = (nombre: string, mas: object = {}, av: Partial<Avisos> = {}) => new Linea(red.conectar, { nombre, aspecto: 0, ...mas }, (id) => caminosDe(id).mundo, { ...nada(), ...av }, red.luego);
 	const pasar = (tics: number, cada: (i: number) => void) => { for (let i = 0; i < tics; i++) { red.pasar(MS); casa.tic(); cada(i); } };
 	return { casa, red, linea, pasar, notas };
 };
@@ -59,9 +59,8 @@ describe('en línea', () => {
 			for (const s of casa.salas.values()) for (const j of s.p.jugadores) if (j.bot) j.protegido = 9, j.enfria = 9;
 			if (!lista(a)) return;
 			if (!yo) { yo = true; (bot as { id: number }).id = a.yo!.id; }
-			const e = bot.decidir(a.p, caminos);
+			const e = bot.decidir(a.p, caminosDe(a.p.mundo.datos.id));
 			e.disparar = false;
-			if (a.yo!.y < 0.2 && Math.abs(a.yo!.z) > 26) e.mz = 0;
 			a.tic(e);
 		});
 		console.log(ida, brinco, JSON.stringify(a.cuenta), 'visto atrás', (([...casa.salas.values()][0].p.t - a.visto) * MS).toFixed(0), 'ms');

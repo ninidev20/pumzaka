@@ -2,7 +2,7 @@
 // hornea la luz (antes de publicar) y quien dibuja (en el navegador), así que tiene que dar siempre lo mismo.
 import { altoRampa, type Bloque, type Mundo } from '../nucleo/mapa';
 
-export type Textura = 'asfalto' | 'concreto' | 'contLado' | 'contPunta' | 'contTecho' | 'metal' | 'madera' | 'busLado' | 'busFrente' | 'busCola' | 'busTecho' | 'busVidrio' | 'busTrompa' | 'lamina' | 'liso' | 'pasto' | 'arena' | 'ladrillo';
+export type Textura = 'asfalto' | 'concreto' | 'contLado' | 'contPunta' | 'contTecho' | 'metal' | 'madera' | 'busLado' | 'busFrente' | 'busCola' | 'busTecho' | 'busVidrio' | 'busTrompa' | 'lamina' | 'liso' | 'pasto' | 'arena' | 'ladrillo' | 'adoquin' | 'casa' | 'estuco' | 'teja' | 'tela' | 'piedra' | 'tronco' | 'rio' | 'hoja' | 'penca';
 export interface Cara {
 	b: Bloque;
 	/** Esquinas: abajo-izquierda, abajo-derecha, arriba-derecha, arriba-izquierda, vista de frente. */
@@ -17,7 +17,7 @@ export interface Cara {
 }
 export const ANCHO_LUZ = 512;
 /** Metros que cubre una repetición de cada textura. */
-const TALLA: Partial<Record<Textura, number>> = { asfalto: 4, concreto: 2, metal: 2, madera: 1.3, lamina: 2, liso: 4, pasto: 4, arena: 4, ladrillo: 2 };
+const TALLA: Partial<Record<Textura, number>> = { asfalto: 4, concreto: 2, metal: 2, madera: 1.3, lamina: 2, liso: 4, pasto: 4, arena: 4, ladrillo: 2, adoquin: 3, estuco: 4, teja: 2, tela: 2, piedra: 3, tronco: 2, rio: 4, hoja: 3, penca: 2 };
 
 export function caras(m: Mundo, densidad = 1): { caras: Cara[]; alto: number } {
 	const [X0, Z0, X1, Z1] = m.datos.limites, r: Cara[] = [];
@@ -58,7 +58,8 @@ export function caras(m: Mundo, densidad = 1): { caras: Cara[]; alto: number } {
 			const U = dist(p[0], p[1]), V = i === 0 || i === 5 ? dist(p[1], p[2]) : alto;
 			const tex = textura(b, i, U, V), talla = TALLA[tex];
 			let uv: Cara['uv'];
-			if (!talla) uv = [[0, 0], [1, 0], [1, 1], [0, 1]];
+			if (tex === 'casa') { const v = Math.max(1, Math.round(U / 4)); uv = [[0, 0], [v, 0], [v, 1], [0, 1]]; }
+			else if (!talla) uv = [[0, 0], [1, 0], [1, 1], [0, 1]];
 			else if (tex === 'madera' && U < 1.5 && V < 1.5) uv = [[0, 0], [1, 0], [1, 1], [0, 1]];
 			else {
 				const f = (w: [number, number, number]): [number, number] => i === 0 || i === 5 ? [w[0] / talla, -w[2] / talla] : i < 3 ? [w[0] / talla, w[1] / talla] : [w[2] / talla, w[1] / talla];
@@ -87,6 +88,7 @@ function textura(b: Bloque, i: number, U: number, V: number): Textura {
 	switch (b.mat) {
 		case 'contenedor': return i === 0 || i === 5 ? 'contTecho' : V < 1 ? 'liso' : U > 3 ? 'contLado' : U > 1 ? 'contPunta' : 'liso';
 		case 'bus': return i === 0 ? 'busTecho' : i === 5 ? 'liso' : U > 3 ? 'busLado' : b.x0 > 4 ? (i === 3 ? 'busFrente' : 'busTrompa') : i === 3 ? 'busVidrio' : 'busCola';
+		case 'casa': return i === 0 || i === 5 ? 'teja' : V > 4 && U > 2 ? 'casa' : 'estuco';
 		case 'amarillo': return 'liso';
 		case 'techo': return 'contTecho';
 		case 'puerta': return 'contPunta';

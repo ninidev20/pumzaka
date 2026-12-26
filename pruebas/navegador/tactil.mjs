@@ -99,6 +99,12 @@ for (const [nombre, w, h, ruta] of [['parado', 360, 780, '/'], ['acostado', 780,
 	prueba('sigue en modo táctil', (await J(() => window.pumzaka.aparato)) === 'tactil' && (await f.locator('.zona').count()) === 1);
 	prueba('sin errores', errores.length === 0, errores.slice(0, 3).join(' | '));
 	console.log('cuadros por segundo sin tarjeta:', a7.fps);
+	if (nombre === 'acostado') for (const m of ['casco', 'selva']) {
+		await f.evaluate((id) => { const j = window.pumzaka; clearInterval(window.__inmortal); j.salir(); j.ajustes.mapa = id; j.ajustes.modo = 'equipos'; j.jugar(); }, m);
+		await p.waitForTimeout(1600);
+		prueba(`abre ${m}`, await J(() => window.pumzaka.pantalla === 'jugando' && window.pumzaka.p.mundo.datos.id) === m);
+		await foto(m);
+	}
 	await c.close();
 }
 await b.close();

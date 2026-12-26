@@ -6,13 +6,13 @@ import { type Causa, type Entrada, type Evento, type Jugador, type Partida } fro
 import type { Modo } from '../nucleo/reglas';
 
 /** Sube cada vez que cambia lo que viaja: una página vieja se entera y pide recargar. */
-export const VERSION = 2;
+export const VERSION = 3;
 /** Cada cuántos tics sale una foto de la partida. */
 export const CADA = 2;
 export const TIPO = { entradas: 1, foto: 2, eco: 3 } as const;
 
 const TIPOS = Object.keys(ARMAS) as TipoArma[];
-const MATES = ['', 'asfalto', 'concreto', 'contenedor', 'puerta', 'metal', 'madera', 'bus', 'lamina', 'techo', 'amarillo', 'agua', 'liso', 'invisible', 'pasto', 'arena', 'ladrillo'];
+const MATES = ['', 'asfalto', 'concreto', 'contenedor', 'puerta', 'metal', 'madera', 'bus', 'lamina', 'techo', 'amarillo', 'agua', 'liso', 'invisible', 'pasto', 'arena', 'ladrillo', 'adoquin', 'casa', 'estuco', 'teja', 'tela', 'piedra', 'tronco', 'rio', 'hoja', 'penca'];
 const VUELTA = Math.PI * 2, K16 = 65536 / VUELTA, KA = 20000;
 
 export class Escribe {

@@ -130,7 +130,7 @@ const PINTAR = {
 		return l;
 	},
 	pasto() {
-		const l = new Lienzo(64, 64, [98, 152, 66]), z = new Azar(12);
+		const l = new Lienzo(64, 64, [84, 134, 60]), z = new Azar(12);
 		for (let i = 0; i < 1500; i++) l.luz(z.entero(64), z.entero(64), 1, 1 + z.entero(2), z.entre(0.82, 1.2));
 		manchas(l, z, 14, 6, 0.93);
 		return l;
@@ -139,6 +139,78 @@ const PINTAR = {
 		const l = new Lienzo(64, 64, [232, 204, 150]), z = new Azar(13);
 		for (let i = 0; i < 1000; i++) l.luz(z.entero(64), z.entero(64), 1, 1, z.entre(0.93, 1.05));
 		for (let y = 0; y < 64; y += 8) for (let x = 0; x < 64; x++) l.luz(x, (y + Math.round(Math.sin((x / 64) * Math.PI * 4) * 1.5) + 64) % 64, 1, 1, 0.94);
+		return l;
+	},
+	// Ladrillo de calle, puesto en espiga y gastado por el centro.
+	adoquin() {
+		const l = new Lienzo(64, 64, [112, 92, 88]), z = new Azar(41);
+		for (let y = 0; y < 64; y += 4) for (let x = 0; x < 64; x += 8) { const k = z.entre(0.84, 1.12), o = (y / 4) % 2 ? 4 : 0, r = z.n() < 0.22 ? [178, 150, 134] : [186, 122, 98]; l.caja(x + o, y, 7, 3, [r[0] * k, r[1] * k, r[2] * k]); l.luz(x + o, y + 2, 7, 1, 1.1); l.luz(x + o, y, 7, 1, 0.9); }
+		manchas(l, z, 9, 6, 0.93);
+		return l;
+	},
+	estuco() {
+		const l = new Lienzo(64, 64, gris(232)), z = new Azar(42);
+		for (let i = 0; i < 420; i++) l.luz(z.entero(64), z.entero(64), 1, 1, z.entre(0.96, 1.04));
+		manchas(l, z, 9, 5, 0.965);
+		for (let i = 0; i < 3; i++) { const x = z.entero(64), y = z.entero(64), n = 5 + z.entero(6); for (let q = 0; q < n; q++) l.luz(x + (q >> 1), (y + q) % 64, 1, 1, 0.82); }
+		return l;
+	},
+	// Fachada de casa vieja: puerta y ventana abajo, dos puertas al balcón arriba. La pared toma el color del bloque; lo demás no.
+	casa() {
+		const l = new Lienzo(80, 128, gris(234)), z = new Azar(43), bl: RGB = [250, 240, 220], so: RGB = [196, 178, 160], ve: RGB = [38, 104, 92], os: RGB = [30, 34, 48], ma: RGB = [126, 74, 46];
+		for (let i = 0; i < 700; i++) l.luz(z.entero(80), z.entero(128), 1, 1, z.entre(0.96, 1.04));
+		manchas(l, z, 9, 5, 0.96);
+		const hoja = (x: number, y: number, w: number, h: number, c: RGB) => { l.caja(x, y, w, h, c, 0); for (let q = 1; q < h - 1; q += 2) l.luz(x + 1, y + q, w - 2, 1, 0.76); l.luz(x + w - 1, y, 1, h, 0.66); l.luz(x, y, 1, h, 1.25); };
+		const marco = (x: number, y: number, w: number, h: number) => { l.caja(x - 2, y, w + 4, h + 3, bl, 0); l.caja(x + w + 2, y, 1, h + 3, so, 0); l.caja(x - 3, y + h + 3, w + 7, 2, bl, 0); l.caja(x - 3, y + h + 2, w + 7, 1, so, 0); l.caja(x, y, w, h, os, 0); };
+		l.caja(0, 0, 80, 7, [150, 128, 116], 0); l.caja(0, 6, 80, 1, [196, 174, 156], 0);
+		marco(9, 7, 20, 36); hoja(9, 7, 10, 36, ma); hoja(19, 7, 10, 36, ma); l.caja(17, 22, 1, 3, [240, 200, 90], 0); l.caja(20, 22, 1, 3, [240, 200, 90], 0);
+		marco(49, 18, 20, 23); hoja(49, 18, 7, 23, ve); hoja(62, 18, 7, 23, ve); for (let q = 0; q < 6; q++) l.caja(57 + (q >> 1), 21 + q * 2, 1, 2, [120, 150, 180], 0); l.caja(46, 15, 27, 3, bl, 0); l.caja(46, 14, 27, 1, so, 0);
+		l.caja(0, 58, 80, 4, bl, 0); l.caja(0, 57, 80, 1, so, 0); l.caja(0, 61, 80, 1, [255, 252, 240], 0);
+		for (const x of [9, 49]) { marco(x, 64, 20, 38); hoja(x, 64, 8, 38, ve); hoja(x + 12, 64, 8, 38, ve); for (let q = 0; q < 34; q++) if (q % 8 !== 7) l.px(x + 9 + (q % 3 ? 0 : 1), 66 + q, [92, 112, 150], 0); }
+		l.caja(0, 120, 80, 8, bl, 0); l.caja(0, 119, 80, 1, so, 0); for (let x = 1; x < 80; x += 5) l.caja(x, 121, 3, 3, so, 0); l.caja(0, 127, 80, 1, so, 0);
+		return l;
+	},
+	teja() {
+		const l = new Lienzo(32, 32, [206, 104, 66]), z = new Azar(44);
+		for (let y = 0; y < 32; y += 8) for (let x = 0; x < 32; x += 8) { const k = z.entre(0.86, 1.12); for (let q = 0; q < 8; q++) l.luz(x + q, y, 1, 8, k * [0.62, 0.86, 1.06, 1.2, 1.16, 1.02, 0.86, 0.66][q]); l.luz(x, y, 8, 1, 0.6); l.luz(x + 2, y + 1, 4, 1, 1.18); }
+		return l;
+	},
+	tela() {
+		const l = new Lienzo(32, 32, gris(238));
+		for (let x = 0; x < 32; x++) if (x % 8 > 3) l.caja(x, 0, 1, 32, [252, 244, 226], 0);
+		for (let y = 0; y < 32; y += 16) l.luz(0, y, 32, 1, 0.86);
+		return l;
+	},
+	piedra() {
+		const l = new Lienzo(64, 64, [92, 96, 84]), z = new Azar(45);
+		for (let y = 0; y < 64; y += 16) for (let x = 0; x < 64; x += 21) { const k = z.entre(0.86, 1.1), o = (y / 16) % 2 ? 10 : 0, w = x === 42 ? 21 : 20; l.caja(x + o, y + 1, w, 14, [184 * k, 180 * k, 160 * k]); l.luz(x + o, y + 14, w, 1, 1.12); l.luz(x + o, y + 1, w, 1, 0.82); l.luz(x + o + w - 1, y + 1, 1, 14, 0.86); }
+		for (let i = 0; i < 900; i++) l.luz(z.entero(64), z.entero(64), 1, 1, z.entre(0.9, 1.08));
+		// Musgo en las juntas.
+		for (let i = 0; i < 26; i++) { const x = z.entero(64), y = z.entero(4) * 16, n = 2 + z.entero(6); for (let q = 0; q < n; q++) for (let k = 0; k < 1 + z.entero(4); k++) l.px(x + q, y - 1 - k + 64 & 63, k ? [98, 132, 62] : [124, 160, 74]); }
+		return l;
+	},
+	tronco() {
+		const l = new Lienzo(32, 32, [140, 102, 72]), z = new Azar(46);
+		for (let x = 0; x < 32; x++) { const k = [1.12, 1, 0.8, 0.62, 0.9, 1.06, 0.94, 0.72][(x + (x >> 3)) % 8]; for (let y = 0; y < 32; y++) l.luz(x + (y % 16 > 9 ? 1 : 0), y, 1, 1, k); }
+		for (let i = 0; i < 26; i++) l.luz(z.entero(32), z.entero(32), 1, 2 + z.entero(4), z.entre(0.78, 1.16));
+		for (let i = 0; i < 9; i++) l.caja(z.entero(32), z.entero(30), 2, 1, [104, 134, 66]);
+		return l;
+	},
+	rio() {
+		const l = new Lienzo(64, 64, [52, 132, 128]), z = new Azar(47);
+		manchas(l, z, 12, 7, 0.9);
+		for (let i = 0; i < 46; i++) { const x = z.entero(64), y = z.entero(64), n = 3 + z.entero(8); l.caja(x, y, n, 1, i % 5 ? [92, 172, 160] : [196, 236, 222]); if (y > 0) l.luz(x + 1, y - 1, n, 1, 0.84); }
+		return l;
+	},
+	hoja() {
+		const l = new Lienzo(64, 64, [38, 74, 40]), z = new Azar(48);
+		for (let i = 0; i < 230; i++) { const x = z.entero(64), y = z.entero(64), k = 0.55 + (i / 230) * 0.6, c: RGB = z.n() < 0.18 ? [150 * k, 176 * k, 62 * k] : [70 * k, 142 * k, 62 * k]; for (const [a, b] of [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [3, 1], [1, 2], [2, 2]]) l.px(x + a, (y + b) & 63, c); l.px(x + 1, (y + 2) & 63, [c[0] * 1.25, c[1] * 1.2, c[2] * 1.1]); }
+		return l;
+	},
+	penca() {
+		const l = new Lienzo(32, 32, [196, 160, 96]), z = new Azar(49);
+		for (let y = 0; y < 32; y += 8) { l.luz(0, y, 32, 2, 0.6); l.luz(0, y + 7, 32, 1, 1.14); }
+		for (let i = 0; i < 90; i++) l.luz(z.entero(32), z.entero(4) * 8 + 1, 1, 3 + z.entero(5), z.entre(0.7, 1.22));
 		return l;
 	},
 	liso() {

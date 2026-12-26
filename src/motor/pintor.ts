@@ -1,7 +1,7 @@
 // Dibuja una escena con WebGL 1 puro. No sabe de reglas: recibe mallas, huesos, chispas y luces.
 import type { Mundo } from '../nucleo/mapa';
 import { ANCHO_LUZ, caras, type Cara } from './caras';
-import { CIELO_GLSL, SOL, TOPE_LUZ } from './cielo';
+import { AIRES, aLista, CIELO_GLSL, TOPE_LUZ } from './cielo';
 import type { Forma } from './forma';
 import { lente, por, uno, vista } from './mates';
 import { calcomanias, pintar, type Lienzo, type NombreTextura } from './pixeles';
@@ -59,7 +59,7 @@ vec3 puntual(vec3 p,vec3 n){vec3 s=vec3(0.);for(int i=0;i<3;i++){vec3 d=uL[i].xy
 vec3 sale(vec3 c,vec3 p){
 	vec3 d=p-uOjo;float l=length(d);
 	vec3 niebla=cielo(normalize(vec3(d.x,max(d.y,0.)*.4+.02*l,d.z)),uSol)*.8;
-	c=mix(c,niebla,(1.-exp(-l*.003))*.8);
+	c=mix(c,niebla,(1.-exp(-l*uNiebla))*.8);
 	c*=.82;c=clamp(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),0.,1.);
 	c=pow(c,vec3(.4545));
 	float g=dot(c,vec3(.3,.6,.1));return mix(c,vec3(g*1.02,g*.93,g*.98),uGris);
@@ -87,8 +87,8 @@ uniform vec4 uA;uniform vec3 uBorde;uniform float uFijo;varying vec3 vP,vN,vC,vO
 void main(){
 	vec3 n=normalize(vN),v=normalize(uFijo>.5?-vP:uOjo-vP);
 	float d=max(0.,dot(n,uSol)),h=n.y*.5+.5,f=pow(1.-max(0.,dot(n,v)),4.);
-	vec3 amb=mix(vec3(.4,.3,.27),vec3(.56,.62,.86),h)*(.4+.6*uA.y);
-	vec3 l=vec3(${SOL.join(',')})*.74*d*uA.x+amb;
+	vec3 amb=mix(uAire[7],uAire[8],h)*(.4+.6*uA.y);
+	vec3 l=uAire[4]*.74*d*uA.x+amb;
 	float s=pow(max(0.,dot(n,normalize(uSol+v))),36.)*uA.x;
 	vec3 c=vC*(l+(uFijo>.5?vec3(0.):puntual(vP,n))+(uFijo>.5?uLc[0]*.5:vec3(0.)))+vec3(1.,.8,.55)*s*.12+uBorde*f*(.35+.65*uA.y);
 	c=mix(c,vC*3.2,vE);c=mix(c,vec3(3.),uA.z);
@@ -105,17 +105,17 @@ void main(){
 	if(d.y>-.002){
 		c=cielo(d,uSol);
 		vec2 q=d.xz/(d.y+.12);float n=nu(q*1.1+uTm*.006),m=smoothstep(.5,.78,n)*smoothstep(.0,.16,d.y);
-		vec3 cl=mix(vec3(.78,.56,.72),vec3(2.1,1.25,.75),smoothstep(.35,1.,k*.6+.4*smoothstep(.45,.8,nu(q*1.1+uSol.xz*.16+uTm*.006)-n+.62)));
+		vec3 cl=mix(uAire[5],uAire[6],smoothstep(.35,1.,k*.6+.4*smoothstep(.45,.8,nu(q*1.1+uSol.xz*.16+uTm*.006)-n+.62)));
 		c=mix(c,cl,m*.72);
-		c+=vec3(3.,1.9,.9)*smoothstep(.9988,.9993,k)*3.+vec3(1.4,.8,.35)*pow(k,240.);
+		c+=uAire[4]*smoothstep(.9988,.9993,k)*2.6+uAire[4]*vec3(.41,.35,.26)*pow(k,240.);
 	}else{
 		// Agua: refleja el cielo y rompe el sol en destellos cuadrados.
 		vec2 w=d.xz/-d.y*(uOjo.y+1.7)+uOjo.xz;float l=length(w-uOjo.xz);
 		vec2 e=floor(w*2.2)/2.2;float o=ru(e*.55+uTm*.55)+ru(e*vec2(.9,.4)-uTm*.4)-1.;
 		vec3 r=normalize(vec3(d.x+o*.16,-d.y+.035,d.z+o*.12));
-		c=mix(vec3(.05,.2,.27),cielo(r,uSol)*.78,.35+.65*pow(1.-min(1.,-d.y),4.));
-		c+=vec3(2.6,1.5,.7)*pow(max(0.,dot(r,uSol)),90.)*step(.12,o)*exp(-l*.002);
-		c=mix(c,cielo(normalize(vec3(d.x,.03,d.z)),uSol)*.8,1.-exp(-l*.003));
+		c=mix(uAire[9],cielo(r,uSol)*.78,.35+.65*pow(1.-min(1.,-d.y),4.));
+		c+=uAire[4]*vec3(.76,.65,.52)*pow(max(0.,dot(r,uSol)),90.)*step(.12,o)*exp(-l*.002);
+		c=mix(c,cielo(normalize(vec3(d.x,.03,d.z)),uSol)*.8,1.-exp(-l*uNiebla));
 	}
 	c*=.82;c=clamp(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),0.,1.);c=pow(c,vec3(.4545));
 	float g=dot(c,vec3(.3,.6,.1));gl_FragColor=vec4(mix(c,vec3(g*1.02,g*.93,g*.98),uGris),1.);
@@ -129,7 +129,7 @@ export class Pintor {
 	readonly gl: WebGLRenderingContext;
 	private mundo: Prog; private cosa: Prog; private solida: Prog; private cielo: Prog; private chispa: Prog;
 	private tex = new Map<string, WebGLTexture>();
-	private mapa: { v: WebGLBuffer; i: WebGLBuffer; tramos: { tex: NombreTextura; de: number; n: number }[]; pega: { de: number; n: number }; luz: WebGLTexture; sol: number[]; alto: number } | null = null;
+	private mapa: { v: WebGLBuffer; i: WebGLBuffer; tramos: { tex: NombreTextura; de: number; n: number }[]; pega: { de: number; n: number }; luz: WebGLTexture; sol: number[]; alto: number; aire: Float32Array; niebla: number } | null = null;
 	private pantalla: WebGLBuffer; private bChispa: WebGLBuffer; private iChispa: WebGLBuffer;
 	private aniso: { TEXTURE_MAX_ANISOTROPY_EXT: number } | null;
 	fondo: Malla | null = null;
@@ -210,6 +210,8 @@ export class Pintor {
 		return { v: this.bufer(new Uint8Array(b)), i: this.indices(new Uint16Array(i)), n: i.length };
 	}
 
+	/** Al cambiar de mapa se devuelve la memoria de los adornos viejos. */
+	quitarAdornos() { for (const m of [this.fondo, this.extra]) if (m) { this.gl.deleteBuffer(m.v); this.gl.deleteBuffer(m.i); } this.fondo = this.extra = null; }
 	/** Arma el mapa. La luz llega después: mientras tanto se ve parejo y ya se puede jugar. */
 	ponerMapa(m: Mundo) {
 		const gl = this.gl, { caras: cs, alto } = caras(m), orden = [...cs].sort((a, b) => (a.tex < b.tex ? -1 : a.tex > b.tex ? 1 : 0));
@@ -235,11 +237,12 @@ export class Pintor {
 		});
 		pegas.forEach((c, k) => pon(c, orden.length + k, c.tinte));
 		if (!this.tex.has('pegas')) this.tex.set('pegas', this.textura(calcomanias().l));
+		if (this.mapa) { gl.deleteBuffer(this.mapa.v); gl.deleteBuffer(this.mapa.i); gl.deleteTexture(this.mapa.luz); }
 		const luz = gl.createTexture()!;
 		gl.bindTexture(gl.TEXTURE_2D, luz);
 		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array([140, 124, 122]));
 		const l = Math.hypot(...m.datos.sol);
-		this.mapa = { v: this.bufer(new Uint8Array(buf)), i: this.indices(idx), tramos, pega: { de: orden.length * 6, n: pegas.length * 6 }, luz, sol: m.datos.sol.map((v) => v / l), alto };
+		this.mapa = { v: this.bufer(new Uint8Array(buf)), i: this.indices(idx), tramos, aire: aLista(AIRES[m.datos.id] ?? AIRES.patio), niebla: (AIRES[m.datos.id] ?? AIRES.patio).niebla, pega: { de: orden.length * 6, n: pegas.length * 6 }, luz, sol: m.datos.sol.map((v) => v / l), alto };
 	}
 	ponerLuz(img: TexImageSource | { w: number; h: number; d: Uint8Array }) {
 		if (!this.mapa) return;
@@ -260,6 +263,8 @@ export class Pintor {
 		for (let i = 0; i < 3; i++) { const q = e.luces[i]; l.set(q ? [q.x, q.y, q.z, q.radio] : [0, -99, 0, 1], i * 4); if (q) k.set([q.r, q.g, q.b], i * 3); }
 		gl.uniform3f(p.u.uOjo, c.x, c.y, c.z);
 		gl.uniform3fv(p.u.uSol, sol);
+		gl.uniform3fv(p.u.uAire, this.mapa!.aire);
+		gl.uniform1f(p.u.uNiebla, this.mapa!.niebla);
 		if (p.u.uL) { gl.uniform4fv(p.u.uL, l); gl.uniform3fv(p.u.uLc, k); }
 		gl.uniform1f(p.u.uGris, e.gris);
 	}

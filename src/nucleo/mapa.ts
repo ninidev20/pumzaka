@@ -1,6 +1,6 @@
 // El mapa son bloques rectos y rampas. Con lo mismo se choca, se disparan rayos, caminan los bots y se
 // arma lo que se ve. X y Z son el piso, Y es hacia arriba, todo en metros.
-export type Material = 'asfalto' | 'concreto' | 'contenedor' | 'puerta' | 'metal' | 'madera' | 'bus' | 'lamina' | 'techo' | 'amarillo' | 'agua' | 'liso' | 'invisible' | 'pasto' | 'arena' | 'ladrillo';
+export type Material = 'asfalto' | 'concreto' | 'contenedor' | 'puerta' | 'metal' | 'madera' | 'bus' | 'lamina' | 'techo' | 'amarillo' | 'agua' | 'liso' | 'invisible' | 'pasto' | 'arena' | 'ladrillo' | 'adoquin' | 'casa' | 'estuco' | 'teja' | 'tela' | 'piedra' | 'tronco' | 'rio' | 'hoja' | 'penca';
 
 export interface Bloque {
 	x0: number; y0: number; z0: number;

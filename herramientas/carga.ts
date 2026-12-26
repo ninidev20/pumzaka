@@ -10,13 +10,14 @@ import { enchufar } from '../src/red/enchufe';
 const cuantos = Number(process.argv[2] ?? 64), segundos = Number(process.argv[3] ?? 25), puerto = 8799;
 const s = Bun.spawn(['bun', 'servidor/index.ts'], { env: { ...process.env, PUERTO: String(puerto), POR_IP: '999' }, stdout: 'ignore', stderr: 'inherit' });
 await Bun.sleep(900);
-const mundo = new Mundo(MAPAS.patio()), caminos = new Caminos(mundo), nada = { empieza() {}, termina() {}, estado() {}, frase() {}, gente() {}, corrige() {} };
-const l = Array.from({ length: cuantos }, (_, i) => ({ a: new Linea(enchufar(`ws://localhost:${puerto}/partida`), { nombre: 'Carga ' + i, aspecto: i % 8 }, () => mundo, nada), b: new Bot(0, NIVELES.normal, i) }));
+const hechos = new Map<string, Caminos>(), caminosDe = (id: string) => { let c = hechos.get(id); if (!c) hechos.set(id, (c = new Caminos(new Mundo(MAPAS[id]())))); return c; };
+const nada = { empieza() {}, termina() {}, estado() {}, frase() {}, gente() {}, corrige() {} };
+const l = Array.from({ length: cuantos }, (_, i) => ({ a: new Linea(enchufar(`ws://localhost:${puerto}/partida`), { nombre: 'Carga ' + i, aspecto: i % 8 }, (id) => caminosDe(id).mundo, nada), b: new Bot(0, NIVELES.normal, i) }));
 const cpu = () => { const f = require('node:fs').readFileSync(`/proc/${s.pid}/stat`, 'utf8').split(' '); return (Number(f[13]) + Number(f[14])) / 100; };
 let antes = performance.now(), debe = 0;
 const r = setInterval(() => {
 	const t = performance.now(); debe = Math.min(12, debe + (t - antes) * 0.06); antes = t;
-	while (debe >= 1) { debe--; for (const { a, b } of l) if (a.p && a.yo) { (b as { id: number }).id = a.yo.id; a.tic(a.estado === 'jugando' ? b.decidir(a.p, caminos) : null); } }
+	while (debe >= 1) { debe--; for (const { a, b } of l) if (a.p && a.yo) { (b as { id: number }).id = a.yo.id; a.tic(a.estado === 'jugando' ? b.decidir(a.p, caminosDe(a.p.mundo.datos.id)) : null); } }
 }, 8);
 await Bun.sleep(4000);
 const c0 = cpu(), t0 = performance.now();

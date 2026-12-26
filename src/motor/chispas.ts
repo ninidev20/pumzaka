@@ -54,7 +54,7 @@ export class Chispas {
 	}
 	choque(x: number, y: number, z: number, nx: number, ny: number, nz: number, mat: string, gordo: boolean) {
 		const metal = mat === 'contenedor' || mat === 'metal' || mat === 'bus' || mat === 'lamina' || mat === 'amarillo';
-		const [r, g, b] = mat === 'madera' ? [0.86, 0.62, 0.36] : metal ? [2, 1.4, 0.5] : [0.72, 0.68, 0.7];
+		const [r, g, b] = mat === 'madera' || mat === 'tronco' || mat === 'penca' ? [0.86, 0.62, 0.36] : mat === 'hoja' || mat === 'pasto' ? [0.3, 0.55, 0.2] : mat === 'rio' ? [0.7, 1.1, 1.2] : metal ? [2, 1.4, 0.5] : [0.72, 0.68, 0.7];
 		for (let i = this.tantas(gordo ? 12 : 5); i > 0; i--) this.una({ x, y, z, vx: nx * this.z.entre(1, 4.5) + this.lado(2.4), vy: ny * this.z.entre(1, 4) + this.lado(2) + 1, vz: nz * this.z.entre(1, 4.5) + this.lado(2.4), dura: this.z.entre(0.14, metal ? 0.34 : 0.5), s: S.cuadro, tam: this.z.entre(0.018, 0.045), r, g, b, suma: metal ? 1 : 0, cae: 14, piso: y - 3 });
 		this.una({ x: x + nx * 0.06, y: y + ny * 0.06, z: z + nz * 0.06, vx: nx * 0.8, vy: ny * 0.8 + 0.3, vz: nz * 0.8, dura: 0.3, s: S.humo, tam: gordo ? 0.18 : 0.08, crece: 0.55, r: 0.8, g: 0.76, b: 0.75, a: 0.36 });
 		this.marca(x, y, z, nx, ny, nz, gordo ? 0.14 : 0.085, S.hueco, 9);

@@ -1,0 +1,22 @@
+// ¿Es justo cada mapa? Diez partidas de bots por modo y se suman los puntos de cada lado (`bun run parejo`).
+import { Bot, NIVELES } from '../src/nucleo/bot';
+import { Caminos } from '../src/nucleo/caminos';
+import { mochila } from '../src/nucleo/datos';
+import { Mundo } from '../src/nucleo/mapa';
+import { MAPAS, mapasDe } from '../src/nucleo/mapas';
+import { avanzar, crearPartida, meter } from '../src/nucleo/partida';
+import { MODOS } from '../src/nucleo/reglas';
+
+const N = Number(process.env.PARTIDAS ?? 10);
+for (const modo of ['equipos', 'bandera', 'bola', 'swat'] as const) for (const id of mapasDe(modo)) {
+	const c = new Caminos(new Mundo(MAPAS[id]())), lados = [0, 0];
+	let t = 0;
+	for (let q = 0; q < N; q++) {
+		const p = crearPartida(c.mundo, MODOS[modo], 100 + q), z = p.azar;
+		const bots = Array.from({ length: 8 }, (_, i) => new Bot(meter(p, 'b' + i, true, i, mochila([z.de(['metralleta', 'rifle', 'escopeta'] as const), z.de(['sniper', 'bazuca'] as const), 'pistola'])).id, NIVELES.normal, 5 + i + q * 9));
+		while (!p.fin && p.t < 60 * 500) avanzar(p, new Map(bots.map((b) => [b.id, b.decidir(p, c)])));
+		lados[0] += p.puntos[0]; lados[1] += p.puntos[1]; t += p.t / 60;
+	}
+	const k = Math.max(...lados) / Math.max(1, Math.min(...lados));
+	console.log(`${modo.padEnd(8)} ${id.padEnd(6)} ${lados.join(' a ').padEnd(12)} ${Math.round(t / N)} s${k > 1.6 ? '   ← disparejo' : ''}`);
+}

@@ -8,7 +8,7 @@ import { cargaDe, enCasa } from '../nucleo/objetivos';
 import { MODOS } from '../nucleo/reglas';
 import { altoOjos, apertura, armaDe, avanzar, contraCuerpo, crearPartida, enemigos, meter, rumbo, tabla, TODOS, type Entrada, type Jugador, type Partida } from '../nucleo/partida';
 import { giroCorto, hacia, mezclar, topar } from '../motor/mates';
-import { detalles, lejania } from '../motor/modelos';
+import { ADORNOS } from '../motor/adornos';
 import { Pintor, type Camara } from '../motor/pintor';
 import { cargarAjustes, guardarAjustes, type Ajustes } from './ajustes';
 import { Ajuste, calidadInicial, ESCALAS, resolucion, TOPES } from './calidad';
@@ -18,9 +18,11 @@ import { despertar, dormir, oir, ponerVolumen, sonar, tamborera } from './sonido
 import { FRASES } from '../red/cable';
 import { enchufar, servidor } from '../red/enchufe';
 import { Linea } from '../red/linea';
+import luzCasco from '../arte/luz-casco.webp';
 import luzPatio from '../arte/luz-patio.webp';
+import luzSelva from '../arte/luz-selva.webp';
 
-const LUCES: Record<string, string> = { patio: luzPatio };
+const LUCES: Record<string, string> = { patio: luzPatio, casco: luzCasco, selva: luzSelva };
 export type Pantalla = 'cargando' | 'menu' | 'entrando' | 'jugando' | 'pausa' | 'fin' | 'error';
 export interface Fila { id: number; nombre: string; bajas: number; muertes: number; yo: boolean; aspecto: number; bot: boolean; equipo: number }
 /** Algo que se señala en pantalla aunque esté detrás de una pared. */
@@ -130,7 +132,8 @@ export class Juego {
 		img.onload = () => { if (this.mapa === id) this.pintor.ponerLuz(img); };
 		img.src = LUCES[id];
 		// La ciudad y los adornos llegan un instante después del primer cuadro.
-		setTimeout(() => { this.pintor.extra = this.pintor.malla(detalles()); this.pintor.fondo = this.pintor.malla(lejania()); }, 30);
+		this.pintor.quitarAdornos();
+		setTimeout(() => { if (this.mapa !== id) return; this.pintor.extra = this.pintor.malla(ADORNOS[id].cerca(m.datos)); this.pintor.fondo = this.pintor.malla(ADORNOS[id].lejos()); }, 30);
 	}
 
 	private caminosDe(id: string) { let c = this.mundos.get(id); if (!c) this.mundos.set(id, (c = new Caminos(new Mundo(MAPAS[id]())))); return c; }
