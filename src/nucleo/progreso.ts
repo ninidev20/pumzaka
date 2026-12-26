@@ -6,7 +6,7 @@ import { tabla, type Partida } from './partida';
 import type { Modo } from './reglas';
 
 /** Lo que alguien hizo en una partida. */
-export interface Resumen { modo: Modo; bajas: number; cabezas: number; lejos: number; con: Partial<Record<TipoArma | 'granada' | 'canon' | 'atropello', number>>; capturas: number; oleadas: number; jefes: number; baila: number; segundos: number; termina: boolean; gana: boolean; puesto: number }
+export interface Resumen { modo: Modo; bajas: number; cabezas: number; lejos: number; con: Partial<Record<TipoArma | 'granada' | 'canon' | 'atropello' | 'feria' | 'pelota', number>>; capturas: number; oleadas: number; jefes: number; baila: number; segundos: number; termina: boolean; gana: boolean; puesto: number }
 export const resumenVacio = (modo: Modo): Resumen => ({ modo, bajas: 0, cabezas: 0, lejos: 0, con: {}, capturas: 0, oleadas: 0, jefes: 0, baila: 0, segundos: 0, termina: false, gana: false, puesto: 0 });
 
 /** Va anotando lo que hace un jugador. Hay que darle a leer los eventos de cada tic. */
@@ -33,6 +33,7 @@ export class Cuaderno {
 		const yo = p.jugadores.find((j) => j.id === this.id), r = this.r;
 		r.segundos = Math.round((p.t - this.desde) / 60);
 		r.termina = p.fin;
+		if (p.zonas.length && yo) r.capturas = yo.tomas;
 		if (p.fin && yo && !p.horda) {
 			if (yo.equipo >= 0) { r.gana = p.puntos[yo.equipo] > p.puntos[1 - yo.equipo]; r.puesto = r.gana ? 1 : 2; }
 			else { r.puesto = tabla(p).findIndex((j) => j.id === this.id) + 1; r.gana = r.puesto === 1; }
@@ -45,7 +46,7 @@ export class Cuaderno {
 export function xpDe(r: Resumen): number {
 	const hizo = r.bajas + r.capturas + r.oleadas;
 	if (!hizo) return r.termina ? 20 : 0;
-	const pelea = r.modo === 'zombis' ? r.bajas * 2 + r.cabezas + r.oleadas * 25 + r.jefes * 60 : r.bajas * 10 + r.cabezas * 3 + r.capturas * 40;
+	const pelea = r.modo === 'zombis' ? r.bajas * 2 + r.cabezas + r.oleadas * 25 + r.jefes * 60 : r.bajas * 10 + r.cabezas * 3 + r.capturas * (r.modo === 'territorios' ? 18 : 40);
 	const final = !r.termina ? 0 : 20 + (r.modo === 'zombis' ? 0 : r.gana ? 60 : r.modo === 'todos' && r.puesto <= 3 ? 30 : 0);
 	return Math.min(600, Math.round(pelea + final + Math.min(12, r.segundos / 60) * 10));
 }
@@ -143,5 +144,5 @@ export function juntar(a: Progreso, b: Progreso): Progreso {
 /** Un resumen que llega de afuera, recortado a lo que cabe en una partida de verdad. */
 export function resumenDe(x: unknown, modo: Modo): Resumen {
 	const q = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>, n = (k: string, m: number) => Math.min(m, entero(q[k])), z = modo === 'zombis', con = (q.con && typeof q.con === 'object' ? q.con : {}) as Record<string, unknown>, bajas = n('bajas', z ? 1500 : 60);
-	return { modo, bajas, cabezas: Math.min(bajas, n('cabezas', 1500)), lejos: Math.min(bajas, n('lejos', 60)), con: Object.fromEntries([...TIPOS, 'granada', 'canon', 'atropello'].map((t) => [t, Math.min(bajas, entero(con[t]))])), capturas: n('capturas', 5), oleadas: z ? n('oleadas', 40) : 0, jefes: z ? n('jefes', 8) : 0, baila: n('baila', 20), segundos: n('segundos', 5400), termina: q.termina === true, gana: q.gana === true && q.termina === true && !z, puesto: Math.max(1, n('puesto', 8)) };
+	return { modo, bajas, cabezas: Math.min(bajas, n('cabezas', 1500)), lejos: Math.min(bajas, n('lejos', 60)), con: Object.fromEntries([...TIPOS, 'granada', 'canon', 'atropello', 'feria', 'pelota'].map((t) => [t, Math.min(bajas, entero(con[t]))])), capturas: n('capturas', modo === 'territorios' ? 25 : 5), oleadas: z ? n('oleadas', 40) : 0, jefes: z ? n('jefes', 8) : 0, baila: n('baila', 20), segundos: n('segundos', 5400), termina: q.termina === true, gana: q.gana === true && q.termina === true && !z, puesto: Math.max(1, n('puesto', 8)) };
 }

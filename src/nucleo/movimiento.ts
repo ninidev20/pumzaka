@@ -17,6 +17,8 @@ export interface Cuerpo {
 	pideSalto: number;
 	teniaSalto: boolean;
 	teniaAgacha: boolean;
+	/** Con el paraguas abierto: se abre solo si mantienes saltar en una caída larga. */
+	planea: boolean;
 }
 export interface Pasos {
 	/** Lados y adelante, de -1 a 1. */
@@ -25,7 +27,7 @@ export interface Pasos {
 	saltar: boolean;
 	agachar: boolean;
 }
-export const cuerpoNuevo = (): Cuerpo => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, suelo: true, alto: CUERPO.alto, barre: 0, descanso: 0, coyote: 0, pideSalto: 0, teniaSalto: false, teniaAgacha: false });
+export const cuerpoNuevo = (): Cuerpo => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, suelo: true, alto: CUERPO.alto, barre: 0, descanso: 0, coyote: 0, pideSalto: 0, teniaSalto: false, teniaAgacha: false, planea: false });
 
 /** Lo que pasó en el paso, para sonar y dibujar. */
 export const HECHO = { salto: false, caida: 0, barrida: false, trampolin: false };
@@ -74,7 +76,7 @@ export function mover(m: Mundo, c: Cuerpo, e: Pasos, paso: number, dt = DT) {
 			c.vz *= f;
 			acelerar(c, dx, dz, (bajo ? MARCHA.agacha : MARCHA.corre) * paso * Math.min(1, l), MARCHA.acelera * dt);
 		}
-	} else acelerar(c, dx, dz, MARCHA.corre * paso * Math.min(1, l), MARCHA.aire * dt);
+	} else acelerar(c, dx, dz, (c.planea ? 10.5 : MARCHA.corre * paso) * Math.min(1, l), (c.planea ? 15 : MARCHA.aire) * dt);
 
 	c.coyote = c.suelo ? 0 : c.coyote + dt;
 	if (c.pideSalto > 0 && (c.suelo || (c.coyote < 0.1 && c.vy <= 0))) {
@@ -87,6 +89,8 @@ export function mover(m: Mundo, c: Cuerpo, e: Pasos, paso: number, dt = DT) {
 	}
 	const pegado = c.suelo;
 	c.vy = Math.max(-MARCHA.tope, c.vy - MARCHA.gravedad * dt);
+	c.planea = !c.suelo && e.saltar && (c.planea || c.vy < -11);
+	if (c.planea) { c.vy += (-5.4 - c.vy) * Math.min(1, dt * 9); if (rapidez > 11) { c.vx *= 1 - dt * 1.5; c.vz *= 1 - dt * 1.5; } }
 	const caia = c.vy;
 
 	eje(m, c, c.vx * dt, 0);
@@ -112,6 +116,7 @@ export function mover(m: Mundo, c: Cuerpo, e: Pasos, paso: number, dt = DT) {
 		}
 		if (antes - h <= CUERPO.escalon) { c.y = h; c.vy = 0; c.suelo = true; }
 	}
+	if (c.suelo) c.planea = false;
 	if (c.suelo && !pegado) HECHO.caida = -caia;
 	for (const t of m.datos.trampolines) if (c.suelo && Math.abs(c.y - t.y) < 0.5 && Math.hypot(c.x - t.x, c.z - t.z) < t.r) {
 		c.vx = t.vx; c.vy = t.vy; c.vz = t.vz;

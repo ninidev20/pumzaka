@@ -10,7 +10,7 @@ import { actuar, crearPartida, empujar, jugadorNuevo, QUIETO, volar, type Entrad
 import type { Ganancia, Progreso } from '../nucleo/progreso';
 import { gala, type Gala, type Pegado } from '../nucleo/galas';
 import { ZOMBIS } from '../nucleo/zombis';
-import { CADA, Escribe, escribirEntradas, Lee, leerFoto, redondear, resta16, TIPO, VERSION, type Ajeno, type DelNavegador, type DelServidor, type Foto, type Orden, type Quien } from './cable';
+import { CADA, cadaDe, Escribe, escribirEntradas, Lee, leerFoto, redondear, resta16, TIPO, VERSION, type Ajeno, type DelNavegador, type DelServidor, type Foto, type Orden, type Quien } from './cable';
 
 export interface Enchufe { enviar(d: string | Uint8Array<ArrayBuffer>): void; cerrar(): void }
 export interface Oidos { abre(): void; llega(d: string | ArrayBuffer | Uint8Array): void; cierra(): void }
@@ -88,6 +88,7 @@ export class Linea {
 	private decir(m: DelNavegador) { this.enchufe?.enviar(JSON.stringify(m)); }
 	frase(n: number) { this.decir({ que: 'frase', n }); }
 	espray() { this.decir({ que: 'espray' }); }
+	nace(n: number) { if (this.yo) this.yo.pide = n; this.decir({ que: 'nace', n }); }
 	reportar(id: number, motivo: number) { this.decir({ que: 'reporta', id, motivo }); }
 	salir() { if (this.estado === 'cerrada') return; this.decir({ que: 'chao' }); this.estado = 'cerrada'; const e = this.enchufe; this.enchufe = null; e?.cerrar(); }
 
@@ -158,6 +159,7 @@ export class Linea {
 		if (this.fotos.length > 40) this.fotos.shift();
 		p.queda = f.queda;
 		p.puntos = f.puntos;
+		f.zonas.forEach((q, i) => { if (p.zonas[i]) Object.assign(p.zonas[i], q); });
 		if (p.horda) p.horda.oleada = f.puntos[0];
 		for (const a of f.ajenos) { const j = p.jugadores.find((q) => q.id === a.id); if (j) { j.bajas = a.bajas; j.muertes = a.muertes; } }
 		for (const q of f.eventos) this.repartir(q);
@@ -234,7 +236,7 @@ export class Linea {
 
 		// Hasta dónde se mira: un poco detrás del servidor, más si la red llega a brincos.
 		if (Number.isFinite(this.reloj)) {
-			const meta = this.tics + this.reloj - Math.min(15, CADA + 1.5 + this.vaiven * 3), f = meta - this.visto;
+			const meta = this.tics + this.reloj - Math.min(15, cadaDe(this.p.reglas.plazas) + 1.5 + this.vaiven * 3), f = meta - this.visto;
 			if (Math.abs(f) > 25) this.espera = this.espera.filter((q) => q.t > meta - 20);
 			this.visto = Math.abs(f) > 25 ? meta : this.visto + 1 + Math.max(-0.12, Math.min(0.12, f * 0.05));
 		}
@@ -263,7 +265,7 @@ export class Linea {
 		}
 		this.interpolar();
 		for (const q of p.eventos) {
-			if (q.tipo === 'cohete' && q.de !== yo?.id) p.cohetes.push({ id: q.id, de: q.de, x: q.x, y: q.y, z: q.z, vx: q.vx, vy: q.vy, vz: q.vz, vida: q.granada ? GRANADA.mecha : 4, granada: q.granada, canon: q.canon });
+			if (q.tipo === 'cohete' && q.de !== yo?.id) p.cohetes.push({ id: q.id, de: q.de, x: q.x, y: q.y, z: q.z, vx: q.vx, vy: q.vy, vz: q.vz, vida: q.que === 'granada' ? GRANADA.mecha : 4, que: q.que, sigue: q.sigue }); else if (q.tipo === 'cohete' && q.sigue) { const c = p.cohetes.find((o) => o.id === q.id); if (c) c.sigue = q.sigue; }
 			if (q.tipo === 'explosion') p.cohetes = p.cohetes.filter((c) => c.id !== q.cohete);
 			if (q.tipo === 'baja' && q.arma !== 'agua') { const a = p.jugadores.find((j) => j.id === q.a); if (a) p.caidos.push({ id: a.id, x: a.x, y: Math.max(a.y - 6, p.mundo.piso(a.x, a.y + 0.1, a.z)), z: a.z, de: q.de, t: 0 }); }
 			if (q.tipo === 'fin') { p.fin = true; this.avisos.termina(); }
@@ -317,10 +319,10 @@ export class Linea {
 			j.giro = q.giro + giroCorto(s.giro - q.giro) * Math.min(1, k); j.alza = q.alza + (s.alza - q.alza) * Math.min(1, k);
 			j.vivo = (brinca && k < 1 ? q : h).vivo;
 			const m = this.muertos.get(j.id);
-			if (m !== undefined) { if (t >= m + CADA) this.muertos.delete(j.id); else j.vivo = false; }
+			if (m !== undefined) { if (t >= m + cadaDe(this.p.reglas.plazas)) this.muertos.delete(j.id); else j.vivo = false; }
 			if (h.zombi && h.zombi !== j.zombi) { const t = ZOMBIS[h.zombi as 1]; j.zombi = h.zombi; j.talla = t.talla; j.aspecto = t.aspecto; j.nombre = t.nombre; }
 			if (this.p.horda) { j.derribo = h.tumbado ? 1 : 0; j.ayuda = h.ayuda; j.vidaMax = 1; j.vida = h.sangre; }
-			j.suelo = h.suelo; j.alto = h.bajo ? CUERPO.agachado : CUERPO.alto; j.barre = h.barre ? 0.3 : 0; j.protegido = h.protegido ? 1 : 0; j.celebra = h.celebra;
+			j.suelo = h.suelo; j.alto = h.bajo ? CUERPO.agachado : CUERPO.alto; j.barre = h.barre ? 0.3 : 0; j.protegido = h.protegido ? 1 : 0; j.celebra = h.celebra; j.planea = h.planea;
 			j.arma = Math.max(0, j.armas.indexOf(h.arma));
 			if (j.armas[j.arma] !== h.arma) { j.armas = [h.arma]; j.balas = [ARMAS[h.arma].cargador]; j.arma = 0; }
 			j.balas[j.arma] = ARMAS[h.arma].cargador;

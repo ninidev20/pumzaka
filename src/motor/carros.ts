@@ -9,10 +9,12 @@ export const HUESOS_CARRO = 7;
 /** Dónde va cada rueda y su radio. */
 const EJES: Record<ClaseCarro, { r: number; p: [number, number, number][] }> = {
 	pickup: { r: 0.47, p: [[-0.88, 0.47, -1.42], [0.88, 0.47, -1.42], [-0.88, 0.47, 1.42], [0.88, 0.47, 1.42]] },
-	tanque: { r: 0.42, p: [[-1.2, 0.62, -1.95], [1.2, 0.62, -1.95], [-1.2, 0.62, 1.95], [1.2, 0.62, 1.95]] }
+	tanque: { r: 0.42, p: [[-1.2, 0.62, -1.95], [1.2, 0.62, -1.95], [-1.2, 0.62, 1.95], [1.2, 0.62, 1.95]] },
+	heli: { r: 1, p: [[0, 2.62, -0.35], [0.2, 1.98, 3.92]] },
+	avion: { r: 1, p: [[0, 1.08, -2.62]] }
 };
 /** Colores de fábrica: pintura, metal y acento. */
-export const PINTA_CARRO: Record<ClaseCarro, [number, number, number]> = { pickup: [0xf07a28, 0x33323f, 0xffd23f], tanque: [0x6f9a4a, 0x35333f, 0xffc23a] };
+export const PINTA_CARRO: Record<ClaseCarro, [number, number, number]> = { pickup: [0xf07a28, 0x33323f, 0xffd23f], tanque: [0x6f9a4a, 0x35333f, 0xffc23a], heli: [0xf2b632, 0x35333f, 0xff5c8c], avion: [0xe0473c, 0x35333f, 0xffd23f] };
 const PI = P(1), OS = P(2), AC = P(3), NEG = 0x211f28, GOMA = 0x2a2730, ARO = 0xd9dbe2, FARO = 0xfff0b8, STOP = 0xff4632;
 
 function rueda(f: Forma, r: number, w: number) {
@@ -119,11 +121,71 @@ export function tanque(): Forma {
 	return f;
 }
 
+/** Helicóptero gordito de juguete: burbuja, patines y aspas de colores. */
+export function heli(): Forma {
+	const f = new Forma(), VID = 0xbfe6f4;
+	// Panza y piso, con las puertas abiertas para que la gente dispare de lado.
+	f.caja(0, 0.62, -0.35, 1.5, 0.34, 2.5, PI, 0.14); f.caja(0, 0.8, -0.35, 1.36, 0.05, 2.2, NEG, 0.02);
+	f.caja(0, 0.98, -1.62, 1.36, 0.5, 0.5, PI, 0.16); f.caja(0, 0.62, -1.7, 0.9, 0.22, 0.32, OS, 0.06);
+	// Burbuja: marcos y vidrio arriba.
+	for (const s of [-1, 1]) { f.en(s * 0.62, 1.62, -1.5, 0.52, 0, s * 0.08, () => f.caja(0, 0, 0, 0.09, 1.02, 0.09, PI, 0.03)); f.caja(s * 0.68, 1.55, -0.62, 0.09, 1.4, 0.12, PI, 0.03); f.caja(s * 0.68, 1.5, 0.72, 0.1, 1.5, 0.22, PI, 0.04); }
+	f.en(0, 1.22, -1.78, 0.2, 0, 0, () => f.caja(0, 0, 0, 0.09, 0.6, 0.06, PI, 0.02));
+	f.caja(0, 2.14, -0.55, 1.5, 0.16, 1.4, VID, 0.06, [0.86, 0.8]);
+	f.caja(0, 2.2, 0.2, 1.44, 0.34, 1.5, PI, 0.14, [0.8, 0.84]);
+	f.caja(0, 1.5, 0.98, 1.46, 1.44, 0.5, PI, 0.2, [0.9, 0.8]);
+	f.en(0, 1.24, -1.42, -0.8, 0, 0, () => f.caja(0, 0, 0, 0.9, 0.3, 0.06, NEG, 0.02));
+	f.caja(0, 1.16, -0.58, 0.6, 0.62, 0.14, 0x7a4a34, 0.05);
+	// Motor, cola y timón.
+	f.caja(0, 2.42, 0.1, 0.5, 0.2, 0.9, OS, 0.07); f.torno([[0.12, 2.42], [0.1, 2.62], [0, 2.63]], OS, 10);
+	for (const s of [-1, 1]) f.tubo(s * 0.5, 2.05, 0.9, 1.3, 0.12, ARO, 10, 0.13, 0.08, NEG);
+	f.tubo(0, 1.7, 1.1, 3.9, 0.3, PI, 12, 0.13); f.tubo(0, 1.7, 2.5, 2.74, 0.232, AC, 12, 0.222); f.tubo(0, 1.7, 3.0, 3.12, 0.2, AC, 12, 0.19);
+	f.en(0, 2.06, 3.9, 0.42, 0, 0, () => f.caja(0, 0, 0, 0.09, 0.96, 0.42, PI, 0.03, [1, 0.7]));
+	f.caja(0, 1.74, 3.4, 1.5, 0.07, 0.34, PI, 0.02); for (const s of [-1, 1]) f.caja(s * 0.76, 1.8, 3.4, 0.06, 0.34, 0.4, AC, 0.02);
+	// Patines.
+	for (const s of [-1, 1]) { f.tubo(s * 0.92, 0.07, -1.7, 1.2, 0.06, OS, 8); f.en(s * 0.92, 0.17, -1.78, 0.7, 0, 0, () => f.caja(0, 0, 0, 0.1, 0.1, 0.34, OS, 0.03)); for (const z of [-0.95, 0.5]) f.en(s * 0.8, 0.3, z, 0, 0, s * 0.5, () => f.caja(0, 0, 0, 0.07, 0.6, 0.07, OS, 0.02)); }
+	// Cohetes de feria a los lados.
+	for (const s of [-1, 1]) { f.caja(s * 0.96, 0.78, -0.9, 0.34, 0.07, 0.3, OS, 0.02); f.tubo(s * 1.15, 0.7, -1.5, -0.4, 0.17, AC, 12, 0.17, 0.12, NEG); for (let k = 0; k < 4; k++) f.bola(s * 1.15 + Math.cos(k * 1.57 + 0.78) * 0.075, 0.7 + Math.sin(k * 1.57 + 0.78) * 0.075, -1.46, 0.045, [0xff5c8c, 0x35c4e8, 0xffffff, 0x7cc043][k], 1, 1, 6); }
+	f.luce(0.9, () => { f.bola(0, 0.72, -1.88, 0.13, FARO, 1, 1, 10); f.bola(0, 2.5, 3.98, 0.07, STOP, 1, 1, 8); f.bola(-0.78, 1.0, 0.98, 0.06, STOP, 1, 1, 6); f.bola(0.78, 1.0, 0.98, 0.06, 0x57e08a, 1, 1, 6); });
+	f.con(RUEDA, () => { f.torno([[0.2, -0.06], [0.24, 0], [0.16, 0.12], [0, 0.16]], OS, 12); for (let k = 0; k < 3; k++) f.en(0, 0.03, 0, 0, (k / 3) * Math.PI * 2, 0, () => f.en(0, 0, 0, 0, 0, 0.03, () => { f.caja(1.5, 0, 0, 2.7, 0.05, 0.3, 0x4a4854, 0.02); f.caja(2.72, 0, 0, 0.44, 0.055, 0.31, AC, 0.02); })); });
+	f.con(RUEDA + 1, () => { f.bola(0, 0, 0, 0.08, OS, 1, 1, 8); for (let k = 0; k < 3; k++) f.en(0, 0, 0, (k / 3) * Math.PI * 2, 0, 0, () => f.caja(0, 0.26, 0, 0.03, 0.46, 0.11, AC, 0.01)); });
+	return f;
+}
+/** Avioneta de dos alas, con hélice y cola de juguete. */
+export function avion(): Forma {
+	const f = new Forma();
+	f.tubo(0, 1.05, -2.3, -1.2, 0.5, PI, 16, 0.52); f.tubo(0, 1.05, -1.2, 1, 0.52, PI, 16, 0.42); f.tubo(0, 1.05, 1, 2.7, 0.42, PI, 16, 0.16);
+	f.tubo(0, 1.05, -2.42, -2.18, 0.42, OS, 16, 0.54); f.tubo(0, 1.05, -1.62, -1.46, 0.545, AC, 16);
+	for (let k = 0; k < 7; k++) { const a = (k / 7) * Math.PI * 2; f.en(0, 1.05, -2.3, 0, 0, a, () => f.caja(0, 0.36, 0, 0.13, 0.16, 0.18, ARO, 0.03)); }
+	// Dos puestos abiertos, con parabrisas.
+	for (const z of [0.1, 1.05]) { f.en(0, 1.44, z, 0, 0, 0, () => f.torno([[0.36, 0], [0.4, 0.06], [0.34, 0.08], [0.28, 0], [0, -0.02]], [0x7a4a34, 0x7a4a34, 0x7a4a34, NEG], 14)); f.en(0, 1.62, z - 0.4, 0.5, 0, 0, () => f.caja(0, 0, 0, 0.5, 0.26, 0.03, 0xbfe6f4, 0.01)); }
+	// Alas con las puntas de otro color, y los palitos.
+	for (const [y, z] of [[2.05, -0.85], [0.68, -0.85]]) { f.caja(0, y, z, 6.2, 0.11, 1.26, PI, 0.05); for (const s of [-1, 1]) { f.caja(s * 2.75, y, z, 0.72, 0.12, 1.28, AC, 0.05); f.caja(s * 1.7, y + 0.062, z, 0.3, 0.01, 1.2, 0xfff4de, 0.004); } }
+	for (const s of [-1, 1]) { for (const x of [2.1, 0.42]) for (const z of [-1.24, -0.46]) f.caja(s * x, 1.36 + (x < 1 ? 0.3 : 0), z, 0.06, x < 1 ? 0.78 : 1.32, 0.07, OS, 0.02); f.en(s * 1.25, 1.36, -0.85, 0, 0, s * 0.92, () => f.caja(0, 0, 0, 0.025, 2.1, 0.025, ARO, 0.005)); }
+	// Cola.
+	f.caja(0, 1.16, 2.5, 2.1, 0.08, 0.66, PI, 0.03); for (const s of [-1, 1]) f.caja(s * 0.9, 1.16, 2.5, 0.32, 0.09, 0.68, AC, 0.03);
+	f.en(0, 1.62, 2.56, -0.2, 0, 0, () => { f.caja(0, 0, 0, 0.08, 0.94, 0.62, PI, 0.03, [1, 0.6]); f.caja(0, 0.3, 0.02, 0.09, 0.2, 0.44, AC, 0.02); });
+	// Ruedas fijas.
+	for (const s of [-1, 1]) { f.en(s * 0.62, 0.52, -1.1, 0, 0, s * 0.5, () => f.caja(0, 0, 0, 0.07, 0.7, 0.1, OS, 0.02)); f.en(s * 0.86, 0.3, -1.1, 0, Math.PI / 2, 0, () => { f.tubo(0, 0, -0.09, 0.09, 0.3, GOMA, 14); f.tubo(0, 0, -0.1, 0.1, 0.14, AC, 10); }); }
+	f.en(0, 0.5, 2.4, 0, Math.PI / 2, 0, () => f.tubo(0, 0, -0.05, 0.05, 0.13, GOMA, 10)); f.caja(0, 0.76, 2.4, 0.06, 0.46, 0.06, OS, 0.02);
+	for (const s of [-1, 1]) f.tubo(s * 0.9, 0.9, -1.9, -1.1, 0.07, OS, 8, 0.07, 0.04, NEG);
+	f.con(RUEDA, () => { f.en(0, 0, 0, Math.PI / 2, 0, 0, () => f.torno([[0.2, 0.2], [0.17, -0.06], [0, -0.2]], AC, 12, true)); for (let k = 0; k < 2; k++) f.en(0, 0, 0.02, 0, 0, k * Math.PI, () => f.en(0, 0.52, 0, 0, 0.5, 0, () => { f.caja(0, 0, 0, 0.17, 0.94, 0.05, 0x8a5a34, 0.02); f.caja(0, 0.4, 0, 0.175, 0.16, 0.055, 0xffd23f, 0.02); })); });
+	return f;
+}
+/** El paraguas con el que se cae despacito. */
+export function paraguas(): Forma {
+	const f = new Forma(), n = 8;
+	for (let k = 0; k < n; k++) f.en(0, 0, 0, 0, (k / n) * Math.PI * 2, 0, () => { const c = k % 2 ? P(1) : 0xfff4de; for (let q = 0; q < 3; q++) { const r = 0.24 + q * 0.42, y = 0.52 - q * q * 0.1 - q * 0.06; f.en(0, y, -r, -0.24 - q * 0.22, 0, 0, () => { f.tabla(0, 0, 0, 0.36 + q * 0.33, 0.03, 0.47, c); }); } f.bola(0, 0.02, -1.29, 0.045, 0xffd23f, 1, 1, 6); });
+	f.caja(0, -0.2, 0, 0.045, 1.5, 0.045, 0x7a4a34, 0.01); f.bola(0, 0.62, 0, 0.07, 0xffd23f, 1, 1, 8);
+	return f;
+}
+
 export interface PoseCarro { x: number; y: number; z: number; giro: number; cabeceo: number; ladea: number; rueda: number; timon: number; torre: number; torreA: number; patada: number }
 const t1 = new Float32Array(16), t2 = new Float32Array(16), t3 = new Float32Array(16);
 /** Llena los siete huesos. La torre apunta en el mundo, así que se le descuenta el giro del casco. */
 export function posarCarro(clase: ClaseCarro, p: PoseCarro, r: Float32Array) {
 	const b = (i: number) => r.subarray(i * 16, i * 16 + 16) as Float32Array, raiz = giroXYZ(p.x, p.y, p.z, p.cabeceo, p.giro, -p.ladea, b(0));
+	if (clase === 'heli') { por(raiz, giroXYZ(0, 2.62, -0.35, 0, p.rueda, 0, t1), b(RUEDA)); por(raiz, giroXYZ(0.2, 2.02, 3.92, p.rueda * 1.7, 0, 0, t1), b(RUEDA + 1)); return; }
+	if (clase === 'avion') { por(raiz, giroXYZ(0, 1.05, -2.62, 0, 0, p.rueda, t1), b(RUEDA)); return; }
 	EJES[clase].p.forEach(([x, y, z], i) => { por(raiz, por(giroXYZ(x, y, z, 0, i < 2 && clase === 'pickup' ? p.timon : 0, 0, t1), giroXYZ(0, 0, 0, -p.rueda, 0, 0, t2), t3), b(RUEDA + i)); });
 	por(raiz, giroXYZ(0, 1.38, 0.1, 0, p.torre - p.giro, 0, t1), b(TORRE));
 	por(b(TORRE), giroXYZ(0, 0.44, -0.95 + p.patada * 0.3, p.torreA, 0, 0, t1), b(CANON));

@@ -29,6 +29,9 @@ export interface DatosMapa {
 	lugares: Record<string, Punto[]>;
 	/** Hacia dónde está el sol. */
 	sol: [number, number, number];
+	/** Mapas grandes: detalle de la luz por metro y metros de la red por donde caminan los bots. */
+	luz?: number;
+	paso?: number;
 }
 
 /** Lo que tocó un rayo. Se reutiliza el mismo objeto: copiar lo que haga falta. */

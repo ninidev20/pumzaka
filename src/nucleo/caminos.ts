@@ -23,7 +23,7 @@ export class Caminos {
 	/** Los mismos caminos para algo ancho que no salta: se sacan la primera vez que alguien maneja. */
 	get carros() { return (this.rodados ??= new Caminos(this.mundo, 2, true)); }
 
-	constructor(readonly mundo: Mundo, readonly paso = 1, private ancho = false) {
+	constructor(readonly mundo: Mundo, readonly paso = mundo.datos.paso ?? 1, private ancho = false) {
 		const [x0, z0, x1, z1] = mundo.datos.limites, R = ancho ? 1.3 : CUERPO.radio, bajo = ancho ? 0.95 : 0.5;
 		const llave = (i: number, k: number) => k * 4096 + i;
 		const ni = Math.floor((x1 - x0) / paso), nk = Math.floor((z1 - z0) / paso);
@@ -41,7 +41,7 @@ export class Caminos {
 			for (const [di, dk] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) {
 				const brinco = Math.abs(di) + Math.abs(dk) === 2 && di * dk === 0;
 				const otra = this.celda.get(llave(i + di, k + dk));
-				if (!otra || (ancho && brinco)) continue;
+				if (!otra || ((ancho || paso > 1) && brinco)) continue;
 				for (const a of lista) for (const b of otra) {
 					const p = this.nodos[a], q = this.nodos[b], dy = q.y - p.y, d = Math.hypot(di, dk) * paso;
 					if (dy > 1.4 || dy < -8 || (ancho && !this.rueda(mundo, p, q))) continue;
@@ -52,9 +52,9 @@ export class Caminos {
 					const libre = (x: number, z: number) => !mundo.ocupado(x, alto + (ancho ? bajo : Math.abs(dy) < 0.6 && !brinco ? 0.5 : 0), z, R, CUERPO.alto - 0.5);
 					if (!libre((p.x + q.x) / 2, (p.z + q.z) / 2) || !libre(p.x, p.z) || !libre(q.x, q.z)) continue;
 					if (diagonal && (!libre(p.x, q.z) || !libre(q.x, p.z))) continue;
-					const modo: Modo = ancho ? 0 : brinco || dy > CUERPO.escalon ? 1 : dy < -1 ? 2 : 0;
+					const modo: Modo = ancho || (paso > 1 && Math.abs(dy) > 0.3 && this.rueda(mundo, p, q)) ? 0 : brinco || dy > CUERPO.escalon ? 1 : dy < -1 ? 2 : 0;
 					// Para saltar hay que caber arriba antes de avanzar: debajo de un techo no se puede.
-					if (!ancho && dy > CUERPO.escalon && mundo.ocupado(p.x, q.y + 0.12, p.z, R, CUERPO.alto)) continue;
+					if (!ancho && modo && dy > CUERPO.escalon && mundo.ocupado(p.x, q.y + 0.12, p.z, R, CUERPO.alto)) continue;
 					// Una rampa sube menos de un escalón por metro; un escalón alto pide salto.
 					this.sale[a].push({ a: b, costo: d + (modo === 1 ? 1.2 : modo === 2 ? 0.6 : Math.abs(dy) * 0.5), modo });
 				}

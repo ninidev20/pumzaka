@@ -3,16 +3,17 @@
 import { ARMAS, CUERPO, type TipoArma } from '../nucleo/datos';
 import { PIEZAS, tipoDe, type Carro } from '../nucleo/carros';
 import type { Cosa } from '../nucleo/objetivos';
-import { type Causa, type Entrada, type Evento, type Jugador, type Partida } from '../nucleo/partida';
+import type { Zona } from '../nucleo/zonas';
+import { type Causa, type Que, type Entrada, type Evento, type Jugador, type Partida } from '../nucleo/partida';
 import type { Modo } from '../nucleo/reglas';
 import type { Gala, Pegado } from '../nucleo/galas';
 import type { Ganancia, Progreso } from '../nucleo/progreso';
 import type { Clase } from '../nucleo/zombis';
 
 /** Sube cada vez que cambia lo que viaja: una página vieja se entera y pide recargar. */
-export const VERSION = 7;
-/** Cada cuántos tics sale una foto de la partida. */
-export const CADA = 2;
+export const VERSION = 8;
+/** Cada cuántos tics sale una foto de la partida; con mucha gente, un poco menos seguido para no gastar datos. */
+export const CADA = 2, cadaDe = (plazas: number) => (plazas > 12 ? 3 : CADA);
 export const TIPO = { entradas: 1, foto: 2, eco: 3 } as const;
 
 const TIPOS = Object.keys(ARMAS) as TipoArma[];
@@ -88,7 +89,7 @@ const PROPIOS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'barre', 'descanso', 'coyote',
 export function escribirPropio(w: Escribe, j: Jugador, c?: Carro) {
 	for (const k of PROPIOS) w.f32(j[k]);
 	w.u8((j.suelo ? 1 : 0) | (j.alto < CUERPO.alto ? 2 : 0) | (j.teniaSalto ? 4 : 0) | (j.teniaAgacha ? 8 : 0) | (j.teniaGatillo ? 16 : 0) | (j.celebra ? 32 : 0) | (j.vivo ? 64 : 0) | (j.teniaLanzar ? 128 : 0));
-	w.u8(j.granadas);
+	w.u8(j.granadas | (j.planea ? 128 : 0));
 	w.u16(Math.min(65535, j.puntos)); w.u8(j.vidaMax); w.u8(j.mejoras); w.u8(j.seguros);
 	w.u8(Math.max(0, Math.min(255, Math.ceil(j.vida))));
 	w.u8(j.arma);
@@ -105,7 +106,7 @@ export function leerPropio(r: Lee, j: Jugador): Rueda | null {
 	for (const k of PROPIOS) j[k] = r.f32();
 	const b = r.u8();
 	j.suelo = !!(b & 1); j.alto = b & 2 ? CUERPO.agachado : CUERPO.alto; j.teniaSalto = !!(b & 4); j.teniaAgacha = !!(b & 8); j.teniaGatillo = !!(b & 16); j.celebra = !!(b & 32); j.vivo = !!(b & 64); j.teniaLanzar = !!(b & 128);
-	j.granadas = r.u8();
+	const gr = r.u8(); j.granadas = gr & 127; j.planea = !!(gr & 128);
 	j.puntos = r.u16(); j.vidaMax = r.u8(); j.mejoras = r.u8(); j.seguros = r.u8();
 	j.vida = r.u8(); j.arma = r.u8(); j.tiros = r.u16(); j.bajas = r.u16(); j.muertes = r.u16();
 	const n = r.u8(), armas: TipoArma[] = [], balas: number[] = [];
@@ -151,10 +152,10 @@ export function leerCarro(r: Lee, clase: (id: number) => Carro | undefined): Car
 }
 
 // ── Los demás, compactos ──────────────────────────────────────────────────────────────────────────
-export interface Ajeno { id: number; x: number; y: number; z: number; vx: number; vz: number; giro: number; alza: number; arma: TipoArma; vivo: boolean; suelo: boolean; bajo: boolean; barre: boolean; protegido: boolean; celebra: boolean; baile: number; recarga: number; bajas: number; muertes: number; zombi: Clase; tumbado: boolean; ayuda: number; sangre: number }
+export interface Ajeno { id: number; x: number; y: number; z: number; vx: number; vz: number; giro: number; alza: number; arma: TipoArma; vivo: boolean; suelo: boolean; bajo: boolean; barre: boolean; protegido: boolean; celebra: boolean; planea: boolean; baile: number; recarga: number; bajas: number; muertes: number; zombi: Clase; tumbado: boolean; ayuda: number; sangre: number }
 export function escribirAjeno(w: Escribe, j: Jugador) {
 	w.u16(j.id);
-	w.u8((j.vivo ? 1 : 0) | (j.suelo ? 2 : 0) | (j.alto < CUERPO.alto ? 4 : 0) | (j.barre > 0 ? 8 : 0) | (j.protegido > 0 ? 16 : 0) | (j.celebra ? 32 : 0));
+	w.u8((j.vivo ? 1 : 0) | (j.suelo ? 2 : 0) | (j.alto < CUERPO.alto ? 4 : 0) | (j.barre > 0 ? 8 : 0) | (j.protegido > 0 ? 16 : 0) | (j.celebra ? 32 : 0) | (j.planea ? 64 : 0));
 	w.u8(TIPOS.indexOf(j.armas[j.arma]));
 	w.i16(j.x * 100); w.i16(j.y * 100); w.i16(j.z * 100);
 	w.i8(j.vx * 4); w.i8(j.vz * 4);
@@ -167,13 +168,13 @@ export function escribirAjeno(w: Escribe, j: Jugador) {
 }
 export function leerAjeno(r: Lee): Ajeno {
 	const id = r.u16(), b = r.u8(), arma = TIPOS[r.u8()] ?? 'metralleta', x = r.i16() / 100, y = r.i16() / 100, z = r.i16() / 100, vx = r.i8() / 4, vz = r.i8() / 4, g = r.u16() / K16, alza = r.i8() / 80, baile = r.u8(), rec = r.u8(), bajas = r.u16(), muertes = r.u16(), c = r.u8();
-	return { id, arma, x, y, z, vx, vz, giro: g > Math.PI ? g - VUELTA : g, alza, vivo: !!(b & 1), suelo: !!(b & 2), bajo: !!(b & 4), barre: !!(b & 8), protegido: !!(b & 16), celebra: !!(b & 32), baile: baile / 20, recarga: rec ? (rec - 1) / 254 : -1, bajas, muertes, zombi: (c & 7) as Clase, tumbado: !!(c & 8), ayuda: (c >> 4) / 16, sangre: r.u8() / 255 };
+	return { id, arma, x, y, z, vx, vz, giro: g > Math.PI ? g - VUELTA : g, alza, vivo: !!(b & 1), suelo: !!(b & 2), bajo: !!(b & 4), barre: !!(b & 8), protegido: !!(b & 16), celebra: !!(b & 32), planea: !!(b & 64), baile: baile / 20, recarga: rec ? (rec - 1) / 254 : -1, bajas, muertes, zombi: (c & 7) as Clase, tumbado: !!(c & 8), ayuda: (c >> 4) / 16, sangre: r.u8() / 255 };
 }
 
 // ── Lo que pasó ───────────────────────────────────────────────────────────────────────────────────
 const SIMPLES = ['recarga', 'vacio', 'salto', 'barrida', 'trampolin', 'saca', 'baila', 'zarpa', 'ruge', 'pisoton', 'tumba', 'levanta', 'compra'] as const;
-const EV = { disparo: 1, golpe: 2, baja: 3, explosion: 4, cohete: 5, cae: 6, fin: 7, aparece: 8, cosa: 9, oleada: 10, carro: 11, simple: 16 };
-const CAUSAS: Causa[] = [...TIPOS, 'agua', 'granada', 'zarpa', 'canon', 'atropello'], CARS = ['sube', 'baja', 'bocina', 'choca', 'chapa', 'revienta'] as const, QUES = ['toma', 'suelta', 'vuelve', 'anota'] as const;
+const EV = { disparo: 1, golpe: 2, baja: 3, explosion: 4, cohete: 5, cae: 6, fin: 7, aparece: 8, cosa: 9, oleada: 10, carro: 11, zona: 12, simple: 16 };
+const CAUSAS: Causa[] = [...TIPOS, 'agua', 'granada', 'zarpa', 'canon', 'atropello', 'feria', 'pelota'], QUE: Que[] = ['cohete', 'granada', 'canon', 'feria', 'pelota'], CARS = ['sube', 'baja', 'bocina', 'choca', 'chapa', 'revienta'] as const, QUES = ['toma', 'suelta', 'vuelve', 'anota'] as const;
 const TOCA = ['nada', 'mapa', 'jugador'] as const;
 export function escribirEvento(w: Escribe, e: Evento) {
 	const p = (x: number, y: number, z: number) => { w.i16(x * 100); w.i16(y * 100); w.i16(z * 100); };
@@ -181,11 +182,12 @@ export function escribirEvento(w: Escribe, e: Evento) {
 		case 'disparo': w.u8(EV.disparo); w.u16(e.id); w.u8(TIPOS.indexOf(e.arma) | (e.eco ? 32 : 0) | (TOCA.indexOf(e.toca) << 6)); p(e.x, e.y, e.z); p(e.hx, e.hy, e.hz); w.i8(e.nx * 127); w.i8(e.ny * 127); w.i8(e.nz * 127); w.u8(Math.max(0, MATES.indexOf(e.mat))); break;
 		case 'golpe': w.u8(EV.golpe); w.u16(e.de); w.u16(e.a); w.u8(Math.min(255, e.dano)); w.u8((e.cabeza ? 1 : 0) | (e.mata ? 2 : 0)); p(e.x, e.y, e.z); break;
 		case 'baja': w.u8(EV.baja); w.u16(e.de); w.u16(e.a); w.u8(CAUSAS.indexOf(e.arma)); w.u8(e.cabeza ? 1 : 0); w.u8(Math.min(255, e.racha)); w.u8(Math.min(255, Math.round(e.lejos))); break;
-		case 'explosion': w.u8(EV.explosion); w.u16(e.de); w.u32(e.cohete); p(e.x, e.y, e.z); break;
+		case 'explosion': w.u8(EV.explosion); w.u8(QUE.indexOf(e.que)); w.u16(e.de); w.u32(e.cohete); p(e.x, e.y, e.z); break;
 		case 'cosa': w.u8(EV.cosa); w.u16(e.id); w.u8(QUES.indexOf(e.que) | (e.cual === 'bola' ? 8 : 0) | ((e.equipo + 1) << 4)); break;
 		case 'oleada': w.u8(EV.oleada); w.u8(Math.min(255, e.n)); w.u8(e.empieza ? 1 : 0); break;
 		case 'carro': w.u8(EV.carro); w.u8(CARS.indexOf(e.que)); w.u8(e.carro); w.u16(e.id); w.u8(Math.min(255, Math.max(0, Math.round(e.fuerza)))); p(e.x, e.y, e.z); break;
-		case 'cohete': w.u8(EV.cohete); w.u8(e.canon ? 2 : e.granada ? 1 : 0); w.u16(e.de); w.u32(e.id); p(e.x, e.y, e.z); w.f32(e.vx); w.f32(e.vy); w.f32(e.vz); break;
+		case 'cohete': w.u8(EV.cohete); w.u8(QUE.indexOf(e.que)); w.u8(e.sigue); w.u16(e.de); w.u32(e.id); p(e.x, e.y, e.z); w.f32(e.vx); w.f32(e.vy); w.f32(e.vz); break;
+		case 'zona': w.u8(EV.zona); w.u8(e.n | ((e.equipo + 1) << 4) | ((e.de + 1) << 6)); break;
 		case 'cae': w.u8(EV.cae); w.u16(e.id); w.u8(Math.min(255, e.fuerza * 6)); break;
 		case 'fin': w.u8(EV.fin); break;
 		case 'aparece': w.u8(EV.aparece); w.u16(e.id); w.u16(giro16(e.giro)); break;
@@ -198,11 +200,12 @@ export function leerEvento(r: Lee): Evento {
 		case EV.disparo: { const id = r.u16(), b = r.u8(), [x, y, z] = p(), [hx, hy, hz] = p(); return { tipo: 'disparo', id, arma: TIPOS[b & 31], eco: !!(b & 32), toca: TOCA[b >> 6], x, y, z, hx, hy, hz, nx: r.i8() / 127, ny: r.i8() / 127, nz: r.i8() / 127, mat: MATES[r.u8()] ?? '' }; }
 		case EV.golpe: { const de = r.u16(), a = r.u16(), dano = r.u8(), b = r.u8(), [x, y, z] = p(); return { tipo: 'golpe', de, a, dano, cabeza: !!(b & 1), mata: !!(b & 2), x, y, z }; }
 		case EV.baja: { const de = r.u16(), a = r.u16(), w = r.u8(); return { tipo: 'baja', de, a, arma: CAUSAS[w] ?? 'metralleta', cabeza: !!r.u8(), racha: r.u8(), lejos: r.u8() }; }
-		case EV.explosion: { const de = r.u16(), cohete = r.u32(), [x, y, z] = p(); return { tipo: 'explosion', de, cohete, x, y, z }; }
+		case EV.explosion: { const que = QUE[r.u8()] ?? 'cohete', de = r.u16(), cohete = r.u32(), [x, y, z] = p(); return { tipo: 'explosion', que, de, cohete, x, y, z }; }
 		case EV.cosa: { const id = r.u16(), b = r.u8(); return { tipo: 'cosa', id, que: QUES[b & 3], cual: b & 8 ? 'bola' : 'bandera', equipo: (b >> 4) - 1 }; }
 		case EV.oleada: return { tipo: 'oleada', n: r.u8(), empieza: !!r.u8() };
 		case EV.carro: { const que = CARS[r.u8()], carro = r.u8(), id = r.u16(), fuerza = r.u8(), [x, y, z] = p(); return { tipo: 'carro', que, carro, id, fuerza, x, y, z }; }
-		case EV.cohete: { const c = r.u8(), granada = c === 1, canon = c === 2, de = r.u16(), id = r.u32(), [x, y, z] = p(); return { tipo: 'cohete', granada, canon, de, id, x, y, z, vx: r.f32(), vy: r.f32(), vz: r.f32() }; }
+		case EV.cohete: { const que = QUE[r.u8()] ?? 'cohete', sigue = r.u8(), de = r.u16(), id = r.u32(), [x, y, z] = p(); return { tipo: 'cohete', que, sigue, de, id, x, y, z, vx: r.f32(), vy: r.f32(), vz: r.f32() }; }
+		case EV.zona: { const b = r.u8(); return { tipo: 'zona', n: b & 15, equipo: ((b >> 4) & 3) - 1, de: (b >> 6) - 1 }; }
 		case EV.cae: return { tipo: 'cae', id: r.u16(), fuerza: r.u8() / 6 };
 		case EV.aparece: return { tipo: 'aparece', id: r.u16(), giro: r.u16() / K16 };
 		case EV.fin: return { tipo: 'fin' };
@@ -211,7 +214,7 @@ export function leerEvento(r: Lee): Evento {
 }
 
 // ── La foto ───────────────────────────────────────────────────────────────────────────────────────
-export interface Foto { t: number; queda: number; fin: boolean; ack: number; propio: ((j: Jugador) => void) | null; /** El carro en el que vas, completo. */ rueda: Rueda | null; carros: CarroVisto[]; ajenos: Ajeno[]; puntos: [number, number]; cosas: Pick<Cosa, 'x' | 'y' | 'z' | 'lleva' | 'tirada'>[]; eventos: { t: number; e: Evento }[] }
+export interface Foto { t: number; queda: number; fin: boolean; ack: number; propio: ((j: Jugador) => void) | null; /** El carro en el que vas, completo. */ rueda: Rueda | null; carros: CarroVisto[]; ajenos: Ajeno[]; puntos: [number, number]; cosas: Pick<Cosa, 'x' | 'y' | 'z' | 'lleva' | 'tirada'>[]; zonas: Pick<Zona, 'va' | 'dueno' | 'hay'>[]; eventos: { t: number; e: Evento }[] }
 /** Encabezado y estado propio van por persona; los demás y lo que pasó se escriben una sola vez para toda la sala. */
 export function escribirFoto(w: Escribe, t: number, queda: number, fin: boolean, ack: number, j: Jugador | null, comun: Uint8Array, carro?: Carro): Uint8Array<ArrayBuffer> {
 	w.vaciar();
@@ -231,6 +234,8 @@ export function escribirComun(w: Escribe, p: Partida, eventos: { t: number; e: E
 	for (const c of p.cosas) { w.i16(c.x * 100); w.i16(c.y * 100); w.i16(c.z * 100); w.u16(c.lleva); w.u8(Math.min(255, Math.ceil(c.tirada * 10))); }
 	w.u8(p.carros.length);
 	for (const c of p.carros) escribirCarro(w, c);
+	w.u8(p.zonas.length);
+	for (const z of p.zonas) { w.i8(z.va * 120); w.u8((z.dueno + 1) | (Math.min(7, z.hay[0]) << 2) | (Math.min(7, z.hay[1]) << 5)); }
 	w.u16(eventos.length);
 	for (const q of eventos) { w.u8(Math.min(255, t - q.t)); escribirEvento(w, q.e); }
 	return w.sacar();
@@ -245,8 +250,10 @@ export function leerFoto(r: Lee, carroDe: (id: number) => Carro | undefined = ()
 	for (let n = r.u8(); n > 0; n--) cosas.push({ x: r.i16() / 100, y: r.i16() / 100, z: r.i16() / 100, lleva: r.u16(), tirada: r.u8() / 10 });
 	const carros: CarroVisto[] = [];
 	for (let n = r.u8(); n > 0; n--) carros.push(leerCarro(r, carroDe));
+	const zonas: Foto['zonas'] = [];
+	for (let n = r.u8(); n > 0; n--) { const va = r.i8() / 120, b = r.u8(); zonas.push({ va, dueno: (b & 3) - 1, hay: [(b >> 2) & 7, b >> 5] }); }
 	for (let n = r.u16(); n > 0; n--) { const d = r.u8(); eventos.push({ t: t - d, e: leerEvento(r) }); }
-	return { t, queda, fin: !!(b & 1), ack, propio, rueda, ajenos, puntos, cosas, carros, eventos };
+	return { t, queda, fin: !!(b & 1), ack, propio, rueda, ajenos, puntos, cosas, carros, zonas, eventos };
 }
 
 // ── Avisos en JSON ────────────────────────────────────────────────────────────────────────────────
@@ -255,6 +262,7 @@ export type DelNavegador =
 	| { que: 'hola'; v: number; nombre: string; aspecto: number; gala?: Gala; armas?: TipoArma[]; modo?: Modo; sala?: string; crear?: boolean; ficha?: string; /** Sesión de tu cuenta, si tienes. */ sesion?: string }
 	| { que: 'frase'; n: number }
 	| { que: 'espray' }
+	| { que: 'nace'; n: number }
 	| { que: 'reporta'; id: number; motivo: number }
 	| { que: 'chao' };
 export type DelServidor =

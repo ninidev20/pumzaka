@@ -8,7 +8,7 @@ import { mochila, NOMBRES, TICS, type TipoArma } from '../src/nucleo/datos';
 import { MODOS, type Modo } from '../src/nucleo/reglas';
 import { avanzar, crearPartida, meter, type Entrada, type Evento, type Jugador, type Partida } from '../src/nucleo/partida';
 import { dondePintar, ESPRAY, esGente, G, gala, type Gala } from '../src/nucleo/galas';
-import { CADA, Escribe, escribirComun, escribirFoto, FRASES, resta16, type DelServidor, type Orden, type Quien } from '../src/red/cable';
+import { cadaDe, Escribe, escribirComun, escribirFoto, FRASES, resta16, type DelServidor, type Orden, type Quien } from '../src/red/cable';
 import { Cuaderno, type Ganancia, type Progreso, type Resumen } from '../src/nucleo/progreso';
 import { Manada } from '../src/nucleo/manada';
 import { apodo } from './filtro';
@@ -152,6 +152,8 @@ export class Sala {
 		q.pinto = this.p.t;
 		this.aTodos({ que: 'espray', id: q.id, n: q.gala[G.espray], p });
 	}
+	/** Dónde quiere salir la próxima vez. */
+	nace(q: Persona, n: unknown) { const j = this.p.jugadores.find((o) => o.id === q.id); if (j && Number.isInteger(n) && (n as number) >= -1 && (n as number) <= this.p.zonas.length) j.pide = n as number; }
 	reportar(q: Persona, id: number, motivo: number) {
 		const j = this.p.jugadores.find((o) => o.id === id);
 		if (!j || j.zombi || j.id === q.id || q.reportes.has(id) || q.reportes.size > 7) return;
@@ -216,7 +218,7 @@ export class Sala {
 		if (p.carros.length) this.rodadas[p.t % 32] = new Map(p.carros.filter((c) => c.vuelve <= 0).map((c) => [c.id, { clase: c.clase, x: c.x, y: c.y, z: c.z, giro: c.giro }]));
 		for (const e of p.eventos) this.pasado.push({ t: p.t, e });
 		for (const q of this.personas.values()) q.cuaderno?.lee(p);
-		if (p.t % CADA === 0 || p.fin) this.repartir();
+		if (p.t % cadaDe(this.plazas) === 0 || p.fin) this.repartir();
 		if (p.fin) { this.aTodos({ que: 'otra', en: DESCANSO / TICS }); for (const q of this.personas.values()) this.pagar(q); }
 	}
 	/** Lo que hizo va a su cuenta, una sola vez por partida. */

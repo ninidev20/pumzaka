@@ -108,6 +108,10 @@ export class Chispas {
 		this.una({ x: x + this.lado(0.03), y: y + this.lado(0.03), z: z + this.lado(0.03), vy: 0.3, dura: 0.5, s: S.humo, tam: 0.13, crece: 0.9, r: 0.92, g: 0.88, b: 0.88, a: 0.5 });
 		this.una({ x, y, z, dura: 0.09, s: S.brillo, tam: 0.45, r: 1.8, g: 0.9, b: 0.3, suma: 1 });
 	}
+	/** Pelota de pintura en vuelo: dura lo que un cuadro, porque se vuelve a pedir en el siguiente. */
+	pelota(x: number, y: number, z: number, n: number) { const c = [[1.7, 0.5, 0.8], [0.3, 1.4, 1.7], [1.7, 1.3, 0.25], [0.6, 1.5, 0.4]][n % 4]; this.una({ x, y, z, dura: 0.03, s: S.brillo, tam: 0.42, r: c[0], g: c[1], b: c[2], suma: 1 }); }
+	/** Donde pega una pelota: mancha de color y gotas. */
+	salpica(x: number, y: number, z: number, n: number) { const c = [[1, 0.36, 0.55], [0.2, 0.77, 0.9], [1, 0.82, 0.24], [0.49, 0.75, 0.26]][n % 4]; for (let i = this.tantas(7); i > 0; i--) this.una({ x, y, z, vx: this.lado(4), vy: this.z.entre(0.5, 4), vz: this.lado(4), dura: this.z.entre(0.2, 0.45), s: S.cuadro, tam: 0.1, r: c[0], g: c[1], b: c[2] }); this.una({ x, y, z, dura: 0.12, s: S.brillo, tam: 0.8, r: c[0], g: c[1], b: c[2], a: 0.6, suma: 1 }); }
 	polvo(x: number, y: number, z: number, n: number, fuerza = 1) {
 		for (let i = this.tantas(n); i > 0; i--) this.una({ x: x + this.lado(0.25), y: y + 0.08, z: z + this.lado(0.25), vx: this.lado(1.8 * fuerza), vy: this.z.entre(0.2, 0.9), vz: this.lado(1.8 * fuerza), dura: this.z.entre(0.25, 0.5), s: S.humo, tam: 0.13 * fuerza, crece: 0.8, r: 0.86, g: 0.78, b: 0.74, a: 0.4, freno: 4 });
 	}

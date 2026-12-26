@@ -4,6 +4,7 @@ import { Azar } from './azar';
 import { aLaMano, bando, carroDe, guardado, hasta, tipoDe, type Carro } from './carros';
 import { ARMAS, GRANADA, type TipoArma } from './datos';
 import { cargaDe, enCasa } from './objetivos';
+import { dentro, segura } from './zonas';
 import type { Caminos } from './caminos';
 import { Volante } from './volante';
 import { noCompra, puestoCerca, type Venta } from './zombis';
@@ -66,7 +67,7 @@ export class Bot {
 		if (!this.estabaVivo) {
 			this.estabaVivo = true;
 			this.giro = j.giro; this.alza = 0; this.ruta = []; this.meta = -1; this.blanco = 0; this.bailara = 0;
-			this.antoja = 0; this.insiste = p.carros.length && z.n() < 0.8 ? 16 : 0;
+			this.antoja = 0; this.insiste = p.carros.length && z.n() < 0.8 ? (p.zonas.length ? 24 : 16) : 0;
 			this.antes = { x: j.x, z: j.z };
 		}
 		if (j.en && this.volante.decidir(p, c, j, e, this.nivel.tiembla)) { this.giro = e.giro; this.alza = e.alza; this.blanco = 0; return e; }
@@ -179,9 +180,9 @@ export class Bot {
 		if (this.insiste <= 0) { if (p.t % 240 === this.piensa * 7 && this.azar.n() < 0.5) this.insiste = 12; return; }
 		this.insiste -= dt;
 		if (!this.antoja || p.t % 60 === this.piensa) {
-			let m: Carro | undefined, n = 34;
+			let m: Carro | undefined, n = p.zonas.length ? 62 : 34;
 			for (const c of p.carros) {
-				const b = bando(p, c), d = hasta(c, j.x, j.y, j.z) + (c.gente[0] ? 6 : 0);
+				const b = bando(p, c), d = hasta(c, j.x, j.y, j.z) + (c.gente[0] ? 6 : 0) - (p.zonas.length && c.clase !== 'pickup' ? 24 : 0);
 				if (c.vuelve > 0 || (b >= 0 && b !== j.equipo) || !c.gente.includes(0) || c.vida < tipoDe(c).vida * 0.4 || Math.hypot(c.vx, c.vz) > 6 || (c.gente[0] && d > 14)) continue;
 				if (d < n) { n = d; m = c; }
 			}
@@ -218,10 +219,10 @@ export class Bot {
 			if (!this.ruta.length && aqui >= 0) this.ruta = [{ n: aqui, modo: 0 }];
 		}
 		let wx = 0, wz = 0;
-		const s = this.ruta[0];
+		const s = this.ruta[0], ancho = c.paso > 1;
 		if (s) {
 			const n = c.nodos[s.n], dx = n.x - j.x, dz = n.z - j.z, l = Math.hypot(dx, dz);
-			if (l < (s.modo === 1 ? 0.35 : 0.6) && Math.abs(n.y - j.y) < 1) this.ruta.shift();
+			if (l < (s.modo === 1 ? 0.35 : ancho ? 0.9 : 0.6) && Math.abs(n.y - j.y) < 1) this.ruta.shift();
 			else if (l > 7 && s.modo !== 3) this.ruta = [];
 			else if (s.modo === 3 && !j.suelo) { /* va volando */ }
 			else { wx = dx / (l || 1); wz = dz / (l || 1); }
@@ -259,8 +260,24 @@ export class Bot {
 		return null;
 	}
 
+	private zona = -1;
+	/** Va a la zona que más conviene y se queda adentro hasta voltearla; algunos se quedan cuidando. */
+	private territorio(p: Partida, j: Jugador): { x: number; y: number; z: number } | null {
+		const z = this.azar, aqui = p.zonas.findIndex((q) => dentro(q, j.x, j.y, j.z));
+		if (aqui >= 0 && (!segura(p.zonas[aqui], j.equipo) || (this.cuida && z.n() < 0.8))) this.zona = aqui;
+		else if (this.zona < 0 || segura(p.zonas[this.zona], j.equipo) || z.n() < 0.08) {
+			let nota = -Infinity;
+			p.zonas.forEach((q, i) => {
+				const n = (segura(q, j.equipo) ? -110 : q.dueno === j.equipo ? 18 : 0) - Math.hypot(q.x - j.x, q.z - j.z) - q.hay[j.equipo] * 9 + z.n() * 45;
+				if (n > nota) { nota = n; this.zona = i; }
+			});
+		}
+		const q = p.zonas[this.zona], a = z.n() * Math.PI * 2, r = q.r * (0.25 + z.n() * 0.55);
+		return { x: q.x + Math.cos(a) * r, y: q.y, z: q.z + Math.sin(a) * r };
+	}
 	/** Adónde ir por el objetivo del modo, o null para pelear por ahí. */
 	private mision(p: Partida, j: Jugador): { x: number; y: number; z: number } | null {
+		if (p.zonas.length) return this.territorio(p, j);
 		const z = this.azar, mia = cargaDe(p, j), cerca = (q: { x: number; y: number; z: number }, r: number) => ({ x: q.x + z.entre(-r, r), y: q.y, z: q.z + z.entre(-r, r) });
 		if (p.reglas.cosa === 'bola') {
 			const b = p.cosas[0], d = p.jugadores.find((q) => q.id === b.lleva);
@@ -279,7 +296,7 @@ export class Bot {
 
 	/** A la bulla: donde suena o donde lo vio por última vez; si no, a cualquier parte. */
 	private elegir(p: Partida, c: Caminos, j: Jugador, o?: Jugador): number {
-		const z = this.azar, va = p.cosas.length ? this.mision(p, j) : this.antoja && this.insiste > 0 ? (p.carros.find((q) => q.id === this.antoja) ?? null) : p.horda ? this.compania(p, j) : null;
+		const z = this.azar, va = p.cosas.length || (p.zonas.length && !(this.antoja && this.insiste > 0)) ? this.mision(p, j) : this.antoja && this.insiste > 0 ? (p.carros.find((q) => q.id === this.antoja) ?? null) : p.horda ? this.compania(p, j) : null;
 		if (va) return c.cercano(va.x, va.y, va.z);
 		if (o || this.perdido > 0) if (Math.hypot(this.donde.x - j.x, this.donde.z - j.z) > 3) return c.cercano(this.donde.x, this.donde.y, this.donde.z);
 		const vivos = p.jugadores.filter((q) => q !== j && q.vivo && enemigos(j, q));

@@ -2,13 +2,21 @@
 	import { ARMAS } from '../nucleo/datos';
 	import type { Juego } from '../juego/juego.svelte';
 	import Arma from './Arma.svelte';
+	import Salidas from './Salidas.svelte';
 	import Tabla from './Tabla.svelte';
 	let { j }: { j: Juego } = $props();
 	const h = $derived(j.hud);
 	const reloj = $derived(`${Math.floor(h.queda / 60)}:${String(h.queda % 60).padStart(2, '0')}`);
 	const viva = $derived(j.golpes[j.golpes.length - 1]);
 	const tacto = $derived(j.aparato === 'tactil');
+	const NAVE = { pickup: 'Pickup', tanque: 'Tanque', heli: 'Helicóptero', avion: 'Avioneta' };
+	const z = $derived(h.zonas[h.enZona]);
+	const vuela = $derived(h.carro?.clase === 'heli' || h.carro?.clase === 'avion');
 </script>
+
+{#snippet tomando()}
+	{#if z}<div class="toma"><b>{z.de === 'nos' && z.va >= 1 ? `${z.nombre}: cuidándolo` : z.va < 0 && z.de === 'ellos' ? `Quitándoles ${z.nombre}` : `Tomando ${z.nombre}`}</b><div class={{ mia: z.va > 0 }}><i style:transform="scaleX({Math.abs(z.va)})"></i></div></div>{/if}
+{/snippet}
 
 <div class={['hud', { tacto, lupa: h.lupa }]}>
 	{#if h.lupa}<div class="vidrio"><i></i></div>{/if}
@@ -17,14 +25,19 @@
 
 	<div class="arriba">
 		<div class="marcador">{#if h.horda}<b>{h.nuestros ? `Oleada ${h.nuestros}` : 'Prepárate'}</b>{#if h.ellos}<span><strong>{h.ellos}</strong> quedan</span>{:else if h.nuestros}<span>Respira</span>{/if}{:else if h.equipos}<span class="nos" aria-label="Nosotros">{h.nuestros}</span><span class="meta">a {h.meta}</span><span class="ellos" aria-label="Ellos">{h.ellos}</span>{:else}<b class={{ gana: h.puesto === 1 }}>{h.puesto}.º</b><span><strong>{h.bajas}</strong> / {h.meta}</span>{/if}{#if !h.horda}<time class={{ poco: h.queda <= 30 }}>{reloj}</time>{/if}</div>
+		{#if h.zonas.length}<div class="zonas" aria-label="Zonas">{#each h.zonas as z, i (i)}<div class={[z.de, { aqui: i === h.enZona }]}><i style:transform="scaleX({Math.abs(z.va)})" class={{ mia: z.va > 0 }}></i><span>{z.nombre}</span></div>{/each}</div>{/if}
 		{#if h.jefe}<div class="jefe"><span>Don Lunes</span><div><i style:transform="scaleX({h.jefe})"></i></div></div>{/if}
 	</div>
-	{#if j.pistas && !h.muerto && !h.carro && !(h.horda && h.nuestros)}<div class={['lema', { horda: h.horda }]}>{h.lema}</div>{/if}
-	{#each j.marcas as m (m.k)}<div class={['marca', m.tipo, { mio: m.mio, borde: m.borde }]} style:left="{m.x}%" style:top="{m.y}%">{#if m.tipo === 'aliado'}{m.texto}{:else}<i></i><span>{m.texto} <small>{m.lejos} m</small></span>{/if}</div>{/each}
+	{#if j.pistas && !h.muerto && !h.carro && !(h.horda && h.nuestros)}<div class={['lema', { horda: h.horda, baja: h.zonas.length }]}>{h.lema}</div>{/if}
+	{#each j.marcas as m (m.k)}<div class={['marca', m.tipo, { mio: m.mio, borde: m.borde, libre: m.libre }]} style:left="{m.x}%" style:top="{m.y}%">{#if m.tipo === 'aliado'}{m.texto}{:else}<i></i><span>{m.texto} <small>{m.lejos} m</small></span>{/if}</div>{/each}
 	<ul class="avisos" aria-live="polite">{#each j.avisos as q (q.k)}<li class={{ bueno: q.bueno }}>{q.texto}</li>{/each}</ul>
 	<ul class="feed">
 		{#each j.feed as f (f.k)}<li class={{ mio: f.mio, mia: f.mia }}>{#if f.de !== f.a}<span>{f.de}</span>{/if}<Arma n={f.arma} alto={12} />{#if f.cabeza}<em>cabeza</em>{/if}<span>{f.a}</span></li>{/each}
 	</ul>
+
+	{#if h.enZona >= 0 && !h.muerto}{@render tomando()}{/if}
+	{#if h.fija && !h.muerto}<div class={['fija', { ya: h.fija >= 1 }]} style:left="{h.fijaX}%" style:top="{h.fijaY}%" style:--f={h.fija}><i></i><i></i><i></i><i></i></div>{/if}
+	{#if h.sigue}<div class="alerta">¡Te sigue un cohete!</div>{:else if h.cae}<div class="alerta calma">Mantén {#if tacto}saltar{:else}<kbd>{j.aparato === 'control' ? 'A' : 'Espacio'}</kbd>{/if} y abres el paraguas</div>{/if}
 
 	{#if h.carro?.artilla && !h.muerto}
 		<div class={['punta', { listo: h.carro.carga >= 1, cerca: Math.hypot(h.carro.x - 50, h.carro.y - 50) < 2.5 }]} style:left="{h.carro.x}%" style:top="{h.carro.y}%"></div>
@@ -51,7 +64,9 @@
 	{:else if h.tumbado}
 		<div class="caido"><b>Te tumbaron</b><span>{h.sola ? 'Aguanta: te levantas solo esta vez' : `Pide ayuda: te quedan ${h.tumbado} s`}</span><div class="alza"><i style:transform="scaleX({h.ayuda})"></i></div></div>
 	{:else if h.muerto}
-		<div class="caido"><b>{h.verdugo ? `Te eliminó ${h.verdugo}` : h.con === 'agua' ? 'Al agua, pato' : 'Esa fue tuya'}</b><span>{#if h.verdugo && h.con !== 'agua'}<Arma n={h.con} alto={16} />{/if} Vuelves en {h.vuelve.toFixed(1).replace('.', ',')}</span></div>
+		<div class="caido"><b>{h.verdugo ? `Te eliminó ${h.verdugo}` : h.con === 'agua' ? 'Al agua, pato' : 'Esa fue tuya'}</b><span>{#if h.verdugo && h.con !== 'agua'}<Arma n={h.con} alto={16} />{/if} Vuelves en {h.vuelve.toFixed(1).replace('.', ',')}</span>
+			{#if h.zonas.length && !tacto}<div class="sitio"><Salidas {j} /></div>{/if}
+		</div>
 	{:else if h.baile}
 		<div class="caido baila"><b>{h.celebra ? 'Celebrando' : 'Bailando'}</b><span>Muévete para seguir</span></div>
 	{/if}
@@ -60,9 +75,9 @@
 	{#if h.horda}<div class="puntos"><strong>{h.puntos}</strong> puntos</div>{/if}
 	{#if h.carro}
 		<div class={['tablero', { mal: h.carro.vida < 0.35, solo: h.carro.maneja || h.carro.artilla }]}>
-			{#if h.carro.maneja}<strong>{h.carro.v}<small> km/h</small></strong>{/if}
-			<div class="chapa"><span>{h.carro.tanque ? 'Tanque' : 'Pickup'}</span><div><i style:transform="scaleX({h.carro.vida})"></i></div></div>
-			{#if h.carro.maneja && !h.carro.tanque}<div class="chapa turbo"><span>Turbo</span><div><i style:transform="scaleX({h.carro.turbo})"></i></div></div>{/if}
+			{#if h.carro.maneja}<strong>{h.carro.v}<small> km/h</small></strong>{#if vuela}<strong class="altura">{h.carro.alto}<small> m</small></strong>{/if}{/if}
+			<div class="chapa"><span>{NAVE[h.carro.clase]}</span><div><i style:transform="scaleX({h.carro.vida})"></i></div></div>
+			{#if h.carro.maneja && h.carro.clase === 'pickup'}<div class="chapa turbo"><span>Turbo</span><div><i style:transform="scaleX({h.carro.turbo})"></i></div></div>{/if}
 		</div>
 	{/if}
 	{#if !h.carro || (!h.carro.maneja && !h.carro.artilla)}<div class="armas">
@@ -70,7 +85,7 @@
 		<ol>{#each h.armas as a, i (a)}<li class={{ puesta: i === h.arma }}>{#if !tacto}<small>{i + 1}</small>{/if}<Arma n={a} alto={15} />{#if i === h.arma && !tacto}<span>{ARMAS[a].nombre}{h.mejorada ? ' doble' : ''}</span>{/if}</li>{/each}</ol>
 	</div>{/if}
 	{#if j.pistas && !tacto && !h.muerto}
-		<div class={['pistas', { horda: h.horda }]}>{#if h.carro}{#if h.carro.maneja}{#if j.aparato === 'control'}<span>{h.carro.tanque ? 'Gatillo derecho dispara' : 'Gatillo derecho mete turbo'}</span><span>A frena de mano</span><span>X se baja</span>{:else}<span><kbd>WASD</kbd> maneja</span>{#if h.carro.tanque}<span><kbd>Clic</kbd> dispara el cañón</span>{:else}<span><kbd>Mayús</kbd> turbo</span><span><kbd>Espacio</kbd> freno de mano</span>{/if}<span><kbd>T</kbd> pita</span><span><kbd>F</kbd> se baja</span>{/if}{:else}<span><kbd>{j.aparato === 'control' ? 'X' : 'F'}</kbd> se baja</span>{/if}{:else if j.aparato === 'control'}<span>Gatillo derecho dispara</span><span>Gatillo izquierdo apunta</span><span>B se barre</span><span>Y cambia de arma</span><span>LB tira granada</span>{:else}<span><kbd>WASD</kbd> corre</span><span><kbd>Mayús</kbd> se barre</span><span><kbd>Clic der.</kbd> apunta</span><span><kbd>1 2 3</kbd> cambia de arma</span><span><kbd>G</kbd> tira granada</span><span><kbd>T</kbd> baila</span><span><kbd>X</kbd> pinta la pared</span>{#if j.red}<span><kbd>V</kbd> dice algo</span>{/if}{/if}</div>
+		<div class={['pistas', { horda: h.horda }]}>{#if h.carro}{#if h.carro.maneja && vuela}{#if j.aparato === 'control'}<span>Va hacia donde miras</span>{#if h.carro.clase === 'heli'}<span>A sube, B baja</span>{/if}<span>Gatillo derecho dispara</span><span>X se tira</span>{:else}<span>Va hacia donde miras</span>{#if h.carro.clase === 'heli'}<span><kbd>Espacio</kbd> sube</span><span><kbd>C</kbd> baja</span>{:else}<span><kbd>W</kbd> más motor</span><span><kbd>S</kbd> menos</span>{/if}<span><kbd>Clic</kbd> dispara</span><span><kbd>F</kbd> se tira</span>{/if}{:else if h.carro.maneja}{#if j.aparato === 'control'}<span>{h.carro.tanque ? 'Gatillo derecho dispara' : 'Gatillo derecho mete turbo'}</span><span>A frena de mano</span><span>X se baja</span>{:else}<span><kbd>WASD</kbd> maneja</span>{#if h.carro.tanque}<span><kbd>Clic</kbd> dispara el cañón</span>{:else}<span><kbd>Mayús</kbd> turbo</span><span><kbd>Espacio</kbd> freno de mano</span>{/if}<span><kbd>T</kbd> pita</span><span><kbd>F</kbd> se baja</span>{/if}{:else}<span><kbd>{j.aparato === 'control' ? 'X' : 'F'}</kbd> se baja</span>{/if}{:else if j.aparato === 'control'}<span>Gatillo derecho dispara</span><span>Gatillo izquierdo apunta</span><span>B se barre</span><span>Y cambia de arma</span><span>LB tira granada</span>{:else}<span><kbd>WASD</kbd> corre</span><span><kbd>Mayús</kbd> se barre</span><span><kbd>Clic der.</kbd> apunta</span><span><kbd>1 2 3</kbd> cambia de arma</span><span><kbd>G</kbd> tira granada</span><span><kbd>T</kbd> baila</span><span><kbd>X</kbd> pinta la pared</span>{#if j.red}<span><kbd>V</kbd> dice algo</span>{/if}{/if}</div>
 	{/if}
 	{#if j.red}
 		{#if j.red.estado === 'volviendo'}<div class="red">Se cayó la red. Volviendo a tu partida…</div>{:else if j.red.ping > 220}<div class="red">Red lenta: {j.red.ping} ms</div>{/if}
@@ -87,6 +102,21 @@
 	.marcador b { font: 400 21px/1 var(--letrero); color: var(--crema); } .marcador b.gana { color: var(--amarillo); }
 	.marcador strong { font-size: 23px; } .marcador time.poco { color: #ff8f7a; }
 	.marcador .nos { font: 400 23px/1 var(--letrero); color: #6fb0ff; } .marcador .ellos { font: 400 23px/1 var(--letrero); color: #ff7a66; } .marcador .meta { font-size: 15px; color: #c9bccf; }
+	.zonas { display: flex; gap: 4px; margin-top: 5px; text-shadow: none; }
+	.zonas div { position: relative; width: 78px; height: 24px; border-radius: 6px; background: #1a1622b8; overflow: hidden; display: grid; place-items: center; font-size: 13px; font-weight: 700; border: 2px solid #1a1622; }
+	.zonas i { position: absolute; inset: 0; background: #d8432eb0; transform-origin: right; } .zonas i.mia { background: #2f74dcb0; transform-origin: left; }
+	.zonas span { position: relative; } .zonas .nos { border-color: #6fb0ff; } .zonas .ellos { border-color: #ff7a66; } .zonas .aqui { box-shadow: 0 0 0 2px var(--amarillo); }
+	.toma { position: absolute; left: 0; right: 0; bottom: calc(var(--abajo) + 84px); display: grid; justify-items: center; gap: 5px; font-size: 18px; }
+	.toma div { width: 190px; height: 11px; border-radius: 5px; background: #1a1622c0; border: 2px solid #1a1622; overflow: hidden; } .toma i { display: block; height: 100%; background: #ff5a44; transform-origin: left; } .toma .mia i { background: #4f9bff; }
+	.tacto .toma { bottom: auto; top: calc(var(--arriba) + 128px); }
+	.fija { position: absolute; color: #fff4de; } .fija.ya { color: #ff5a44; }
+	.fija i { position: absolute; width: 13px; height: 13px; margin: -6.5px; border: solid currentColor; border-width: 3px 0 0 3px; --d: calc(-38px + var(--f) * 18px); transform: rotate(0deg) translate(var(--d), var(--d)); }
+	.fija i:nth-child(2) { transform: rotate(90deg) translate(var(--d), var(--d)); } .fija i:nth-child(3) { transform: rotate(180deg) translate(var(--d), var(--d)); } .fija i:nth-child(4) { transform: rotate(270deg) translate(var(--d), var(--d)); }
+	.alerta { position: absolute; left: 0; right: 0; top: 33%; text-align: center; font: 400 22px/1.1 var(--letrero); color: #ff7a66; } .alerta.calma { font: 700 18px/1.3 var(--texto); color: var(--crema); }
+	.sitio { pointer-events: auto; }
+	.altura { margin-left: 10px; }
+	.marca.zona i { background: #ff5a44; } .marca.zona.mio i { background: #4f9bff; } .marca.zona.libre i { background: #e9e4d8; } .marca.zona { font-size: 14px; }
+	.lema.baja { top: calc(var(--arriba) + 80px); }
 	.lema { position: absolute; left: 0; right: 0; top: calc(var(--arriba) + 50px); text-align: center; font-size: 18px; padding: 0 var(--orilla); }
 	.marca { position: absolute; transform: translate(-50%, -100%); display: grid; justify-items: center; font-size: 15px; white-space: nowrap; } .marca.aliado { color: #9cc8ff; font-size: 14px; opacity: .85; }
 	.marca i { width: 17px; height: 17px; transform: rotate(45deg); background: #ff5a44; border: 3px solid #1a1622; } .marca.mio i { background: #4f9bff; } .marca.bola i { border-radius: 50%; background: var(--amarillo); } .marca.base i { background: #4f9bff; border-radius: 4px; } .marca.borde { transform: translate(-50%, -50%); } .marca.borde span { display: none; }

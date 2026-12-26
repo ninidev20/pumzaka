@@ -58,6 +58,10 @@ const RECETAS: Record<string, [number, () => Onda]> = {
 	espray: [0.7, () => junta(ruido((t) => 5200 + 1800 * Math.sin(t * 40), (t) => Math.min(1, t * 30) * (t < 0.45 ? 0.8 : 0.8 * ex(t - 0.45, 18))), clic(2600, 90, 0.2), tras(0.06, clic(2200, 90, 0.2)))],
 	boton: [0.07, () => clic(720, 60, 0.35)],
 	canon: [1.3, () => junta(ruido((t) => 300 + 5200 * ex(t, 16), (t) => ex(t, 6) * 2), (t) => baja(t, 150, 32, 14) * ex(t, 5) * 1.6, clic(1500, 90, 0.3), tras(0.5, junta(ruido(() => 2600, (t) => ex(t, 40) * 0.35), clic(520, 40, 0.25))))],
+	fijada: [0.16, () => (t) => (t % 0.08 < 0.05 ? Math.sin(T * 1480 * t) * 0.5 : 0)],
+	feria: [0.5, () => junta(ruido((t) => 1800 + 2600 * ex(t, 9), (t) => Math.min(1, t * 40) * ex(t, 8) * 0.9), (t) => Math.sin(T * (700 * t + 900 * t * t)) * ex(t, 7) * 0.25)],
+	pelota: [0.09, () => junta((t) => baja(t, 520, 180, 40) * ex(t, 60) * 0.8, ruido(() => 3200, (t) => ex(t, 110) * 0.6))],
+	splat: [0.16, () => junta(ruido((t) => 900 + 2400 * ex(t, 40), (t) => ex(t, 34) * 1.2), (t) => baja(t, 260, 120, 40) * ex(t, 40) * 0.6)],
 	choca: [0.6, () => junta(ruido((t) => 700 + 4200 * ex(t, 24), (t) => ex(t, 11) * 1.8), (t) => baja(t, 170, 50, 30) * ex(t, 12) * 1.1, clic(1130, 16, 0.22), clic(1790, 20, 0.16), tras(0.09, clic(2480, 24, 0.12)))],
 	chapa: [0.12, () => junta(clic(940, 55, 0.5), clic(1510, 70, 0.35), ruido(() => 5200, (t) => ex(t, 90) * 0.6))],
 	puerta: [0.3, () => junta(ruido(() => 900, (t) => ex(t, 40) * 1.2), (t) => baja(t, 150, 70, 40) * ex(t, 30), tras(0.11, junta(clic(700, 60, 0.4), ruido(() => 2400, (t) => ex(t, 60) * 0.8))))],
@@ -145,7 +149,7 @@ export function sonar(n: string, v = 1, donde?: { x: number; y: number; z: numbe
 // Motores: dos voces que suenan seguido y solo cambian de tono. Una es la tuya; la otra, la del carro más cerca.
 interface Voz { grave: OscillatorNode; agudo: OscillatorNode; ruido: AudioBufferSourceNode; filtro: BiquadFilterNode; roza: GainNode; vol: GainNode; pan: StereoPannerNode }
 const voces: (Voz | null)[] = [null, null];
-export interface Ronco { tanque: boolean; v: number; turbo: boolean; derrapa: boolean; fuerza: number; donde?: { x: number; y: number; z: number } }
+export interface Ronco { tanque: boolean; vuela?: 'heli' | 'avion'; v: number; turbo: boolean; derrapa: boolean; fuerza: number; donde?: { x: number; y: number; z: number } }
 export function motor(n: 0 | 1, q: Ronco | undefined) {
 	if (!ctx || ctx.state !== 'running') return;
 	let z = voces[n];
@@ -163,10 +167,10 @@ export function motor(n: 0 | 1, q: Ronco | undefined) {
 	let f = q.fuerza, pan = 0;
 	if (q.donde) { const dx = q.donde.x - oido.x, dz = q.donde.z - oido.z, l = Math.hypot(dx, q.donde.y - oido.y, dz); f /= 1 + (l / 8) ** 1.6; pan = ((dx * Math.cos(oido.giro) - dz * Math.sin(oido.giro)) / Math.max(1, l)) * 0.8; }
 	// Cambios de marcha de mentira: el tono sube y vuelve a bajar.
-	const marcha = q.tanque ? v : (v * 3) % 1, base = q.tanque ? 32 + v * 26 : 44 + marcha * 46 + v * 26 + (q.turbo ? 26 : 0);
-	z.grave.frequency.setTargetAtTime(base, t, 0.05); z.agudo.frequency.setTargetAtTime(base * (q.tanque ? 0.5 : 2.01), t, 0.05);
-	z.filtro.frequency.setTargetAtTime((q.tanque ? 210 : 340) + v * 520 + (q.turbo ? 900 : 0), t, 0.08);
-	z.roza.gain.setTargetAtTime(q.derrapa ? 0.9 : q.tanque ? 0.12 + v * 0.3 : q.turbo ? 0.5 : v * 0.12, t, 0.06);
+	const marcha = q.tanque ? v : (v * 3) % 1, base = q.vuela === 'heli' ? 25 + (q.turbo ? 8 : 0) + v * 5 : q.vuela ? 62 + v * 46 : q.tanque ? 32 + v * 26 : 44 + marcha * 46 + v * 26 + (q.turbo ? 26 : 0);
+	z.grave.frequency.setTargetAtTime(base, t, 0.05); z.agudo.frequency.setTargetAtTime(base * (q.vuela === 'heli' ? 3.02 : q.tanque ? 0.5 : 2.01), t, 0.05);
+	z.filtro.frequency.setTargetAtTime(q.vuela === 'heli' ? 520 : q.vuela ? 700 + v * 500 : (q.tanque ? 210 : 340) + v * 520 + (q.turbo ? 900 : 0), t, 0.08);
+	z.roza.gain.setTargetAtTime(q.vuela ? 0.3 : q.derrapa ? 0.9 : q.tanque ? 0.12 + v * 0.3 : q.turbo ? 0.5 : v * 0.12, t, 0.06);
 	z.vol.gain.setTargetAtTime(f * (0.2 + v * 0.16), t, 0.08);
 	z.pan.pan.setTargetAtTime(pan, t, 0.05);
 }

@@ -7,7 +7,7 @@ import { cargaDe } from '../nucleo/objetivos';
 import { enemigos, type Jugador, type Partida } from '../nucleo/partida';
 import type { Venta } from '../nucleo/zombis';
 import { huesosNuevos, posar, posarManos, type Manos } from '../motor/animar';
-import { HUESOS_CARRO, pickup, PINTA_CARRO, posarCarro, tanque } from '../motor/carros';
+import { HUESOS_CARRO, avion, heli, paraguas, pickup, PINTA_CARRO, posarCarro, tanque } from '../motor/carros';
 import { Chispas, plano, S } from '../motor/chispas';
 import { giroCorto, giroXYZ, hacia, mezclar, por, topar } from '../motor/mates';
 import { arma, bandera, bola, brazoPropio, cargador, cohete, engranaje, granada, olla, personaje, puesto, PINTA, PUNTOS } from '../motor/modelos';
@@ -48,7 +48,7 @@ const rgb = (r: number, g: number, b: number) => { const q = (v: number) => Math
 export class Escenario {
 	readonly chispas: Chispas;
 	private vistas = new Map<number, Vista>();
-	private cuerpos: Malla[]; private armas: Record<string, Malla> = {}; private cargas: Record<string, Malla> = {}; private brazos: Malla[]; private cohete: Malla; private granada: Malla; private bandera: Malla; private bola: Malla; private puesto: Malla; private olla: Malla; private engranaje: Malla; private carros: Record<ClaseCarro, Malla>;
+	private cuerpos: Malla[]; private armas: Record<string, Malla> = {}; private cargas: Record<string, Malla> = {}; private brazos: Malla[]; private cohete: Malla; private granada: Malla; private bandera: Malla; private bola: Malla; private puesto: Malla; private olla: Malla; private engranaje: Malla; private paraguas: Malla; private carros: Record<ClaseCarro, Malla>;
 	private rodados = new Map<number, VistaCarro>();
 	private pintas: Record<string, Float32Array> = {};
 	private manchas = new Quads(420); private quads = new Quads(1400); private destellos = new Quads(16);
@@ -107,7 +107,8 @@ export class Escenario {
 		this.puesto = pintor.malla(puesto());
 		this.olla = pintor.malla(olla());
 		this.engranaje = pintor.malla(engranaje());
-		this.carros = { pickup: pintor.malla(pickup()), tanque: pintor.malla(tanque()) };
+		this.carros = { pickup: pintor.malla(pickup()), tanque: pintor.malla(tanque()), heli: pintor.malla(heli()), avion: pintor.malla(avion()) };
+		this.paraguas = pintor.malla(paraguas());
 		pintor.lamina = lamina;
 	}
 	limpiar() { this.rodados.clear(); this.pegados.clear(); this.vistas.clear(); this.chispas.limpiar(); this.cohetes.clear(); this.luces = []; }
@@ -161,6 +162,7 @@ export class Escenario {
 				break;
 			}
 			case 'explosion': {
+				if (e.que === 'pelota') { c.salpica(e.x, e.y, e.z, e.cohete); break; }
 				const piso = p.mundo.piso(e.x, e.y + 0.3, e.z), d = Math.hypot(e.x - cam.x, e.y - cam.y, e.z - cam.z);
 				const de = p.jugadores.find((j) => j.id === e.de), n = de ? pintaDe(de.gala, 'bazuca') : 0;
 				c.explosion(e.x, e.y, e.z, piso, n ? PINTADO[n].trazo : undefined);
@@ -177,7 +179,7 @@ export class Escenario {
 			case 'pisoton': { const v = this.vistas.get(e.id); if (v) { for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2; c.polvo(v.x + Math.cos(a) * (1.2 + (k % 3) * 1.4), v.y, v.z + Math.sin(a) * (1.2 + (k % 3) * 1.4), 3, 1.8); } this.sacude = Math.min(1.2, this.sacude + topar(1.3 - Math.hypot(v.x - cam.x, v.z - cam.z) / 14, 0, 1)); } break; }
 			case 'levanta': case 'compra': { const v = this.vistas.get(e.id); if (v) c.aparece(v.x, v.y, v.z, 0.4, 1, 0.5); break; }
 			case 'recarga': break;
-			case 'cohete': if (e.canon) {
+			case 'cohete': if (e.que === 'feria' || e.que === 'pelota') { const l = Math.hypot(e.vx, e.vy, e.vz); c.fogonazo(e.x, e.y, e.z, e.vx / l, e.vy / l, e.vz / l, e.que === 'feria' ? 1.2 : 0.7); this.luz(e.x, e.y, e.z, 6, 3.6, 1.6, 6, 0.06); } else if (e.que === 'canon') {
 				const l = Math.hypot(e.vx, e.vy, e.vz), dx = e.vx / l, dy = e.vy / l, dz = e.vz / l, j = p.jugadores.find((q) => q.id === e.de), v = j && this.rodados.get(j.en);
 				if (v) v.patada = 1;
 				c.fogonazo(e.x, e.y, e.z, dx, dy, dz, 2.6); c.polvo(e.x, e.y - 1.2, e.z, 10, 2.4);
@@ -251,7 +253,7 @@ export class Escenario {
 			const r = this.cohetes.get(c.id) ?? { x: c.x, y: c.y, z: c.z, estela: 0 };
 			this.cohetes.set(c.id, r);
 			r.estela += dt;
-			if (c.granada) { r.estela = 0; continue; }
+			if (c.que === 'granada' || c.que === 'pelota') { r.estela = 0; continue; }
 			while (r.estela > 0.012) { r.estela -= 0.012; const q = this.z.n(); this.chispas.estela(mezclar(r.x, c.x, q), mezclar(r.y, c.y, q), mezclar(r.z, c.z, q)); }
 		}
 		for (const id of this.cohetes.keys()) if (!p.cohetes.some((c) => c.id === id)) this.cohetes.delete(id);
@@ -269,6 +271,15 @@ export class Escenario {
 			v.giro = v.ag + giroCorto(c.giro - v.ag) * k; v.torre = v.at + giroCorto(c.torre - v.at) * k;
 			if (c.vuelve > 0) { v.golpe = 0; continue; }
 			const s = Math.sin(v.giro), q = Math.cos(v.giro), vf = -c.vx * s - c.vz * q, vl = c.vx * q - c.vz * s, gira = giroCorto(c.giro - v.ag) * 60, r = c.clase === 'pickup' ? 0.47 : 0.6;
+			if (t.vuela) {
+				// Las aspas agarran vuelo al subirse alguien y se van apagando solas.
+				v.vf = hacia(v.vf, c.gente[0] || !c.suelo ? 1 : 0, 1.4, dt); v.rueda = (v.rueda + v.vf * dt * (t.vuela === 'heli' ? 19 : 31)) % (Math.PI * 2); v.golpe = Math.max(0, v.golpe - dt * 6); v.mece = v.ladea = 0;
+				if (++v.mira % 9 === 0) { v.sol = p.mundo.rayo(v.x, v.y + 2.6, v.z, sx, sy, sz, 70) ? 0.12 : 1; v.cielo = p.mundo.rayo(v.x, v.y + 2.8, v.z, 0, 1, 0, 12) ? 0.45 : 1; }
+				const h = p.mundo.piso(v.x, v.y + 0.4, v.z), mal = 1 - c.vida / t.vida;
+				if (t.vuela === 'heli' && v.vf > 0.5 && v.y - h < 6 && this.z.n() < dt * 30) { const a = this.z.n() * 6.28; c0.polvo(v.x + Math.cos(a) * 3, h + 0.05, v.z + Math.sin(a) * 3, 1, 1.6); }
+				if (mal > 0.5 && (v.humo += dt * (mal > 0.8 ? 40 : 14)) > 1) { v.humo = 0; if (mal > 0.8) c0.estela(v.x, v.y + 1.4, v.z); else c0.polvo(v.x, v.y + 1.4, v.z, 1, 0.6); }
+				continue;
+			}
 			v.rueda = (v.rueda + (vf * dt) / r) % (Math.PI * 2);
 			v.timon = hacia(v.timon, topar(Math.abs(vf) > 1 ? Math.atan((gira * 2.8) / vf) : 0, -0.6, 0.6), 12, dt);
 			// La carrocería se mece: levanta la trompa al acelerar y se recuesta en las curvas.
@@ -293,7 +304,7 @@ export class Escenario {
 			posarCarro(c.clase, { x, y, z, giro: v.giro, cabeceo: c.cabeceo + v.mece, ladea: c.ladea + v.ladea, rueda: v.rueda, timon: v.timon, torre: v.torre, torreA: c.torreA, patada: v.patada }, v.huesos);
 			const ves = this.vestirCarro(c.clase, c.pinta), de = c.gente.map((id) => (id ? p.jugadores.find((j) => j.id === id) : undefined)).find(Boolean);
 			f.push({ malla: this.carros[c.clase], huesos: v.huesos, paleta: ves.paleta, dibujo: ves.dibujo, sol: v.sol, cielo: v.cielo, golpe: v.golpe * 0.5, borde: yo && de && de !== yo && !(yo.en === c.id) ? (enemigos(yo, de) ? this.borde : this.aliado) : undefined });
-			for (const o of t.discos) { const h = p.mundo.piso(x + s * o, y + 0.9, z + q * o), d = y - h; if (d < 7) plano(mq, x + s * o, h + 0.016, z + q * o, 0, 1, 0, t.radio * 1.35 * (1 + Math.max(0, d) * 0.08), 0, S.sombra, 0.05, 0.03, 0.09, 0.9 * (1 - Math.max(0, d) / 7)); }
+			for (const o of t.discos) { const h = p.mundo.piso(x + s * o, y + 0.9, z + q * o), d = (y - h) * (t.vuela ? 0.3 : 1); if (d < 7) plano(mq, x + s * o, h + 0.016, z + q * o, 0, 1, 0, t.radio * 1.35 * (1 + Math.max(0, d) * 0.08), 0, S.sombra, 0.05, 0.03, 0.09, 0.9 * (1 - Math.max(0, d) / 7)); }
 		}
 	}
 	/** Manos propias: siguen a la mirada con un poco de retraso y sienten cada tiro. */
@@ -329,6 +340,7 @@ export class Escenario {
 			// En el tanque nadie se ve; en el pickup, el que maneja va sentado.
 			const mueble = !muerto && j.en ? p.carros.find((c) => c.id === j.en) : undefined, sentado = !!mueble && guardado(p, j);
 			if (sentado && mueble!.clase === 'tanque') continue;
+			if (j.planea && !muerto && !mueble) { const e = propia && j === yo ? 0.6 : 0, g = giroXYZ(v.x + Math.sin(this.t * 1.7) * 0.05 - Math.sin(v.giro) * e, v.y + 2.35 + e, v.z - Math.cos(v.giro) * e, Math.sin(this.t * 2.1) * 0.06, v.giro, Math.sin(this.t * 1.7) * 0.07); f.push({ malla: this.paraguas, huesos: g, paleta: v.paleta, sol: v.sol, cielo: v.cielo, borde: j === yo || !yo ? undefined : enemigos(yo, j) ? this.borde : this.aliado }); }
 			if (muerto && (v.caido < 0 || v.caido > 6)) continue;
 			if (!muerto && !mueble) sombras.push([v.x, v.y, v.z, 0.5 * j.talla]);
 			if (propia && j === yo) continue;
@@ -351,7 +363,8 @@ export class Escenario {
 		this.ponerCosas(p, f, mq, yo, cam);
 		if (p.horda) this.ponerPuestos(p, f, mq);
 		for (const c of p.cohetes) {
-			if (c.granada) {
+			if (c.que === 'pelota') { this.chispas.pelota(c.x, c.y, c.z, c.id); continue; }
+			if (c.que === 'granada') {
 				const r = this.cohetes.get(c.id), g = giroXYZ(r ? mezclar(r.x, c.x, k) : c.x, (r ? mezclar(r.y, c.y, k) : c.y) + 0.01, r ? mezclar(r.z, c.z, k) : c.z, c.vida * 7, c.vida * 3, c.vida * 5);
 				f.push({ malla: this.granada, huesos: g, paleta: this.pintas.bazuca, sol: 0.7, cielo: 1, golpe: c.vida < 0.6 && c.vida * 10 % 1 < 0.4 ? 0.6 : 0, borde: this.borde });
 				continue;
@@ -403,7 +416,7 @@ export class Escenario {
 		if (q.espray !== undefined) { this.pegados.set(-1, { n: q.espray, t: 1, x: p[0], y: p[1], z: p[2], nx: v[8], ny: v[9], nz: v[10], gira: Math.sin(this.t) * 0.06 }); return; }
 		if (q.carro) {
 			// Da vueltas despacio, un poco visto desde arriba, y mueve las llantas de adelante.
-			const ves = this.vestirCarro(q.carro, q.pinta ?? 0), largo = q.carro === 'tanque' ? 6.6 : 5.4, a = (asp > 1 ? t * asp * 0.86 : t * asp * 1.75) / largo, h = this.exhibido;
+			const ves = this.vestirCarro(q.carro, q.pinta ?? 0), largo = q.carro === 'heli' || q.carro === 'avion' ? 7.6 : q.carro === 'tanque' ? 6.6 : 5.4, a = (asp > 1 ? t * asp * 0.86 : t * asp * 1.75) / largo, h = this.exhibido;
 			posarCarro(q.carro, { x: 0, y: -1, z: 0, giro: this.t * 0.55, cabeceo: 0, ladea: 0, rueda: this.t * 2, timon: Math.sin(this.t * 0.9) * 0.4, torre: this.t * 0.55 + Math.sin(this.t * 0.6) * 0.5, torreA: 0.08, patada: 0 }, h);
 			const base = por(giroXYZ(p[0], p[1], p[2], cam.alza, cam.giro, 0), giroXYZ(0, 0, 0, 0.24, 0, 0));
 			for (let i = 0; i < 12; i++) base[i] *= a;

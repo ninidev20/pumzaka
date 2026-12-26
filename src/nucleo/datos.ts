@@ -62,6 +62,11 @@ export const ARMAS: Record<TipoArma, Arma> = {
 	}
 };
 /** El cañón del tanque: segundos entre tiros con artillero y manejando solo, y hasta dónde sube y baja. */
+/** Cohetes de feria del helicóptero y pelotas de pintura de la avioneta. */
+export const FERIA = { dano: 62, radio: 3.5, empuje: 11, propio: 0, v: 48, cadencia: 0.62 };
+export const PELOTA = { dano: 19, radio: 1.7, empuje: 1.5, propio: 0, v: 95, cadencia: 0.11 };
+/** Fijar una nave con la bazuca: qué tan cerca de la cruz, hasta dónde, cuánto tarda y qué tanto dobla el cohete. */
+export const FIJA = { abre: 0.13, lejos: 130, tarda: 0.65, dobla: 1.75 };
 export const CANON = { dano: 150, radio: 5.2, empuje: 15, propio: 0.2, v: 62, cadencia: 1.7, solo: 2.7, sube: 0.5, baja: -0.16 };
 export const GRANADA = { dano: 115, radio: 5, empuje: 13, propio: 0.6, v: 17, mecha: 1.9, cada: 0.7 };
 
@@ -90,4 +95,4 @@ export const MARCHA = {
 	tope: 34
 };
 
-export const NOMBRES = ['Bien Cuidao', 'Tía Yuya', 'El Buay', 'Mango Verde', 'Sancocho', 'Doña Plena', 'Patacón', 'Chicheme', 'Raspao', 'Bocadito', 'Tamborito', 'Mojadera', 'Hojaldre', 'Pixvae', 'Carimañola', 'Saril'];
+export const NOMBRES = ['Bien Cuidao', 'Tía Yuya', 'El Buay', 'Mango Verde', 'Sancocho', 'Doña Plena', 'Patacón', 'Chicheme', 'Raspao', 'Bocadito', 'Tamborito', 'Mojadera', 'Hojaldre', 'Pixvae', 'Carimañola', 'Saril', 'Bollo Preñao', 'Chirriscazo', 'La Pollera', 'Guandú', 'Tuna Brava', 'Pelao Pelao', 'Mamallena', 'Bienmesabe', 'Culeco', 'Ñame Loco', 'Torrejita', 'Chocao'];

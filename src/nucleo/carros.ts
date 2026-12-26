@@ -1,11 +1,12 @@
 // Pickups y tanques. El manejo es una función sola, igual que caminar: el navegador la repite para que el
 // timón responda al instante y el servidor llega al mismo sitio. Divertido antes que realista: no se voltean.
-import { CANON, CUERPO, DT } from './datos';
+import { CANON, CUERPO, DT, FERIA, PELOTA } from './datos';
 import { G } from './galas';
 import { altoRampa, type Mundo, type Punto } from './mapa';
+import { pilotar } from './vuelo';
 import { danar, despachar, empujar, enemigos, matar, rumbo, type Causa, type Entrada, type Jugador, type Partida } from './partida';
 
-export type ClaseCarro = 'pickup' | 'tanque';
+export type ClaseCarro = 'pickup' | 'tanque' | 'heli' | 'avion';
 export interface TipoCarro {
 	nombre: string;
 	vida: number;
@@ -32,6 +33,8 @@ export interface TipoCarro {
 	balas: number; fuego: number;
 	/** Daño al atropellar por cada metro por segundo que pase de `roce`. */
 	atropella: number; roce: number;
+	/** Las que vuelan. */
+	vuela?: 'heli' | 'avion';
 }
 export const CARROS: Record<ClaseCarro, TipoCarro> = {
 	pickup: {
@@ -43,6 +46,16 @@ export const CARROS: Record<ClaseCarro, TipoCarro> = {
 		nombre: 'Tanque', vida: 900, v: 8.6, atras: 5.5, acelera: 9, gira: 1.55, agarre: 16, masa: 6, alto: 2.35, medio: [1.5, 2.45], discos: [-1, 0, 1], radio: 1.48, eje: [1.2, 1.7],
 		cajas: [[-1.5, 0.15, -2.45, 1.5, 1.4, 2.45], [-0.95, 1.4, -1.1, 0.95, 2.3, 1.25]],
 		puestos: [{ x: 0, y: 0.6, z: 0.2, fuera: false }, { x: 0.2, y: 0.8, z: 0.5, fuera: false }], balas: 0.04, fuego: 1.45, atropella: 17, roce: 2.5
+	},
+	heli: {
+		nombre: 'Helicóptero', vida: 330, v: 17, atras: 11, acelera: 9, gira: 2.1, agarre: 1, masa: 0.8, alto: 2.4, medio: [1, 2], discos: [-1, 0.6, 2.4], radio: 1.15, eje: [0.9, 1.1],
+		cajas: [[-1, 0.35, -2.2, 1, 1.35, 1.3], [-0.95, 1.35, -1.9, 0.95, 2.35, 1.1], [-0.25, 1.2, 1.1, 0.25, 1.8, 4]],
+		puestos: [{ x: 0, y: 0.62, z: -1.05, fuera: false }, { x: -0.86, y: 0.62, z: 0.25, fuera: true }, { x: 0.86, y: 0.62, z: 0.25, fuera: true }], balas: 0.5, fuego: 1.6, atropella: 6, roce: 7, vuela: 'heli'
+	},
+	avion: {
+		nombre: 'Avioneta', vida: 230, v: 23, atras: 3, acelera: 7.5, gira: 1.25, agarre: 1, masa: 0.6, alto: 2.1, medio: [0.75, 2.2], discos: [-1.4, 0.2, 1.8], radio: 0.95, eje: [0.95, 1.2],
+		cajas: [[-0.6, 0.45, -2.4, 0.6, 1.5, 2.7], [-3.1, 1.95, -1.5, 3.1, 2.15, -0.2], [-3.1, 0.6, -1.5, 3.1, 0.75, -0.2]],
+		puestos: [{ x: 0, y: 0.72, z: 0.15, fuera: false }, { x: 0, y: 0.95, z: 1.15, fuera: true }], balas: 0.62, fuego: 1.9, atropella: 6, roce: 9, vuela: 'avion'
 	}
 };
 export interface Carro {
@@ -96,7 +109,7 @@ export const carroDe = (p: Partida, j: Jugador) => (j.en ? p.carros.find((c) => 
 export const guardado = (p: Partida, j: Jugador) => { if (!j.en) return false; const c = carroDe(p, j); return !!c && !tipoDe(c).puestos[j.puesto].fuera; };
 /** De qué equipo es quien va arriba, o -1 si está vacío. */
 export const bando = (p: Partida, c: Carro) => { for (const id of c.gente) if (id) { const j = p.jugadores.find((q) => q.id === id); if (j) return j.equipo; } return -1; };
-export const artillero = (c: Carro) => (c.clase === 'tanque' ? (c.gente[1] ? 1 : 0) : -1);
+export const artillero = (c: Carro) => (c.clase === 'tanque' ? (c.gente[1] ? 1 : 0) : tipoDe(c).vuela ? 0 : -1);
 
 /** Pasa un punto del mundo a como se ve desde el carro. */
 const local = (c: Pick<Carro, 'x' | 'z' | 'giro'>, x: number, z: number): [number, number] => { const s = Math.sin(c.giro), k = Math.cos(c.giro), dx = x - c.x, dz = z - c.z; return [dx * k - dz * s, dx * s + dz * k]; };
@@ -131,7 +144,8 @@ export function contraCarro(c: { clase: ClaseCarro; x: number; y: number; z: num
 
 // ── Manejar ───────────────────────────────────────────────────────────────────────────────────────
 /** Un paso de manejo. Las mismas entradas dan siempre el mismo recorrido. */
-export function manejar(p: Partida, c: Carro, e: Pick<Entrada, 'mx' | 'mz' | 'saltar' | 'agachar' | 'disparar'>, quien: Jugador | null, dt = DT) {
+export function manejar(p: Partida, c: Carro, e: Pick<Entrada, 'mx' | 'mz' | 'saltar' | 'agachar' | 'disparar' | 'giro' | 'alza'>, quien: Jugador | null, dt = DT) {
+	if (tipoDe(c).vuela) { pilotar(p, c, e, quien, dt); return; }
 	const t = tipoDe(c), m = p.mundo, gas = Math.max(-1, Math.min(1, e.mz)), timon = Math.max(-1, Math.min(1, e.mx)), pickup = c.clase === 'pickup';
 	c.movido = p.t;
 	let s = Math.sin(c.giro), k = Math.cos(c.giro), vf = -c.vx * s - c.vz * k;
@@ -275,8 +289,10 @@ export function bajar(p: Partida, j: Jugador) {
 	if (!c) return;
 	c.gente = c.gente.map((id) => (id === j.id ? 0 : id));
 	const t = tipoDe(c), a = t.medio[0] + 0.55, b = t.medio[1] + 0.55, m = p.mundo, lado = t.puestos[puesto].x <= 0 ? -1 : 1;
-	let pone = false;
-	for (const [x, z] of [[lado * a, 0], [-lado * a, 0], [lado * a, 1.4], [-lado * a, 1.4], [0, b], [0, -b]]) {
+	let pone = !c.suelo && !!t.vuela;
+	// En el aire se salta de lado: con saltar apretado se abre el paraguas.
+	if (pone) { [j.x, j.z] = mundial(c, lado * (a + 0.2), 0.6); j.y = c.y + 0.3; if (m.ocupado(j.x, j.y, j.z, CUERPO.radio, CUERPO.alto)) { j.x = c.x; j.z = c.z; j.y = c.y + t.alto; } }
+	else 	for (const [x, z] of [[lado * a, 0], [-lado * a, 0], [lado * a, 1.4], [-lado * a, 1.4], [0, b], [0, -b]]) {
 		const [wx, wz] = mundial(c, x, z), h = m.piso(wx, c.y + 1, wz);
 		if (h < c.y - 1.6 || m.ocupado(wx, Math.max(h, c.y) + 0.02, wz, CUERPO.radio, CUERPO.alto) || !m.ve(c.x, c.y + 1.2, c.z, wx, Math.max(h, c.y) + 1.2, wz) || p.carros.some((o) => o !== c && o.vuelve <= 0 && hasta(o, wx, h + 0.9, wz) < 0.45)) continue;
 		j.x = wx; j.z = wz; j.y = Math.max(h, c.y - 0.1); pone = true;
@@ -299,7 +315,7 @@ export function aBordo(p: Partida, j: Jugador, e: Entrada): boolean {
 	}
 	j.teniaUsar = e.usar; j.teniaSalto = e.saltar; j.teniaAgacha = e.agachar;
 	if (j.puesto === 0) manejar(p, c, e, j);
-	if (artillero(c) === j.puesto) apuntarTorre(p, c, j, e);
+	if (artillero(c) === j.puesto) (tipoDe(c).vuela ? tirarNave : apuntarTorre)(p, c, j, e);
 	sentar(c, j);
 	return tipoDe(c).puestos[j.puesto].fuera;
 }
@@ -317,9 +333,24 @@ function apuntarTorre(p: Partida, c: Carro, j: Jugador, e: Entrada) {
 		j.tiros++;
 		j.protegido = 0;
 		const [dx, dy, dz] = rumbo(c.torre, c.torreA), [x, y, z] = boca(c), libre = p.mundo.ve(c.x, c.y + 1.85, c.z, x, y, z), q = libre ? 1 : 0.2;
-		despachar(p, j, { x: c.x + (x - c.x) * q, y: c.y + 1.85 + (y - c.y - 1.85) * q, z: c.z + (z - c.z) * q, vx: dx * CANON.v, vy: dy * CANON.v, vz: dz * CANON.v, vida: 3, canon: true });
+		despachar(p, j, { x: c.x + (x - c.x) * q, y: c.y + 1.85 + (y - c.y - 1.85) * q, z: c.z + (z - c.z) * q, vx: dx * CANON.v, vy: dy * CANON.v, vz: dz * CANON.v, vida: 3, que: 'canon', sigue: 0 });
 		c.vx -= dx * 1.4; c.vz -= dz * 1.4;
 	}
+}
+
+/** De dónde sale lo que tira una nave, alternando lados. */
+export function alas(c: Carro, lado: number): [number, number, number] { const [x, z] = mundial(c, lado * (c.clase === 'heli' ? 1.15 : 0.9), c.clase === 'heli' ? -1.6 : -2.2); return [x, c.y + (c.clase === 'heli' ? 0.7 : 1.1) + Math.sin(c.cabeceo) * 2, z]; }
+/** El piloto tira hacia donde mira, pero nunca muy lejos de la trompa. */
+function tirarNave(p: Partida, c: Carro, j: Jugador, e: Entrada) {
+	const h = c.clase === 'heli', w = h ? FERIA : PELOTA, abre = h ? 0.5 : 0.3;
+	c.enfria = Math.max(0, c.enfria - DT);
+	c.torre = corto(c.giro + Math.max(-abre, Math.min(abre, corto(e.giro - c.giro)))); c.torreA = h ? Math.max(-1.2, Math.min(0.5, e.alza)) : Math.max(c.cabeceo - 0.35, Math.min(c.cabeceo + 0.3, e.alza));
+	if (!e.disparar || c.enfria > 0 || c.suelo) return;
+	c.enfria = w.cadencia; j.tiros++; j.protegido = 0;
+	const [dx, dy, dz] = rumbo(c.torre, c.torreA), [x, y, z] = alas(c, j.tiros % 2 ? 1 : -1), v = w.v;
+	// Va a dar donde apunta la cruz, no paralelo al ala; y lleva encima parte de la rapidez de la nave.
+	const m = p.mundo.rayo(c.x, c.y + 1.2, c.z, dx, dy, dz, 90), d = Math.max(14, m ? m.d : 90), tx = c.x + dx * d - x, ty = c.y + 1.2 + dy * d - y, tz = c.z + dz * d - z, l = Math.hypot(tx, ty, tz);
+	despachar(p, j, { x, y, z, vx: (tx / l) * v, vy: (ty / l) * v, vz: (tz / l) * v, vida: h ? 2.6 : 1.1, que: h ? 'feria' : 'pelota', sigue: 0 });
 }
 
 // ── A pie, cerca de un carro ──────────────────────────────────────────────────────────────────────
@@ -406,7 +437,8 @@ export function carros(p: Partida) {
 		c.gente = c.gente.map((id, i) => { const j = id ? p.jugadores.find((q) => q.id === id) : undefined; return j && j.vivo && j.en === c.id && j.puesto === i ? id : 0; });
 		c.toca = Math.max(0, c.toca - DT);
 		c.sano += DT;
-		if (!c.gente[0] && c.movido !== p.t) manejar(p, c, { mx: 0, mz: 0, saltar: false, agachar: false, disparar: false }, null);
+		if (!c.gente[0] && c.movido !== p.t) manejar(p, c, { mx: 0, mz: 0, giro: 0, alza: 0, saltar: false, agachar: false, disparar: false }, null);
+		if (c.vida <= 0) { estrellar(p, c); continue; }
 		if (c.y < p.mundo.datos.fondo) { reventarCarro(p, c, c.sano < 6 ? p.jugadores.find((j) => j.id === c.ultimo) : undefined, 'agua'); continue; }
 		atropellar(p, c);
 		if (c.gente.some(Boolean)) c.solo = 0;
@@ -414,6 +446,12 @@ export function carros(p: Partida) {
 	}
 	for (const c of p.carros) if (c.vuelve <= 0) for (const id of c.gente) if (id) { const j = p.jugadores.find((q) => q.id === id); if (j) sentar(c, j); }
 }
-function anuncia(p: Partida, que: 'sube' | 'baja' | 'bocina' | 'choca' | 'chapa' | 'revienta', c: Carro, id: number, fuerza: number, x = c.x, y = c.y + 1, z = c.z) { p.eventos.push({ tipo: 'carro', que, carro: c.id, id, fuerza, x, y, z }); }
+/** Se acabó la nave de tanto golpe: si nadie la venía tumbando, su gente sale volando y se salva con el paraguas. */
+function estrellar(p: Partida, c: Carro) {
+	const de = c.sano < 6 ? p.jugadores.find((j) => j.id === c.ultimo) : undefined;
+	if (!de) for (const id of c.gente) { const j = id ? p.jugadores.find((q) => q.id === id) : undefined; if (!j) continue; bajar(p, j); j.vx *= 0.4; j.vz *= 0.4; j.vy = 13; j.y = Math.max(j.y, c.y + 0.5); j.vida = Math.max(1, j.vida - 30); j.sano = 0; }
+	reventarCarro(p, c, de, 'atropello');
+}
+export function anuncia(p: Partida, que: 'sube' | 'baja' | 'bocina' | 'choca' | 'chapa' | 'revienta', c: Carro, id: number, fuerza: number, x = c.x, y = c.y + 1, z = c.z) { p.eventos.push({ tipo: 'carro', que, carro: c.id, id, fuerza, x, y, z }); }
 /** Si un carro cabe parado aquí: lo usan los caminos y las pruebas de los mapas. */
 export const cabe = (m: Mundo, x: number, y: number, z: number) => !m.ocupado(x, y + 0.6, z, 1.5, 1.4);

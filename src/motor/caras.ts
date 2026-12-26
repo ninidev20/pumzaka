@@ -19,7 +19,7 @@ export const ANCHO_LUZ = 512;
 /** Metros que cubre una repetición de cada textura. */
 const TALLA: Partial<Record<Textura, number>> = { asfalto: 4, concreto: 2, metal: 2, madera: 1.3, lamina: 2, liso: 4, pasto: 4, arena: 4, ladrillo: 2, adoquin: 3, estuco: 4, teja: 2, tela: 2, piedra: 3, tronco: 2, rio: 4, hoja: 3, penca: 2 };
 
-export function caras(m: Mundo, densidad = 1): { caras: Cara[]; alto: number } {
+export function caras(m: Mundo, densidad = m.datos.luz ?? 1): { caras: Cara[]; alto: number } {
 	const [X0, Z0, X1, Z1] = m.datos.limites, r: Cara[] = [];
 	const tapado = (b: Bloque, x: number, y: number, z: number) => {
 		for (const o of m.cerca(x, z, x, z)) if (o !== b && o.mat !== 'invisible' && x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1 && y > o.y0 && y < (o.rampa ? altoRampa(o, x, z) : o.y1)) return true;

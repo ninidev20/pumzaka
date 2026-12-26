@@ -2,12 +2,14 @@
 import { Bot, NIVELES } from '../nucleo/bot';
 import { Caminos } from '../nucleo/caminos';
 import { aLaMano, artillero, bando, boca, carroDe, contraCarro, guardado, tipoDe, type Carro, type ClaseCarro } from '../nucleo/carros';
-import { ARMAS, CANON, DT, mochila, NOMBRES, VIDA, type TipoArma } from '../nucleo/datos';
+import { ARMAS, CANON, DT, FERIA, FIJA, mochila, NOMBRES, VIDA, type TipoArma } from '../nucleo/datos';
 import { Mundo } from '../nucleo/mapa';
 import { MAPAS, mapasDe } from '../nucleo/mapas';
 import { cargaDe, enCasa } from '../nucleo/objetivos';
+import { dentro, enTierra, segura } from '../nucleo/zonas';
+import { AFUERA } from '../nucleo/vuelo';
 import { MODOS } from '../nucleo/reglas';
-import { altoOjos, apertura, armaDe, avanzar, contraCuerpo, crearPartida, enemigos, meter, rumbo, tabla, TODOS, type Entrada, type Jugador, type Partida } from '../nucleo/partida';
+import { altoOjos, apertura, armaDe, avanzar, contraCuerpo, crearPartida, enemigos, enMira, meter, rumbo, tabla, TODOS, type Entrada, type Jugador, type Partida } from '../nucleo/partida';
 import { giroCorto, hacia, mezclar, topar } from '../motor/mates';
 import { ADORNOS } from '../motor/adornos';
 import { Pintor, type Camara } from '../motor/pintor';
@@ -26,18 +28,20 @@ import { Manada } from '../nucleo/manada';
 import { gente, noCompra, puestoCerca, VENTAS, type Venta } from '../nucleo/zombis';
 import luzCasco from '../arte/luz-casco.webp';
 import luzChatarra from '../arte/luz-chatarra.webp';
+import luzIsla from '../arte/luz-isla.webp';
 import luzPatio from '../arte/luz-patio.webp';
 import luzSelva from '../arte/luz-selva.webp';
 
-const LUCES: Record<string, string> = { patio: luzPatio, casco: luzCasco, selva: luzSelva, chatarra: luzChatarra };
+const LUCES: Record<string, string> = { patio: luzPatio, casco: luzCasco, selva: luzSelva, chatarra: luzChatarra, isla: luzIsla };
 export type Pantalla = 'cargando' | 'menu' | 'entrando' | 'jugando' | 'pausa' | 'fin' | 'error';
 export interface Fila { id: number; nombre: string; bajas: number; muertes: number; yo: boolean; aspecto: number; bot: boolean; equipo: number }
 /** Algo que se señala en pantalla aunque esté detrás de una pared. */
-export interface Marca { k: string; x: number; y: number; tipo: 'aliado' | 'bandera' | 'bola' | 'base' | 'auxilio' | 'puesto'; mio: boolean; lejos: number; texto: string; borde: boolean }
+export interface Marca { k: string; x: number; y: number; tipo: 'aliado' | 'bandera' | 'bola' | 'base' | 'auxilio' | 'puesto' | 'zona'; /** De nadie todavía. */ libre?: boolean; mio: boolean; lejos: number; texto: string; borde: boolean }
 const POR_QUE: Record<string, string> = { red: 'Se perdió la conexión con el servidor.', version: 'Hay una versión nueva. Recarga la página para jugar en línea.', llena: 'Esa partida ya está llena.', 'no-existe': 'Esa partida ya no existe.', lleno: 'El servidor está lleno. Prueba en un rato.', mal: 'El servidor no entendió a tu navegador. Recarga la página.', quieto: 'Saliste de la partida por estar quieto un buen rato.' };
 const SERIES = ['', '', 'Doble pum', 'Triple pum', '¡PUMZAKA!'];
 
-export interface VolanteHud { tanque: boolean; maneja: boolean; artilla: boolean; vida: number; v: number; turbo: number; carga: number; libre: boolean; /** Dónde apunta de verdad el cañón, en porcentaje de la pantalla. */ x: number; y: number }
+export interface ZonaHud { nombre: string; /** De quién es, visto por ti. */ de: 'nos' | 'ellos' | ''; /** De -1, toda de ellos, a 1, toda tuya. */ va: number; /** Puedes salir ahí. */ sale: boolean }
+export interface VolanteHud { clase: ClaseCarro; alto: number; tanque: boolean; maneja: boolean; artilla: boolean; vida: number; v: number; turbo: number; carga: number; libre: boolean; /** Dónde apunta de verdad el cañón, en porcentaje de la pantalla. */ x: number; y: number }
 
 export class Juego {
 	pantalla = $state<Pantalla>('cargando');
@@ -49,7 +53,11 @@ export class Juego {
 		cruz: 8, mira: 0, lupa: false, objetivo: '', muerto: false, vuelve: 0, verdugo: '', con: '', baile: false, celebra: false, protegido: false, agachado: false, granadas: 0, equipos: false, nuestros: 0, ellos: 0, lema: '', cuenta: 'bajas', carga: '', modo: 'todos',
 		horda: false, puntos: 0, vidaMax: 100, tumbado: 0, ayuda: 0, sola: false, mejorada: false, jefe: 0, compra: null as { nombre: string; precio: number; que: string; no: string } | null,
 		/** El carro en el que vas, y el que tienes a la mano. */
-		carro: null as VolanteHud | null, sube: ''
+		carro: null as VolanteHud | null, sube: '',
+		/** Las cinco zonas, en cuál estás parado (-1 en ninguna) y dónde pediste salir: -1 sola, 0 la base, 1 en adelante una zona. */
+		zonas: [] as ZonaHud[], enZona: -1, pide: -1,
+		/** La bazuca fijando una nave: cuánto lleva, de 0 a 1, y dónde está. Y si a ti te viene siguiendo un cohete. */
+		fija: 0, fijaX: 50, fijaY: 50, sigue: false, cae: false
 	});
 	marcas = $state.raw<Marca[]>([]);
 	/** Avisos del objetivo: quién agarró qué. */
@@ -87,7 +95,6 @@ export class Juego {
 	private pintor!: Pintor;
 	private esc!: Escenario;
 	private p!: Partida;
-	private caminos!: Caminos;
 	private bots: Bot[] = [];
 	private manada = new Manada();
 	private yo: Jugador | null = null;
@@ -119,7 +126,7 @@ export class Juego {
 			pausa: () => (this.pantalla === 'jugando' ? this.pausar() : this.pantalla === 'pausa' ? this.seguir() : undefined),
 			espray: () => this.pintar(),
 			frases: () => { if (this.red && this.pantalla === 'jugando') this.verFrases = !this.verFrases; },
-			numero: (n) => { if (!this.verFrases) return false; if (n < FRASES.length) this.decir(n); this.verFrases = false; return true; },
+			numero: (n) => { if (this.hud.muerto && this.hud.zonas.length && !this.verFrases) { if (n <= this.hud.zonas.length + 1) this.salirEn(n - 1); return true; } if (!this.verFrases) return false; if (n < FRASES.length) this.decir(n); this.verFrases = false; return true; },
 			tabla: (v) => { this.verTabla = v; if (v) this.hacerTabla(); },
 			aparato: (a) => (this.aparato = a)
 		});
@@ -140,22 +147,26 @@ export class Juego {
 	}
 
 	private mapa = '';
-	private mundos = new Map<string, Caminos>();
+	private mundos = new Map<string, Mundo>();
+	private rutas = new Map<string, Caminos>();
 	private ponerMapa(id: string) {
 		if (id === this.mapa) return;
 		this.mapa = id;
-		const m = this.caminosDe(id).mundo;
+		const m = this.mundoDe(id);
 		this.pintor.ponerMapa(m);
-		this.caminos = this.caminosDe(id);
 		const img = new Image();
 		img.onload = () => { if (this.mapa === id) this.pintor.ponerLuz(img); };
-		img.src = LUCES[id];
+		// La luz de los demás mapas viene al final de la página: si todavía no llega, se espera.
+		const pon = () => { const l = LUCES[id]; img.src = l.startsWith('luz:') ? (document.getElementById(l)?.textContent ?? '') : l; };
+		if (LUCES[id].startsWith('luz:') && !document.getElementById(LUCES[id])) addEventListener('DOMContentLoaded', pon, { once: true }); else pon();
 		// La ciudad y los adornos llegan un instante después del primer cuadro.
 		this.pintor.quitarAdornos();
-		setTimeout(() => { if (this.mapa !== id) return; this.pintor.extra = this.pintor.malla(ADORNOS[id].cerca(m.datos)); this.pintor.fondo = this.pintor.malla(ADORNOS[id].lejos()); }, 30);
+		setTimeout(() => { if (this.mapa !== id) return; this.pintor.extra = this.pintor.malla(ADORNOS[id].cerca(m.datos)); this.pintor.fondo = this.pintor.malla(ADORNOS[id].lejos()); this.pintor.ponerPedazos(ADORNOS[id].pedazos?.(m.datos) ?? []); }, 30);
 	}
 
-	private caminosDe(id: string) { let c = this.mundos.get(id); if (!c) this.mundos.set(id, (c = new Caminos(new Mundo(MAPAS[id]())))); return c; }
+	private mundoDe(id: string) { let m = this.mundos.get(id); if (!m) this.mundos.set(id, (m = new Mundo(MAPAS[id]()))); return m; }
+	/** Por dónde caminan los bots. Solo se arma si van a pensar aquí; en línea piensan en el servidor. */
+	private get caminos() { let c = this.rutas.get(this.mapa); if (!c) this.rutas.set(this.mapa, (c = new Caminos(this.mundoDe(this.mapa)))); return c; }
 
 	/** El menú: tú al frente y, detrás, bots que ya están peleando. */
 	private nuevaVitrina() {
@@ -187,6 +198,7 @@ export class Juego {
 		const modo = this.ajustes.modo, l = mapasDe(modo);
 		this.ponerMapa(l.includes(this.ajustes.mapa) ? this.ajustes.mapa : l[this.semilla % l.length]);
 		this.manada = new Manada();
+		if (MODOS[modo].carros) void this.caminos.carros;
 		this.p = crearPartida(this.caminos.mundo, modo === 'zombis' ? { ...MODOS.zombis, dureza: { suave: 0.72, normal: 1, bravo: 1.35 }[this.ajustes.dificultad] } : MODOS[modo], this.semilla++);
 		this.esc.limpiar();
 		this.esc.vitrina = null;
@@ -203,7 +215,7 @@ export class Juego {
 		const yo = this.yo!;
 		this.feed = []; this.golpes = []; this.numeros = []; this.heridas = []; this.cartel = null; this.origenes = [];
 		this.avisos = []; this.marcas = []; this.pistas = true;
-		Object.assign(this.hud, { equipos: this.p.reglas.equipos, lema: this.p.reglas.lema, cuenta: this.p.reglas.cuenta, modo: this.p.reglas.id, horda: !!this.p.horda, compra: null, tumbado: 0, jefe: 0, carro: null, sube: '' });
+		Object.assign(this.hud, { equipos: this.p.reglas.equipos, lema: this.p.reglas.lema, cuenta: this.p.reglas.cuenta, modo: this.p.reglas.id, horda: !!this.p.horda, compra: null, tumbado: 0, jefe: 0, carro: null, sube: '', zonas: [], enZona: -1, pide: -1, fija: 0, sigue: false, cae: false });
 		this.afuera = 0; this.quietaMira = 0;
 		this.serie = 0; this.verdugo = 0; this.pinto = -9999; this.verTabla = false; this.tercera = 0;
 		this.mirarComo(yo);
@@ -226,7 +238,7 @@ export class Juego {
 		this.callados = []; this.reportados = []; this.dichos = [];
 		// El mouse se pide aquí porque el navegador solo lo presta justo después de un clic.
 		this.controles.atrapar();
-		const l: Linea = new Linea(enchufar(this.hayServidor), { nombre: this.ajustes.nombre.trim(), aspecto: this.ajustes.aspecto, gala: $state.snapshot(this.ajustes.gala), armas: $state.snapshot(this.ajustes.armas) as TipoArma[], modo: this.ajustes.modo, sesion: this.perfil.sesion, ...como }, (mapa) => this.caminosDe(mapa).mundo, {
+		const l: Linea = new Linea(enchufar(this.hayServidor), { nombre: this.ajustes.nombre.trim(), aspecto: this.ajustes.aspecto, gala: $state.snapshot(this.ajustes.gala), armas: $state.snapshot(this.ajustes.armas) as TipoArma[], modo: this.ajustes.modo, sesion: this.perfil.sesion, ...como }, (mapa) => this.mundoDe(mapa), {
 			empieza: () => {
 				if (this.linea !== l) return;
 				this.p = l.p; this.yo = l.yo; this.bots = [];
@@ -285,6 +297,8 @@ export class Juego {
 		this.esc.muestra = q === 'armas' ? { arma: this.verArma, pinta: a.gala[TIPOS.indexOf(this.verArma)] } : q === 'espray' ? { espray: a.gala[G.espray] } : q === 'carro' ? { carro: this.verMueble, pinta: a.gala[G.carro] } : null;
 		if (q === 'baile') { if (v.baile <= 0) v.baile = 0.01; } else if (q) v.baile = 0;
 	}
+	/** Dónde quieres volver: -1 donde convenga, 0 tu base, 1 en adelante una zona tuya. */
+	salirEn(n: number) { if (n > 0 && !this.hud.zonas[n - 1]?.sale) return; this.hud.pide = n; if (this.linea) this.linea.nace(n); else if (this.yo) this.yo.pide = n; }
 	decir(n: number) { this.linea?.frase(n); this.verFrases = false; }
 	callar(id: number) { this.callados = this.callados.includes(id) ? this.callados.filter((q) => q !== id) : [...this.callados, id]; }
 	reportar(id: number, motivo: number) { this.linea?.reportar(id, motivo); this.reportados = [...this.reportados, id]; }
@@ -408,7 +422,7 @@ export class Juego {
 
 	/** Cuánto va la cámara por fuera del carro, de 0 a 1; hacia dónde iba el carro y cuánto lleva la vista quieta. */
 	private afuera = 0; private giroCarro = 0; private quietaMira = 0; private ibaEn = 0;
-	private volante: VolanteHud = { tanque: false, maneja: false, artilla: false, vida: 1, v: 0, turbo: 1, carga: 1, libre: false, x: 50, y: 50 };
+	private volante: VolanteHud = { clase: 'pickup', alto: 0, tanque: false, maneja: false, artilla: false, vida: 1, v: 0, turbo: 1, carga: 1, libre: false, x: 50, y: 50 };
 	/** Lo que cambia en los controles cuando vas en un carro. */
 	private alVolante(yo: Jugador, e: Entrada, dt: number) {
 		const c = this.controles, q = yo.vivo ? carroDe(this.p, yo) : undefined;
@@ -421,6 +435,17 @@ export class Juego {
 			if (this.quietaMira > 0.8 && Math.hypot(q.vx, q.vz) > 2) { const k = 1 - Math.exp(-dt * 3); c.giro += giroCorto(q.giro - c.giro) * k; c.alza += (0 - c.alza) * k; }
 		}
 		this.giroCarro = q.giro;
+		if (tipoDe(q).vuela) {
+			c.alza = topar(c.alza, -1.1, 0.7);
+			if (yo.puesto === 0) {
+				// Muy lejos de la isla la nave regresa sola: la vista la acompaña.
+				const [x0, z0, x1, z1] = this.p.mundo.datos.limites, A = AFUERA - 3;
+				if (q.x < x0 - A || q.x > x1 + A || q.z < z0 - A || q.z > z1 + A) c.giro += giroCorto(Math.atan2(q.x, q.z) - c.giro) * (1 - Math.exp(-dt * 2.5));
+				// El helicóptero apunta aparte de cómo vuela: la feria cae justo donde está la cruz.
+				if (q.clase === 'heli' && this.afuera > 0.5) e.alza = this.punteria(q)[1];
+			}
+			return;
+		}
 		c.alza = topar(c.alza, -0.7, 0.6);
 		if (artillero(q) === yo.puesto && this.afuera > 0.5) { const [g, a] = this.punteria(q); e.giro = g; e.alza = a; }
 	}
@@ -430,18 +455,18 @@ export class Juego {
 		let d = this.p.mundo.rayo(ox, oy, oz, dx, dy, dz, 110)?.d ?? 110;
 		for (const o of this.p.carros) if (o !== q && o.vuelve <= 0) { const g = contraCarro(o, ox, oy, oz, dx, dy, dz, d); if (g) d = g.d; }
 		for (const j of this.p.jugadores) if (j.vivo && !j.en) { const g = contraCuerpo(j, ox, oy, oz, dx, dy, dz, d, j.talla); if (g) d = g.d; }
-		const X = ox + dx * d - q.x, Y = oy + dy * d - q.y - 1.85, Z = oz + dz * d - q.z;
+		const X = ox + dx * d - q.x, Y = oy + dy * d - q.y - (q.clase === 'tanque' ? 1.85 : 1.2), Z = oz + dz * d - q.z;
 		return [Math.atan2(-X, -Z), Math.atan2(Y, Math.hypot(X, Z))];
 	}
 	private verCarro(yo: Jugador) {
 		const h = this.hud, q = yo.vivo ? carroDe(this.p, yo) : undefined, cerca = yo.vivo && this.p.carros.length && !q ? aLaMano(this.p, yo) : null;
-		const sube = cerca ? (cerca.c.clase === 'tanque' ? (cerca.puesto ? 'Usar el cañón' : 'Manejar el tanque') : cerca.puesto ? 'Subirte atrás' : 'Manejar el pickup') : '';
+		const sube = cerca ? (tipoDe(cerca.c).vuela ? (cerca.puesto ? 'Subirte de pasajero' : cerca.c.clase === 'heli' ? 'Pilotar el helicóptero' : 'Pilotar la avioneta') : cerca.c.clase === 'tanque' ? (cerca.puesto ? 'Usar el cañón' : 'Manejar el tanque') : cerca.puesto ? 'Subirte atrás' : 'Manejar el pickup') : '';
 		if (h.sube !== sube) h.sube = sube;
 		if (!q) { if (h.carro) h.carro = null; return; }
-		const artilla = artillero(q) === yo.puesto, t = tipoDe(q), dos = q.gente[0] && q.gente[1];
+		const artilla = artillero(q) === yo.puesto, t = tipoDe(q), dos = q.gente[0] && q.gente[1], vuela = !!t.vuela;
 		let x = 50, y = 50;
-		if (artilla) { const [bx, by, bz] = boca(q), [dx, dy, dz] = rumbo(q.torre, q.torreA), d = this.p.mundo.rayo(bx, by, bz, dx, dy, dz, 90)?.d ?? 90, m = this.proyectar(bx + dx * d, by + dy * d, bz + dz * d); if (m) [x, y] = m; }
-		const n: VolanteHud = { tanque: q.clase === 'tanque', maneja: yo.puesto === 0, artilla, vida: Math.max(0.01, Math.round((q.vida / t.vida) * 100) / 100), v: Math.round(Math.hypot(q.vx, q.vz) * 3.6), turbo: Math.round(q.turbo * 25) / 25, carga: Math.round((1 - q.enfria / (dos ? CANON.cadencia : CANON.solo)) * 25) / 25, libre: yo.puesto > 0 && !q.gente[0], x: Math.round(x * 5) / 5, y: Math.round(y * 5) / 5 };
+		if (artilla) { const [bx, by, bz] = vuela ? [q.x, q.y + 1.2, q.z] : boca(q), [dx, dy, dz] = rumbo(q.torre, q.torreA), d = this.p.mundo.rayo(bx, by, bz, dx, dy, dz, 90)?.d ?? 90, m = this.proyectar(bx + dx * d, by + dy * d, bz + dz * d); if (m) [x, y] = m; }
+		const n: VolanteHud = { clase: q.clase, alto: vuela ? Math.max(0, Math.round(q.y - this.p.mundo.piso(q.x, q.y + 0.5, q.z))) : 0, tanque: q.clase === 'tanque', maneja: yo.puesto === 0, artilla, vida: Math.max(0.01, Math.round((q.vida / t.vida) * 100) / 100), v: Math.round(Math.hypot(q.vx, vuela ? q.vy : 0, q.vz) * 3.6), turbo: Math.round(q.turbo * 25) / 25, carga: q.clase === 'avion' ? 1 : Math.round((1 - q.enfria / (vuela ? FERIA.cadencia : dos ? CANON.cadencia : CANON.solo)) * 25) / 25, libre: yo.puesto > 0 && !q.gente[0], x: Math.round(x * 5) / 5, y: Math.round(y * 5) / 5 };
 		if (!h.carro || (Object.keys(n) as (keyof VolanteHud)[]).some((k) => n[k] !== this.volante[k])) h.carro = this.volante = n;
 	}
 	/** El motor del tuyo y el del más cercano de los demás. */
@@ -449,7 +474,7 @@ export class Juego {
 		const c = this.cam, yo = this.yo, mio = yo?.vivo ? carroDe(this.p, yo) : undefined;
 		let otro: Carro | undefined, d = 42;
 		for (const q of this.p.carros) if (q !== mio && q.vuelve <= 0 && q.gente[0]) { const l = Math.hypot(q.x - c.x, q.z - c.z); if (l < d) { d = l; otro = q; } }
-		const que = (q: Carro | undefined, v: number, donde?: { x: number; y: number; z: number }) => q && ({ tanque: q.clase === 'tanque', v: Math.hypot(q.vx, q.vz) / tipoDe(q).v, turbo: q.soplando, derrapa: q.derrapa && q.suelo && Math.hypot(q.vx, q.vz) > 4, fuerza: v, donde });
+		const que = (q: Carro | undefined, v: number, donde?: { x: number; y: number; z: number }) => q && ({ tanque: q.clase === 'tanque', vuela: tipoDe(q).vuela, v: Math.hypot(q.vx, q.vz) / tipoDe(q).v, turbo: tipoDe(q).vuela ? q.turbo > 0.5 : q.soplando, derrapa: q.derrapa && q.suelo && Math.hypot(q.vx, q.vz) > 4, fuerza: v, donde });
 		motor(0, que(mio, 0.5)); motor(1, que(otro, 0.6, otro && { x: otro.x, y: otro.y + 1, z: otro.z }));
 	}
 
@@ -518,7 +543,7 @@ export class Juego {
 				if (e.a === yo.id) { this.verdugo = e.de === yo.id ? 0 : e.de; this.hud.verdugo = e.de === yo.id ? '' : n(e.de); this.hud.con = e.arma; this.serie = 0; sonar('muerte', 0.6); }
 				break;
 			}
-			case 'cohete': if (e.canon) { sonar('canon', (e.de === yo?.id ? 0.8 : 1.2) * lejano, e.de === yo?.id ? undefined : e); if (e.de === yo?.id) this.sinTirar = 0; } else if (e.granada) sonar('lanza', e.de === yo?.id ? 0.4 : 0.5, e.de === yo?.id ? undefined : e); break;
+			case 'cohete': if (e.que === 'feria') sonar('feria', (e.de === yo?.id ? 0.45 : 0.9) * lejano, e.de === yo?.id ? undefined : e); else if (e.que === 'pelota') sonar('pelota', (e.de === yo?.id ? 0.3 : 0.6) * lejano, e.de === yo?.id ? undefined : e); else if (e.que === 'canon') { sonar('canon', (e.de === yo?.id ? 0.8 : 1.2) * lejano, e.de === yo?.id ? undefined : e); if (e.de === yo?.id) this.sinTirar = 0; } else if (e.que === 'granada') sonar('lanza', e.de === yo?.id ? 0.4 : 0.5, e.de === yo?.id ? undefined : e); break;
 			case 'cosa': {
 				if (!yo) break;
 				const quien = n(e.id), nuestra = e.equipo === yo.equipo, suyo = p.jugadores.find((j) => j.id === e.id)?.equipo === yo.equipo, cual = e.cual === 'bola' ? 'la bola' : nuestra ? 'nuestra bandera' : 'su bandera';
@@ -547,7 +572,15 @@ export class Juego {
 				sonar(cae ? 'alarma' : 'aparece', 0.5);
 				break;
 			}
-			case 'explosion': sonar('explosion', 1.15 * lejano, e); break;
+			case 'zona': {
+				if (!yo) break;
+				const z = p.zonas[e.n]?.nombre ?? '', nuestra = e.de === yo.equipo;
+				if (e.equipo < 0) { if (nuestra) { this.avisar(`Nos están quitando ${z}`, false); sonar('alarma', 0.35); } break; }
+				this.avisar(e.equipo === yo.equipo ? `${z} es nuestro` : `Ellos tomaron ${z}`, e.equipo === yo.equipo);
+				sonar(e.equipo === yo.equipo ? 'anota' : 'alarma', 0.35);
+				break;
+			}
+			case 'explosion': if (e.que === 'pelota') { sonar('splat', 0.4 * lejano, e); break; } sonar('explosion', 1.15 * lejano, e); break;
 			case 'carro': {
 				const mio = !!yo?.en && e.carro === yo.en;
 				if (e.que === 'bocina') sonar('bocina' + e.fuerza, mio ? 0.45 : 0.9 * lejano, mio ? undefined : e);
@@ -606,7 +639,9 @@ export class Juego {
 	private podio: Jugador[] = [];
 	private gime = 0;
 
+	private dt = 0;
 	private dibujar(dt: number) {
+		this.dt = dt;
 		const yo = this.yo, c = this.cam, retrato = this.lienzo.clientHeight > this.lienzo.clientWidth;
 		let propia = false, gris = 0;
 		if (this.pantalla === 'fin') {
@@ -677,6 +712,7 @@ export class Juego {
 			h.granadas = yo.granadas; h.carga = this.p.cosas.length ? (cargaDe(this.p, yo)?.clase ?? '') : '';
 			if (this.p.horda) this.verHorda(yo);
 			if (this.p.carros.length) this.verCarro(yo);
+			if (this.p.zonas.length) this.verZonas(yo);
 			if (h.equipos) { h.nuestros = this.p.puntos[yo.equipo]; h.ellos = this.p.puntos[1 - yo.equipo]; this.marcar(yo); }
 			if (this.cuadro % 10 === 0) { const t = tabla(this.p); h.puesto = t.indexOf(yo) + 1; h.mejor = Math.max(0, ...this.p.jugadores.filter((j) => j !== yo && !j.zombi).map((j) => j.bajas)); if (this.verTabla) this.hacerTabla(); }
 			if (this.origenes.length) { this.origenes = this.origenes.filter((o) => (o.t -= dt) > 0); this.heridas = this.origenes.map((o) => ({ k: o.k, giro: giroCorto(c.giro - Math.atan2(-(o.x - c.x), -(o.z - c.z))) })); } else if (this.heridas.length) this.heridas = [];
@@ -684,19 +720,36 @@ export class Juego {
 		}
 		oir(c.x, c.y, c.z, c.giro);
 		if (this.p.carros.length && this.pantalla === 'jugando') this.ronca();
+		if (this.cuadro % 2 === 0) this.pintor.armarPedazo(c.x, c.z);
 		this.pintor.cuadro(this.esc.escena(this.p, this.k, c, yo ?? undefined, propia, gris, this.linea?.desvio));
 	}
 	private largo = 7;
 	/** Detrás y por encima del carro. Se mete hacia adelante si hay una pared, y se aleja con la velocidad. */
 	private seguirCarro(q: Carro, dt: number, base: number, tiembla: number, corre?: { x: number; y: number; z: number }) {
-		const c = this.cam, v = this.esc.rodado(q), retrato = this.lienzo.clientHeight > this.lienzo.clientWidth, tanque = q.clase === 'tanque', manda = this.yo?.puesto === 0 ? corre : undefined, k = this.afuera * this.afuera * (3 - 2 * this.afuera);
-		const X = v.x + (manda?.x ?? 0), Y = v.y + (manda?.y ?? 0) + (tanque ? 2.9 : 1.9), Z = v.z + (manda?.z ?? 0), rapido = topar(Math.hypot(q.vx, q.vz) / 23, 0, 1), t = this.esc.t * 34;
-		const g = this.controles.giro + Math.sin(t * 1.1) * tiembla, a = this.controles.alza - (tanque ? 0.17 : 0.2) + Math.sin(t * 1.37 + 1) * tiembla, R = (tanque ? 7.6 : 5.9 + rapido * 1.5) * (retrato ? 1.3 : 1);
+		const c = this.cam, v = this.esc.rodado(q), retrato = this.lienzo.clientHeight > this.lienzo.clientWidth, tanque = q.clase === 'tanque', nave = tipoDe(q).vuela, manda = this.yo?.puesto === 0 ? corre : undefined, k = this.afuera * this.afuera * (3 - 2 * this.afuera);
+		const X = v.x + (manda?.x ?? 0), Y = v.y + (manda?.y ?? 0) + (nave ? 3 : tanque ? 2.9 : 1.9), Z = v.z + (manda?.z ?? 0), rapido = topar(Math.hypot(q.vx, q.vz) / 23, 0, 1), t = this.esc.t * 34;
+		const g = this.controles.giro + Math.sin(t * 1.1) * tiembla, a = this.controles.alza - (nave ? 0.04 : tanque ? 0.17 : 0.2) + Math.sin(t * 1.37 + 1) * tiembla, R = (nave ? 9 + rapido * 1.5 : tanque ? 7.6 : 5.9 + rapido * 1.5) * (retrato ? 1.3 : 1);
 		const dx = Math.sin(g) * Math.cos(a), dy = -Math.sin(a), dz = Math.cos(g) * Math.cos(a), m = this.p.mundo.rayo(X, Y, Z, dx, dy, dz, R + 0.4), r = Math.min(R, m ? Math.max(1.2, m.d - 0.4) : R);
 		// Acercarse es de una vez para no ver a través de la pared; alejarse, con calma.
 		this.largo = r < this.largo ? r : hacia(this.largo, r, 5, dt);
 		const x = X + dx * this.largo, y = Math.max(Y + dy * this.largo, this.p.mundo.piso(X + dx * this.largo, Y + 3, Z + dz * this.largo) + 0.4), z = Z + dz * this.largo;
 		Object.assign(c, { x: mezclar(c.x, x, k), y: mezclar(c.y, y, k), z: mezclar(c.z, z, k), giro: g, alza: mezclar(c.alza, a, k), ladeo: 0, fov: mezclar(c.fov, base * (this.ajustes.calma ? 1 : 1 + rapido * 0.14) * (tanque ? 0.94 : 1), k) });
+	}
+	/** Las zonas, la nave que tienes fijada y el cohete que te sigue. */
+	private verZonas(yo: Jugador) {
+		const h = this.hud, l: ZonaHud[] = this.p.zonas.map((q) => ({ nombre: q.nombre, de: q.dueno < 0 ? '' : q.dueno === yo.equipo ? 'nos' : 'ellos', va: Math.round(q.va * (yo.equipo ? 1 : -1) * 40) / 40, sale: segura(q, yo.equipo) }));
+		if (l.length !== h.zonas.length || l.some((q, i) => { const o = h.zonas[i]; return q.de !== o.de || q.va !== o.va || q.sale !== o.sale; })) h.zonas = l;
+		h.enZona = yo.vivo && enTierra(this.p, yo) ? this.p.zonas.findIndex((q) => dentro(q, yo.x, yo.y, yo.z)) : -1;
+		h.cae = yo.vivo && !yo.en && !yo.planea && yo.vy < -9;
+		// En línea la cuenta de verdad la lleva el servidor; aquí se repite solo para dibujarla.
+		if (this.linea) { const f = yo.vivo && !yo.en && yo.recarga <= 0 ? enMira(this.p, yo) : 0; yo.fijando = f && f === yo.fija ? yo.fijando + this.dt : 0; yo.fija = f; }
+		const o = yo.fija && !yo.en ? this.p.carros.find((q) => q.id === yo.fija) : undefined, v = o && this.esc.rodado(o), m = v && this.proyectar(v.x, v.y + 1.2, v.z);
+		if (m) { h.fijaX = Math.round(m[0] * 10) / 10; h.fijaY = Math.round(m[1] * 10) / 10; }
+		const antes = h.fija; h.fija = m ? Math.max(0.05, Math.round(Math.min(1, yo.fijando / FIJA.tarda) * 20) / 20) : 0;
+		if (h.fija >= 1 && antes < 1) sonar('fijada', 0.4);
+		const s = !!yo.en && this.p.cohetes.some((q) => q.sigue === yo.en);
+		if (s && this.cuadro % 14 === 0) sonar('fijada', 0.35, undefined, 0.7);
+		h.sigue = s;
 	}
 	/** Lo propio de los zombis: puntos, puesto de compra, tumbado y la vida del jefe. */
 	private verHorda(yo: Jugador) {
@@ -722,8 +775,9 @@ export class Juego {
 			}
 			l.push({ k, x: Math.round(q[0] * 10) / 10, y: Math.round(q[1] * 10) / 10, lejos, borde, ...m });
 		};
-		for (const j of this.p.jugadores) if (j !== yo && j.vivo && j.equipo === yo.equipo) { const v = this.esc.vista(j); pon('j' + j.id, v.x, v.y + j.alto + 0.35, v.z, j.derribo > 0 ? { tipo: 'auxilio', mio: true, texto: j.ayuda > 0.02 ? 'Levantándose' : `Levanta a ${j.nombre}` } : { tipo: 'aliado', mio: true, texto: j.nombre }, j.derribo > 0); }
+		for (const j of this.p.jugadores) if (j !== yo && j.vivo && j.equipo === yo.equipo) { const v = this.esc.vista(j); if (this.p.zonas.length && Math.hypot(v.x - yo.x, v.z - yo.z) > 55) continue; pon('j' + j.id, v.x, v.y + j.alto + 0.35, v.z, j.derribo > 0 ? { tipo: 'auxilio', mio: true, texto: j.ayuda > 0.02 ? 'Levantándose' : `Levanta a ${j.nombre}` } : { tipo: 'aliado', mio: true, texto: j.nombre }, j.derribo > 0); }
 		if (this.p.horda) (this.p.mundo.datos.lugares.puestos ?? []).forEach((s, i) => { const v = VENTAS[s.vende as Venta]; if (Math.hypot(s.x - yo.x, s.z - yo.z) < (this.p.puntos[1] ? 13 : 40)) pon('v' + i, s.x, s.y + 2.5, s.z, { tipo: 'puesto', mio: yo.puntos >= v.precio, texto: `${v.nombre} · ${v.precio}` }, false); });
+		this.p.zonas.forEach((q, i) => { if (i === this.hud.enZona) return; pon('z' + i, q.x, q.y + 6, q.z, { tipo: 'zona', mio: q.dueno === yo.equipo, libre: q.dueno < 0, texto: q.nombre }, false); });
 		this.p.cosas.forEach((q, i) => {
 			const mio = q.equipo === yo.equipo, d = q.lleva ? this.p.jugadores.find((j) => j.id === q.lleva) : undefined, y = q.y + (q.clase === 'bola' ? 1.1 : 2.7);
 			if (q.lleva !== yo.id) pon('c' + i, q.x, y, q.z, { tipo: q.clase, mio: q.clase === 'bola' ? d?.equipo === yo.equipo : mio, texto: q.clase === 'bola' ? (d ? (d.equipo === yo.equipo ? 'Cuídalo' : 'Quítasela') : 'Agárrala') : mio ? (enCasa(q) ? 'Defiende' : 'Recupérala') : d ? 'Cuídalo' : 'Róbala' }, true);

@@ -98,6 +98,7 @@ j.ajustes.modo = 'choques'; j.jugar(); await m.pasar(0.5);
 }
 paso('choques: te subes al pickup y al tanque, manejas, disparas y te bajas');
 
+
 j.salir(); await m.pasar(0.2);
 assert.ok(j.perfil.suelto.xp > 0, 'las partidas anteriores dejaron experiencia');
 m.boton('Armario'); await m.pasar(0.3);

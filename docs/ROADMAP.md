@@ -13,7 +13,7 @@ Una etapa está **lista** cuando se probó con gente y aparatos de verdad. Si so
 | 7. Arte y skins | Pixel art sobre 3D, personajes, efectos, bailes, espráis | Hecha, falta decidir la licencia del arte |
 | 8. Cuentas y casillero | Niveles, retos, llave del aparato, amigos, borrar datos | Hecha, falta probarla con aparatos reales |
 | 9. Carros y tanques | Choques 5 contra 5, pickup, tanque, pinturas y bocinas | Hecha, falta probarla con gente |
-| 10. Aire y territorios | 12 contra 12, cinco zonas | — |
+| 10. Aire y territorios | 12 contra 12 en Isla Pumzaka, cinco zonas, helicóptero, avioneta y paraguas | Hecha, falta probarla con gente |
 | 11. Battle royale | 24 jugadores | — |
 | 12. Ligas | | — |
 | 13. Tienda | Venta directa, sin cajas ni moneda inventada | — |

@@ -1,4 +1,5 @@
 // Dibuja una escena con WebGL 1 puro. No sabe de reglas: recibe mallas, huesos, chispas y luces.
+import type { Pedazo } from './adornos';
 import type { Mundo } from '../nucleo/mapa';
 import { ANCHO_LUZ, caras, type Cara } from './caras';
 import { AIRES, aLista, CIELO_GLSL, TOPE_LUZ } from './cielo';
@@ -150,6 +151,18 @@ export class Pintor {
 	private aniso: { TEXTURE_MAX_ANISOTROPY_EXT: number } | null;
 	fondo: Malla | null = null;
 	extra: Malla | null = null;
+	/** Adornos de un mapa grande: cada pedazo se arma cuando la cámara se acerca y se dibuja solo si se ve. */
+	private pedazos: (Pedazo & { malla?: Malla })[] = [];
+	/** Hasta dónde se ven los adornos, en metros: baja con la calidad. */
+	lejos = 125;
+	ponerPedazos(l: Pedazo[]) { this.pedazos = l.map((q) => ({ ...q })); }
+	/** Arma el pedazo más cercano que falte. Se llama una vez por cuadro. Devuelve si quedan. */
+	armarPedazo(x: number, z: number, hasta = this.lejos + 25): boolean {
+		let m: (typeof this.pedazos)[number] | undefined, d = hasta;
+		for (const q of this.pedazos) if (!q.malla) { const l = Math.hypot(q.x - x, q.z - z) - q.r; if (l < d) { d = l; m = q; } }
+		if (m) m.malla = this.malla(m.arma());
+		return !!m;
+	}
 	ancho = 1; alto = 1;
 	/** Los espráis se dibujan la primera vez que alguien pone uno. */
 	lamina: (() => Lienzo) | null = null;
@@ -229,7 +242,7 @@ export class Pintor {
 	}
 
 	/** Al cambiar de mapa se devuelve la memoria de los adornos viejos. */
-	quitarAdornos() { for (const m of [this.fondo, this.extra]) if (m) { this.gl.deleteBuffer(m.v); this.gl.deleteBuffer(m.i); } this.fondo = this.extra = null; }
+	quitarAdornos() { for (const m of [this.fondo, this.extra, ...this.pedazos.map((q) => q.malla)]) if (m) { this.gl.deleteBuffer(m.v); this.gl.deleteBuffer(m.i); } this.fondo = this.extra = null; this.pedazos = []; }
 	/** Arma el mapa. La luz llega después: mientras tanto se ve parejo y ya se puede jugar. */
 	ponerMapa(m: Mundo) {
 		const gl = this.gl, { caras: cs, alto } = caras(m), orden = [...cs].sort((a, b) => (a.tex < b.tex ? -1 : a.tex > b.tex ? 1 : 0));
@@ -361,7 +374,9 @@ export class Pintor {
 		this.comunes(p, e);
 		const fijas: Figura[] = [];
 		if (this.fondo) fijas.push({ malla: this.fondo, huesos: this.unaCaja, paleta: this.blanca, sol: 0.55, cielo: 1, borde: [0, 0, 0] });
-		if (this.extra) fijas.push({ malla: this.extra, huesos: this.unaCaja, paleta: this.blanca, sol: 0.8, cielo: 0.8, borde: [0.1, 0.1, 0.1] });
+		if (this.extra?.n) fijas.push({ malla: this.extra, huesos: this.unaCaja, paleta: this.blanca, sol: 0.8, cielo: 0.8, borde: [0.1, 0.1, 0.1] });
+		const sg = Math.sin(c.giro), cg = Math.cos(c.giro);
+		for (const q of this.pedazos) { if (!q.malla?.n) continue; const dx = q.x - c.x, dz = q.z - c.z, d = Math.hypot(dx, dz); if (d - q.r < this.lejos && (d < q.r * 1.6 || -sg * dx - cg * dz > -q.r)) fijas.push({ malla: q.malla, huesos: this.unaCaja, paleta: this.blanca, sol: 0.8, cielo: 0.8, borde: [0.1, 0.1, 0.1] }); }
 		this.cosas(p, vp, [...fijas, ...e.figuras.filter((f) => f.huesos.length === 16)], 0);
 		p = this.cosa;
 		this.usar(p);

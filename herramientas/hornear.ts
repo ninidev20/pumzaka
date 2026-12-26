@@ -6,12 +6,13 @@ import { AIRES, cielo, TOPE_LUZ } from '../src/motor/cielo';
 import { Azar } from '../src/nucleo/azar';
 import { Mundo, type Bloque } from '../src/nucleo/mapa';
 import { MAPAS } from '../src/nucleo/mapas';
+import { MATAS } from '../src/nucleo/mapas/isla';
 import { ARBOLES } from '../src/nucleo/mapas/selva';
 
 let AIRE = AIRES.patio;
 const RAYOS = Number(process.env.RAYOS ?? 72), REBOTES = 2;
 /** Las copas no chocan, pero sí dan sombra: elipses que dejan pasar algunos rayos. */
-const COPAS: Record<string, number[][]> = { selva: ARBOLES.flatMap(([x, z]) => [[x, 10.4, z, 5, 2.4], [-x, 10.4, -z, 5, 2.4]]) };
+const COPAS: Record<string, number[][]> = { get isla() { return [...MATAS.arbol.map(([x, z]) => [x, 6.6, z, 3.2, 1.9]), ...MATAS.palma.map(([x, z]) => [x, 4.9, z, 2.4, 0.6])]; }, selva: ARBOLES.flatMap(([x, z]) => [[x, 10.4, z, 5, 2.4], [-x, 10.4, -z, 5, 2.4]]) };
 const enCopa = (id: string, x: number, y: number, z: number, dx: number, dy: number, dz: number) => (COPAS[id] ?? []).some(([a, b, c, r, h]) => {
 	const e = r / h, oy = (y - b) * e, vy = dy * e, ox = x - a, oz = z - c, A = dx * dx + vy * vy + dz * dz, B = ox * dx + oy * vy + oz * dz, C = ox * ox + oy * oy + oz * oz - r * r;
 	return B < 0 && B * B > A * C;
@@ -97,7 +98,8 @@ for (const [id, crear] of Object.entries(MAPAS)) {
 			for (let h = 0; h < 3; h++) s[h] += previa[j * 3 + h] * w;
 		}
 		ok[i] = 1;
-		for (let h = 0; h < 3; h++) fin[i * 3 + h] = directa[i * 3 + h] + s[h] / n;
+		// En los mapas grandes, con la luz más gruesa, adentro de las casas queda siempre algo de claridad.
+		for (let h = 0; h < 3; h++) { const v = directa[i * 3 + h] + s[h] / n; fin[i * 3 + h] = m.datos.luz ? Math.hypot(v, [0.25, 0.225, 0.21][h]) : v; }
 	}
 	for (const c of cs) for (let paso = 0; paso < 6; paso++) {
 		const nuevos: number[] = [];
@@ -120,6 +122,6 @@ for (const [id, crear] of Object.entries(MAPAS)) {
 	}
 	const px = Buffer.alloc(N * 3);
 	for (let i = 0; i < N * 3; i++) px[i] = Math.round(255 * Math.sqrt(Math.min(1, fin[i] / TOPE_LUZ)));
-	const r = await sharp(px, { raw: { width: ANCHO_LUZ, height: alto, channels: 3 } }).webp({ quality: 82, smartSubsample: true, effort: 6 }).toFile(`src/arte/luz-${id}.webp`);
+	const r = await sharp(px, { raw: { width: ANCHO_LUZ, height: alto, channels: 3 } }).webp({ quality: m.datos.luz ? 58 : 82, smartSubsample: true, effort: 6 }).toFile(`src/arte/luz-${id}.webp`);
 	console.log(`${id}: ${cs.length} caras, ${ANCHO_LUZ}×${alto}, ${(r.size / 1024).toFixed(1)} KB, ${((performance.now() - t0) / 1000).toFixed(1)} s`);
 }

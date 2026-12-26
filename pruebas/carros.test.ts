@@ -125,7 +125,7 @@ describe('pelear con carros', () => {
 			Object.assign(x, { x: 0, y: 0, z: -30, vida: 100 });
 			const ev = correr(p, 60 * 8, { [dos ? b.id : a.id]: { giro: 0, alza: -0.04, disparar: true } });
 			expect(ev.some((e) => e.tipo === 'baja' && e.a === x.id && e.arma === 'canon' && e.de === (dos ? b.id : a.id))).toBe(true);
-			return ev.filter((e) => e.tipo === 'cohete' && e.canon).length;
+			return ev.filter((e) => e.tipo === 'cohete' && e.que === 'canon').length;
 		};
 		expect(tiros(true)).toBeGreaterThan(tiros(false));
 	});

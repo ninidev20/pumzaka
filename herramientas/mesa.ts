@@ -11,6 +11,7 @@ export async function abrir(w: number, h: number, tactil = false, pagina = 'dist
 	const win = new Window({ url, width: w, height: h, settings: { disableCSSFileLoading: true, disableJavaScriptFileLoading: true } } as never) as unknown as Record<string, any>;
 	const html = readFileSync(pagina, 'utf8'), gl = crear(w, h, { preserveDrawingBuffer: true, antialias: false }) as any, errores: unknown[] = [];
 	win.document.body.innerHTML = '<div id="app"></div>';
+	for (const [, id, d] of html.matchAll(/<script type="text\/plain" id="(luz:\d+)">([^<]*)<\/script>/g)) { const q = win.document.createElement('div'); q.id = id; q.textContent = d; win.document.body.append(q); }
 	const rep = gl.texImage2D.bind(gl);
 	let cola: ((t: number) => void)[] = [], ahora = 0;
 	gl.texImage2D = (...a: any[]) => (a.length === 6 ? rep(a[0], 0, a[2], a[5].width, a[5].height, 0, a[3], a[4], a[5].px) : rep(...a));
@@ -30,7 +31,7 @@ export async function abrir(w: number, h: number, tactil = false, pagina = 'dist
 		Object.defineProperty(globalThis, k, { value: k === 'window' ? win : typeof win[k] === 'function' && /^(add|remove|get|match|request)/.test(k) ? win[k].bind(win) : win[k], configurable: true, writable: true });
 	(globalThis as any).devicePixelRatio = 1;
 	process.on('unhandledRejection', (e) => errores.push(e));
-	const js = [...html.matchAll(/<script type="module">([\s\S]*?)<\/script>/g)].map((m) => m[1]).join('\n'), f = join(mkdtempSync(join(tmpdir(), 'pum-')), 'juego.mjs');
+	const js = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).join('\n'), f = join(mkdtempSync(join(tmpdir(), 'pum-')), 'juego.mjs');
 	writeFileSync(f, js.replace(/<\\\/script/g, '</script'));
 	const t0 = performance.now();
 	await import(f);

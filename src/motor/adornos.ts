@@ -1,6 +1,7 @@
 // Lo que se ve y no choca en cada mapa: adornos cerca y paisaje lejos.
 import type { DatosMapa } from '../nucleo/mapa';
 import { PILAS } from '../nucleo/mapas/chatarra';
+import { MATAS } from '../nucleo/mapas/isla';
 import { ARBOLES } from '../nucleo/mapas/selva';
 import { Forma } from './forma';
 import { detalles, lejania } from './modelos';
@@ -183,4 +184,73 @@ function chatarraLejos(): Forma {
 	return f;
 }
 
-export const ADORNOS: Record<string, { cerca: (m: DatosMapa) => Forma; lejos: () => Forma }> = { patio: { cerca: detalles, lejos: lejania }, casco: { cerca: casco, lejos: cascoLejos }, selva: { cerca: selva, lejos: selvaLejos }, chatarra: { cerca: chatarra, lejos: chatarraLejos } };
+/** Un pedazo de los adornos de un mapa grande: se arma cuando alguien se acerca. */
+export interface Pedazo { x: number; z: number; r: number; arma: () => Forma }
+const LADO = 40;
+/** La isla se viste por cuadros de cuarenta metros. Todo sale de los mismos bloques, así que nada queda flotando. */
+function islaPedazos(m: DatosMapa): Pedazo[] {
+	const l: Pedazo[] = [];
+	for (let i = 0; i < 6; i++) for (let k = 0; k < 5; k++) {
+		const x0 = -120 + i * LADO, z0 = -100 + k * LADO;
+		l.push({ x: x0 + LADO / 2, z: z0 + LADO / 2, r: LADO * 0.75, arma: () => islaPedazo(m, (x, z) => x >= x0 && x < x0 + LADO && z >= z0 && z < z0 + LADO, i * 31 + k * 7 + 3) });
+	}
+	return l;
+}
+function islaPedazo(m: DatosMapa, aqui: (x: number, z: number) => boolean, semilla: number): Forma {
+	const f = new Forma(), z = azar(semilla * 7919), V = [0x3f8a3c, 0x4f9c42, 0x68ad4c, 0x7fbd58], marfil = 0xf8eed6;
+	for (const [x, w] of MATAS.arbol) if (aqui(x, w)) {
+		const r = 2.5 + z() * 0.9;
+		for (let k = 0; k < 6; k++) { const a = (k / 5) * Math.PI * 2 + z(), d = k ? r * (0.4 + z() * 0.25) : 0; f.bola(x + Math.cos(a) * d, 6.2 + (k ? (z() - 0.4) * 1.1 : 1), w + Math.sin(a) * d, r * (0.5 + z() * 0.16), V[Math.floor(z() * 4)], 0.72, 1, 7); }
+		for (let k = 0; k < 4; k++) f.en(x, 0, w, 0, (k / 4) * Math.PI * 2 + 0.4, 0, () => f.en(0.55, 0.16, 0, 0, 0, -0.6, () => f.tabla(0, 0, 0, 0.7, 0.24, 0.22, 0x8a6448, 0.7)));
+	}
+	for (const [x, w] of MATAS.palma) if (aqui(x, w)) palma(f, x, 4.7, w, z, 1.05);
+	for (const b of m.bloques) {
+		const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, w = b.x1 - b.x0, d = b.z1 - b.z0;
+		if (!aqui(cx, cz)) continue;
+		// Matas y flores al pie de las piedras y en el pasto.
+		if (b.mat === 'piedra' && b.y0 === 0 && !b.rampa && w < 4) for (let k = 0; k < 3; k++) { const a = z() * 6.28, x = cx + Math.cos(a) * (w / 2 + 0.25), y = cz + Math.sin(a) * (d / 2 + 0.25); for (let q = 0; q < 4; q++) f.en(x, 0, y, 0, z() * 6.28, 0.35 + z() * 0.3, () => f.tabla(0, 0.22, 0, 0.09, 0.46, 0.03, V[q % 4], 0.3)); if (z() < 0.5) f.bola(x, 0.46, y, 0.09, [0xff5c8c, 0xffd23f, 0xffffff, 0xff8a3c][Math.floor(z() * 4)], 0.7, 1, 6); }
+		// Techos de teja con cumbrera, y antenas en las azoteas.
+		if (b.mat === 'teja' && b.y0 > 3.4) { f.caja(cx, b.y1 + 0.05, cz, w > d ? w : 0.4, 0.2, w > d ? 0.4 : d, 0xb04a30, 0.05); f.tabla(cx + w * 0.3, b.y1 + 0.7, cz, 0.04, 1.4, 0.04, 0x5a5862); f.tabla(cx + w * 0.3, b.y1 + 1.2, cz, 0.7, 0.03, 0.03, 0x5a5862); f.tabla(cx + w * 0.3, b.y1 + 1, cz, 0.5, 0.03, 0.03, 0x5a5862); }
+		// Marcos de puertas y ventanas: el dintel de cada hueco dice dónde va.
+		if (b.mat === 'estuco' && b.y1 === 3.2 && b.y0 > 1 && Math.max(w, d) < 2.6) {
+			const ns = w > d, an = ns ? w : d, puerta = b.y0 > 2.35, y0 = puerta ? 0 : 1.1;
+			for (const s of [-1, 1]) f.en(cx + (ns ? 0 : s * 0.17), 0, cz + (ns ? s * 0.17 : 0), 0, ns ? 0 : Math.PI / 2, 0, () => { f.tabla(0, b.y0 + 0.07, 0, an + 0.36, 0.16, 0.08, marfil); for (const q of [-1, 1]) f.tabla(q * (an / 2 + 0.08), (y0 + b.y0) / 2, 0, 0.15, b.y0 - y0, 0.07, marfil); if (!puerta) { f.tabla(0, y0 - 0.05, 0, an + 0.4, 0.1, 0.16, marfil); if (z() < 0.6) for (let q = 0; q < 4; q++) f.bola((q - 1.5) * an * 0.24, y0 + 0.12, 0.06 * s, 0.12, q % 2 ? 0x4f9c42 : [0xff5c8c, 0xffd23f, 0xff8a3c][Math.floor(z() * 3)], 1, 1, 5); } });
+		}
+		// Hangares: costillas y franja.
+		if (b.mat === 'lamina' && b.y0 === 0) for (let k = 0; k <= 4; k++) f.tabla(b.x0 + 0.2 + (k / 4) * (w - 0.4), 2.4, cz + (cz > 0 ? 1 : -1) * 0.2, 0.18, 4.8, 0.14, 0xe9e4d8);
+		if (b.mat === 'madera' && b.y0 === -0.3) for (let k = 0; k < 6; k++) for (const s of [b.x0, b.x1]) f.en(s, -0.6, b.z0 + 0.6 + (k / 5) * (d - 1.2), 0, 0, 0, () => f.torno([[0.16, 0], [0.16, 1.1], [0, 1.16]], 0x6a4a34, 6));
+	}
+	// Matorral suelto en el pasto.
+	for (let k = 0; k < 16; k++) { const x = -96 + z() * 192, w = -72 + z() * 144; if (!aqui(x, w) || m.bloques.some((b) => b.y1 > 0.02 && b.mat !== 'invisible' && x > b.x0 - 0.4 && x < b.x1 + 0.4 && w > b.z0 - 0.4 && w < b.z1 + 0.4)) continue; for (let q = 0; q < 5; q++) f.en(x, 0, w, 0, z() * 6.28, 0.3 + z() * 0.4, () => f.tabla(0, 0.26, 0, 0.1, 0.54, 0.03, V[q % 4], 0.3)); }
+	// Pista: rayas, luces y la manga del viento; plataforma, torre y lancha.
+	const lado = (g: (s: number) => void) => { g(1); g(-1); };
+	lado((s) => {
+		for (let k = 0; k < 12; k++) if (aqui(s * -106.5, s * (-44 + k * 8))) { f.tabla(s * -106.5, 0.056, s * (-44 + k * 8), 0.34, 0.012, 3.6, 0xfff4de); f.luce(0.9, () => { for (const q of [-5.8, 5.8]) f.bola(s * -106.5 + q, 0.12, s * (-44 + k * 8), 0.11, k > 9 ? 0xff6a3a : 0xffe89a, 1, 1, 6); }); }
+		if (aqui(s * -113, s * 20)) { f.tabla(s * -113, 2, s * 20, 0.1, 4.6, 0.1, 0xe9e4d8); for (let k = 0; k < 4; k++) f.en(s * -113, 4 - k * 0.06, s * (20 + (0.4 + k * 0.5)), 0, 0, 0, () => f.tubo(0, 0, 0, 0.5, 0.3 - k * 0.05, k % 2 ? 0xffffff : 0xff6a3a, 8, 0.26 - k * 0.05)); }
+		if (aqui(s * -93, s * -17)) { f.en(s * -93, 0.356, s * -17, 0, 0, 0, () => f.torno([[3.6, 0], [3.2, 0.012], [0, 0.01]], [0xffd23f, 0xe9e4d8], 24)); for (const q of [-1, 1]) f.tabla(s * -93 + q * 0.9, 0.37, s * -17, 0.5, 0.012, 3, 0x2c62b8); f.tabla(s * -93, 0.37, s * -17, 1.4, 0.012, 0.5, 0x2c62b8); }
+		if (aqui(s * -81, s * -27)) { f.luce(0.5, () => { for (const [a, b, w, d] of [[-81, -31.05, 7, 0.06], [-81, -22.95, 7, 0.06], [-85.05, -27, 0.06, 7], [-76.95, -27, 0.06, 7]]) f.tabla(s * a, 7.9, s * b, w, 1.2, d, 0x9fe4f0); }); f.tabla(s * -81, 10.6, s * -27, 0.12, 3.2, 0.12, 0xe9e4d8); f.luce(1, () => f.bola(s * -81, 12.3, s * -27, 0.2, 0xff4632, 1, 1, 8)); }
+		// Lancha junto al muelle.
+		if (aqui(s * -18, s * -86)) f.en(s * -19, -1.2, s * -87, 0, s > 0 ? 0.3 : 0.3 + Math.PI, 0, () => { f.caja(0, 0.5, 0, 2.4, 1, 6.4, 0xf8f4ea, 0.3, [1.1, 1.12]); f.caja(0, 0.96, 0, 2.5, 0.12, 6.6, 0xd8412f, 0.05, [1.05, 1.05]); f.caja(0, 1.5, -0.6, 1.6, 1.1, 2, 0x9fd6bc, 0.12); f.caja(0, 2.1, -0.6, 1.9, 0.12, 2.3, 0xf8f4ea, 0.04); });
+	});
+	// La antena del mirador.
+	if (aqui(0.1, 0.1)) {
+		for (let k = 0; k < 7; k++) for (const g of [0, 1, 2, 3]) f.en(0, 6.6 + k * 2.2, 0, 0, (g * Math.PI) / 2, 0, () => f.en(0, 0, 1.5, 0, 0, k % 2 ? 0.6 : -0.6, () => f.tabla(0, 0, 0, 3.5, 0.1, 0.1, k % 2 ? 0xffffff : 0xd8412f)));
+		f.torno([[0.16, 21.7], [0.05, 27]], 0xe9e4d8, 6); f.luce(1, () => { f.bola(0, 27, 0, 0.26, 0xff4632, 1, 1, 8); for (const [a, b] of [[1.6, 1.6], [-1.6, -1.6]]) f.bola(a, 21.9, b, 0.16, 0xffe89a, 1, 1, 6); });
+		for (const [g, y, c] of [[0.6, 17, 0xffd23f], [2.8, 14, 0x35c4e8], [4.6, 18.6, 0xff5c8c]]) f.en(0, y, 0, 0, g, 0, () => f.en(0, 0, 2.1, Math.PI / 2 + 0.2, 0, 0, () => f.torno([[0.1, -0.3], [0.7, -0.05], [1.05, 0.3], [0.98, 0.3], [0.6, 0.05], [0, -0.1]], c, 12)));
+	}
+	return f;
+}
+function islaLejos(): Forma {
+	const f = new Forma(), z = azar(97), V = [0x4f9a5a, 0x5fa85c, 0x3f8a58];
+	// Islotes con palmas y, más allá, cerros azules y la ciudad.
+	for (const [x, w, r] of [[-190, -120, 22], [-60, -170, 14], [90, -165, 18], [200, -60, 26], [210, 90, 16], [60, 175, 20], [-80, 180, 24], [-205, 70, 18]]) {
+		f.bola(x, -3, w, r, 0xf0dfba, 0.22, 0.8, 14); f.bola(x + r * 0.1, -2, w, r * 0.72, V[Math.floor(z() * 3)], 0.42, 0.8, 12);
+		for (let k = 0; k < 4; k++) { const a = z() * 6.28, d = r * 0.5; f.en(x + Math.cos(a) * d, 0, w + Math.sin(a) * d * 0.8, 0.1, 0, 0.1, () => { f.tabla(0, 4.5, 0, 0.6, 9, 0.6, 0x8a6a4a, 0.7); for (let q = 0; q < 6; q++) f.en(0, 9, 0, 0, (q / 6) * 6.28, -0.35, () => f.tabla(1.9, 0, 0, 3.8, 0.1, 0.9, V[q % 3], 1)); }); }
+	}
+	for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2 + 0.3, r = 420 + z() * 60; f.bola(Math.sin(a) * r, -30, Math.cos(a) * r, 70 + z() * 60, 0x6f9ab0, 0.6 + z() * 0.4, 1, 12); }
+	for (let k = 0; k < 60; k++) { const a = 2.2 + z() * 1.1, r = 330 + z() * 40, h = 14 + z() ** 2 * 70, w = 8 + z() * 9; f.caja(Math.sin(a) * r, h / 2 - 3, Math.cos(a) * r, w, h, w, [0xa8c4d8, 0xc2d4e0, 0x8fb2cc, 0xd8dfe6][k % 4], 0.3); }
+	for (const [x, w, g] of [[-150, 30, 0.4], [140, -110, 1.9], [30, -130, 2.6], [-20, 140, 0.9]]) f.en(x, -1.6, w, 0, g, 0, () => { f.caja(0, 0.6, 0, 7, 1.4, 2.4, 0xf8f4ea, 0.3, [1.1, 1.2]); f.tabla(0, 5, 0, 0.14, 8, 0.14, 0x8a6a4a); f.caja(1.4, 4.8, 0, 2.6, 6.4, 0.08, [0xff5c8c, 0xffd23f, 0x35c4e8][Math.floor(z() * 3)], 0.02, [0.15, 1], 0); });
+	return f;
+}
+
+export const ADORNOS: Record<string, { cerca: (m: DatosMapa) => Forma; lejos: () => Forma; pedazos?: (m: DatosMapa) => Pedazo[] }> = { patio: { cerca: detalles, lejos: lejania }, casco: { cerca: casco, lejos: cascoLejos }, selva: { cerca: selva, lejos: selvaLejos }, chatarra: { cerca: chatarra, lejos: chatarraLejos }, isla: { cerca: () => new Forma(), lejos: islaLejos, pedazos: islaPedazos } };

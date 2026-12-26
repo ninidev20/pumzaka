@@ -26,3 +26,8 @@
 - **Carro:** el pickup o el tanque de una partida. **Paila:** la parte de atrás del pickup, donde la gente va parada y dispara.
 - **Timón:** el puesto de quien maneja. **Artillero:** quien dispara el cañón; si el tanque lleva a uno solo, hace las dos cosas y carga más lento.
 - **Rodada:** dónde estaba cada carro hace un momento. El servidor las guarda para dar por bueno el tiro que tú viste.
+- **Nave:** el helicóptero o la avioneta. Se vuela con la mirada: va hacia donde ves.
+- **Zona:** uno de los cinco sitios que se toman en Territorios. **Segura:** la que es tuya y nadie te está quitando; solo ahí puedes volver a salir.
+- **Fijar:** dejar la cruz de la bazuca sobre una nave enemiga hasta que el cohete la siga.
+- **Paraguas:** lo que se abre al mantener el salto mientras caes.
+- **Pedazo:** un cuadro de los adornos de un mapa grande. Se arma cuando te acercas.

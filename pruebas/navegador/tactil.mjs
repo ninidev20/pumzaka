@@ -88,6 +88,44 @@ async function carros(p, f, foto, w, tactil) {
 	}
 }
 
+/** Territorios: volar las dos naves con los botones, tirarse, ver las zonas y escoger dónde volver. */
+async function naves(p, f, foto, w, tactil) {
+	await f.evaluate(() => { const j = window.pumzaka; if (j.pantalla !== 'menu') j.salir(); j.ajustes.modo = 'territorios'; j.ajustes.mapa = ''; });
+	await p.waitForTimeout(300); await f.click('.cual'); await p.waitForTimeout(400); await foto(`territorios-escoger-${w}`);
+	await f.evaluate(() => {
+		const j = window.pumzaka; j.jugar(); j.bots = [];
+		window.__sano = setInterval(() => { const y = j.yo; if (!y) return; y.vida = 100; y.protegido = 1; const c = j.p.carros.find((q) => q.id === y.en); if (c) c.vida = Math.max(c.vida, 220); }, 8);
+		window.__junto = (t) => { const q = j.p.carros.find((c) => c.clase === t && Math.sign(c.nace.x) === (j.yo.equipo ? 1 : -1)); Object.assign(j.yo, { x: q.x + 2 * Math.cos(q.giro), y: q.y, z: q.z - 2 * Math.sin(q.giro), vx: 0, vz: 0 }); j.controles.giro = q.giro + 0.9; j.controles.alza = -0.1; };
+	});
+	await p.waitForTimeout(900);
+	const cabe = () => f.evaluate(() => [...document.querySelectorAll('.zonas div, .salidas button, .tablero, .marcador')].filter((q) => { const r = q.getBoundingClientRect(); return r.left < -1 || r.right > innerWidth + 1 || q.scrollWidth > q.clientWidth + 2; }).map((q) => q.textContent.trim().slice(0, 24)).join(', '));
+	const cuadra = await cabe(); prueba('las cinco zonas caben arriba', !cuadra && await f.locator('.zonas div').count() === 5, cuadra); await foto(`isla-a-pie-${w}`);
+	const sube = async (t) => { await f.evaluate((t) => window.__junto(t), t); await f.waitForFunction(() => /Pilotar/.test(window.pumzaka.hud.sube), null, { timeout: 9000 }).catch(() => {}); if (t === 'heli') await foto(`heli-a-la-mano-${w}`); if (tactil) await f.tap('.sube'); else await p.keyboard.press('KeyF', { delay: 150 }); return f.waitForFunction((t) => window.pumzaka.hud.carro?.clase === t, t, { timeout: 9000 }).then(() => true, () => false); };
+	for (const t of ['heli', 'avion']) {
+		prueba(`pilotas ${t}`, await sube(t));
+		const b = t === 'heli' ? '.salta' : null;
+		// El dedo se queda puesto: por eso va por los controles y no con un toque.
+		if (tactil) { if (b) prueba('hay botones de subir y bajar', await f.locator('.salta').count() === 1 && await f.locator('.barre').count() === 1); await f.evaluate((h) => { window.__m = setInterval(() => { const d = window.pumzaka.controles.dedo; d.mz = h ? 0 : 1; d.saltar = h; }, 8); }, t === 'heli'); }
+		else await p.keyboard.down(t === 'heli' ? 'Space' : 'KeyW');
+		prueba(`${t} sube`, await f.waitForFunction(() => window.pumzaka.hud.carro?.alto > 9, null, { timeout: 40000 }).then(() => true, () => false), JSON.stringify(await f.evaluate(() => window.pumzaka.hud.carro)));
+		await f.evaluate(() => { window.pumzaka.controles.giro += window.pumzaka.controles.giro > 0 ? 0.4 : -0.4; window.pumzaka.controles.alza = -0.25; }); await p.waitForTimeout(900);
+		if (tactil) await sueltos(f, w, 'volando ' + t);
+		await foto(`${t}-volando-${w}`);
+		const n = await f.evaluate(() => window.pumzaka.yo.tiros);
+		if (tactil) await f.tap('.dispara'); else { await p.mouse.down(); await p.waitForTimeout(200); await p.mouse.up(); }
+		prueba(`${t} dispara`, await f.waitForFunction((n) => window.pumzaka.yo.tiros > n, n, { timeout: 9000 }).then(() => true, () => false));
+		if (tactil) await f.evaluate(() => { clearInterval(window.__m); Object.assign(window.pumzaka.controles.dedo, { mz: 0, saltar: false }); }); else await p.keyboard.up(t === 'heli' ? 'Space' : 'KeyW');
+		if (tactil) await f.tap('.sube'); else await p.keyboard.press('KeyF', { delay: 150 });
+		prueba(`te tiras de ${t}`, await f.waitForFunction(() => !window.pumzaka.yo.en, null, { timeout: 9000 }).then(() => true, () => false));
+	}
+	await f.evaluate(() => { const j = window.pumzaka, y = j.yo, d = y.equipo; j.p.zonas.forEach((z, i) => { z.dueno = i < 3 ? d : i === 3 ? 1 - d : -1; z.va = i < 3 ? (d ? 1 : -1) : i === 3 ? (d ? -1 : 1) : 0.3; }); clearInterval(window.__sano); Object.assign(y, { vivo: false, vida: 0, vuelve: 6 }); });
+	await f.waitForFunction(() => document.querySelectorAll('.salidas button').length === 5, null, { timeout: 5000 }).catch(() => {}); await p.waitForTimeout(300); await foto(`isla-donde-volver-${w}`);
+	const mal = await cabe(); prueba('las salidas caben', !mal, mal);
+	if (tactil) await f.tap('.salidas button:nth-child(4)'); else await p.keyboard.press('Digit4', { delay: 100 });
+	prueba('escoges salir en una zona tuya', await f.waitForFunction(() => window.pumzaka.yo.pide === 2, null, { timeout: 4000 }).then(() => true, () => false));
+	await f.evaluate(() => { const j = window.pumzaka; j.verTabla = true; j.hacerTabla(); }); await p.waitForTimeout(400); await foto(`isla-tabla-${w}`); await f.evaluate(() => { window.pumzaka.verTabla = false; });
+}
+
 /** El armario: cada hoja se abre, cabe en la pantalla, no corta palabras y cambia lo que llevas. */
 async function armario(p, f, foto, w) {
 	await f.evaluate(() => { const j = window.pumzaka; if (j.pantalla !== 'menu') j.salir(); j.perfil.suelto = { ...j.perfil.suelto, xp: 700 }; });
@@ -228,12 +266,14 @@ for (const [w, h, tactil] of [[320, 568, true], [390, 844, true], [1280, 720, fa
 }
 
 // Los carros, en todas las medidas.
-for (const [w, h, tactil] of [[320, 568, true], [360, 780, true], [390, 844, true], [780, 360, true], [1280, 720, false]]) if (toca('carros')) {
+for (const [w, h, tactil] of [[320, 568, true], [360, 780, true], [390, 844, true], [780, 360, true], [1280, 720, false]]) if (toca('carros') || toca('naves')) {
 	const c = await b.newContext(tactil ? { viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: UA } : { viewport: { width: w, height: h } }), p = await c.newPage(), errores = [];
 	p.on('pageerror', (e) => errores.push(e.message));
 	await p.goto('http://localhost:8123/#prueba'); await p.waitForFunction(() => window.pumzaka?.pantalla === 'menu');
-	console.log(`\ncarros ${w}×${h}`);
-	await carros(p, p, async (n) => { if (process.env.FOTOS_EN_REGISTRO) console.log(`FOTO ${n} ${(await p.screenshot({ type: 'jpeg', quality: 45, scale: 'css' })).toString('base64')}`); }, w, tactil);
+	console.log(`\ncarros y naves ${w}×${h}`);
+	const foto = async (n) => { if (process.env.FOTOS_EN_REGISTRO) console.log(`FOTO ${n} ${(await p.screenshot({ type: 'jpeg', quality: 45, scale: 'css' })).toString('base64')}`); };
+	if (toca('carros')) await carros(p, p, foto, w, tactil);
+	if (toca('naves')) await naves(p, p, foto, w, tactil);
 	prueba('sin errores', errores.length === 0, errores.slice(0, 3).join(' | '));
 	await c.close();
 }
