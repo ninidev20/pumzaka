@@ -19,7 +19,7 @@
 		<div class="marcador">{#if h.horda}<b>{h.nuestros ? `Oleada ${h.nuestros}` : 'Prepárate'}</b>{#if h.ellos}<span><strong>{h.ellos}</strong> quedan</span>{:else if h.nuestros}<span>Respira</span>{/if}{:else if h.equipos}<span class="nos" aria-label="Nosotros">{h.nuestros}</span><span class="meta">a {h.meta}</span><span class="ellos" aria-label="Ellos">{h.ellos}</span>{:else}<b class={{ gana: h.puesto === 1 }}>{h.puesto}.º</b><span><strong>{h.bajas}</strong> / {h.meta}</span>{/if}{#if !h.horda}<time class={{ poco: h.queda <= 30 }}>{reloj}</time>{/if}</div>
 		{#if h.jefe}<div class="jefe"><span>Don Lunes</span><div><i style:transform="scaleX({h.jefe})"></i></div></div>{/if}
 	</div>
-	{#if j.pistas && !h.muerto}<div class="lema">{h.lema}</div>{/if}
+	{#if j.pistas && !h.muerto && !(h.horda && h.nuestros)}<div class={['lema', { horda: h.horda }]}>{h.lema}</div>{/if}
 	{#each j.marcas as m (m.k)}<div class={['marca', m.tipo, { mio: m.mio, borde: m.borde }]} style:left="{m.x}%" style:top="{m.y}%">{#if m.tipo === 'aliado'}{m.texto}{:else}<i></i><span>{m.texto} <small>{m.lejos} m</small></span>{/if}</div>{/each}
 	<ul class="avisos" aria-live="polite">{#each j.avisos as q (q.k)}<li class={{ bueno: q.bueno }}>{q.texto}</li>{/each}</ul>
 	<ul class="feed">
@@ -37,7 +37,7 @@
 	{/if}
 	{#key viva?.k}{#if viva}<div class={['toque', { cabeza: viva.cabeza, mata: viva.mata }]}><i></i><i></i><i></i><i></i></div>{/if}{/key}
 	{#each j.numeros as n (n.k)}<div class={['numero', { cabeza: n.cabeza }]} style:left="{n.x}%" style:top="{n.y}%">{n.n}</div>{/each}
-	{#key j.cartel?.k}{#if j.cartel}<div class="cartel">{#if j.cartel.titulo}<b>{j.cartel.titulo}</b>{/if}<span>{j.cartel.sub}</span></div>{/if}{/key}
+	{#key j.cartel?.k}{#if j.cartel}<div class={['cartel', { horda: h.horda }]}>{#if j.cartel.titulo}<b>{j.cartel.titulo}</b>{/if}<span>{j.cartel.sub}</span></div>{/if}{/key}
 
 	{#if h.compra && !tacto}<div class={['oferta', { no: h.compra.no }]}><b>{h.compra.nombre}</b><span>{#if h.compra.no}{h.compra.no}{:else}<kbd>{j.aparato === 'control' ? 'X' : 'F'}</kbd> comprar por {h.compra.precio}{/if}</span>{#if h.compra.que}<small>{h.compra.que}</small>{/if}</div>{/if}
 	{#if h.muerto && h.horda}
@@ -57,7 +57,7 @@
 		<ol>{#each h.armas as a, i (a)}<li class={{ puesta: i === h.arma }}>{#if !tacto}<small>{i + 1}</small>{/if}<Arma n={a} alto={15} />{#if i === h.arma && !tacto}<span>{ARMAS[a].nombre}{h.mejorada ? ' doble' : ''}</span>{/if}</li>{/each}</ol>
 	</div>
 	{#if j.pistas && !tacto && !h.muerto}
-		<div class="pistas">{#if j.aparato === 'control'}<span>Gatillo derecho dispara</span><span>Gatillo izquierdo apunta</span><span>B se barre</span><span>Y cambia de arma</span><span>LB tira granada</span>{:else}<span><kbd>WASD</kbd> corre</span><span><kbd>Mayús</kbd> se barre</span><span><kbd>Clic der.</kbd> apunta</span><span><kbd>1 2 3</kbd> cambia de arma</span><span><kbd>G</kbd> tira granada</span><span><kbd>T</kbd> baila</span>{#if j.red}<span><kbd>V</kbd> dice algo</span>{/if}{/if}</div>
+		<div class={['pistas', { horda: h.horda }]}>{#if j.aparato === 'control'}<span>Gatillo derecho dispara</span><span>Gatillo izquierdo apunta</span><span>B se barre</span><span>Y cambia de arma</span><span>LB tira granada</span>{:else}<span><kbd>WASD</kbd> corre</span><span><kbd>Mayús</kbd> se barre</span><span><kbd>Clic der.</kbd> apunta</span><span><kbd>1 2 3</kbd> cambia de arma</span><span><kbd>G</kbd> tira granada</span><span><kbd>T</kbd> baila</span>{#if j.red}<span><kbd>V</kbd> dice algo</span>{/if}{/if}</div>
 	{/if}
 	{#if j.red}
 		{#if j.red.estado === 'volviendo'}<div class="red">Se cayó la red. Volviendo a tu partida…</div>{:else if j.red.ping > 220}<div class="red">Red lenta: {j.red.ping} ms</div>{/if}
@@ -125,6 +125,8 @@
 	.jefe { display: grid; justify-items: center; gap: 3px; margin-top: 6px; font: 400 16px/1 var(--letrero); color: var(--amarillo); } .jefe div { width: min(280px, 46vw); height: 12px; border: 3px solid var(--tinta); border-radius: 6px; background: #1a1622b8; overflow: hidden; } .jefe i { display: block; height: 100%; background: #e0473c; transform-origin: left; transition: transform .15s; }
 	.puntos { position: absolute; left: var(--orilla); bottom: calc(var(--abajo) + 52px); font-size: 17px; font-weight: 700; } .puntos strong { font: 400 24px/1 var(--letrero); color: var(--amarillo); }
 	.tacto .puntos { bottom: auto; top: calc(var(--arriba) + 96px); }
+	.pistas.horda { bottom: calc(var(--abajo) + 94px); }
+	.tacto .puntos { background: #1a1622b8; border-radius: 8px; padding: 1px 9px 2px; text-shadow: none; }
 	.oferta { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); display: grid; justify-items: center; gap: 2px; background: #1a1622c8; border-radius: 10px; padding: 8px 16px 9px; font-size: 18px; text-shadow: none; white-space: nowrap; } .oferta b { font: 400 21px/1.1 var(--letrero); color: var(--amarillo); } .oferta.no b { color: var(--crema); } .oferta small { font-size: 15px; color: #d9cddd; }
 	.alza { width: 190px; height: 12px; border: 3px solid var(--tinta); border-radius: 6px; background: #1a1622b8; overflow: hidden; margin: 6px auto 0; } .alza i { display: block; height: 100%; background: #5fd36a; transform-origin: left; }
 	.marca.puesto { font-size: 14px; color: #d9cddd; } .marca.puesto.mio { color: var(--amarillo); } .marca.puesto i { display: none; } .marca.auxilio { color: #ff9a86; }
@@ -140,11 +142,11 @@
 	@keyframes entra { from { transform: translateX(20px); opacity: 0; } }
 	.tacto .vida { bottom: auto; top: var(--arriba); } .tacto .vida strong { font-size: 25px; -webkit-text-stroke-width: 6px; } .tacto .vida div { width: min(96px, 16vw); height: 14px; }
 	.tacto .armas { display: none; } .tacto .cartel { top: 24%; }
-	.tacto .feed { font-size: 14px; }
+	.tacto .feed { font-size: 14px; } .tacto .cartel.horda { top: 31%; } .tacto .caido { top: 31%; gap: 6px; }
 	@media (max-aspect-ratio: 1/1) {
 		.feed { top: calc(var(--arriba) + 46px); }
 		.tacto .arriba { justify-items: end; padding-right: var(--orillad); } .tacto .marcador { font-size: 15px; gap: 9px; padding: 3px 9px 4px; } .tacto .marcador b, .tacto .marcador strong { font-size: 18px; }
-		.tacto .lema { top: calc(var(--arriba) + 96px); } .tacto .avisos { top: calc(var(--arriba) + 124px); }
+		.tacto .lema { top: calc(var(--arriba) + 96px); } .tacto .lema.horda { top: calc(var(--arriba) + 132px); } .tacto .avisos { top: calc(var(--arriba) + 124px); }
 		.tacto .vida div { width: 48px; } .tacto .vida { gap: 7px; }
 	}
 	@media (prefers-reduced-motion: reduce) { .numero, .cartel, .feed li { animation-duration: 1.2s; } }

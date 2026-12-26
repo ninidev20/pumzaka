@@ -26,13 +26,15 @@
 		</div>
 		{#if r.zombis}
 			<h3>Compañeros bots</h3>
-			<div class="mapas" role="radiogroup" aria-label="Compañeros bots">{#each [0, 1, 2, 3] as n (n)}<button role="radio" aria-checked={a.compas === n} onclick={() => { a.compas = n; j.aplicar(); }}>{n || 'Solo'}</button>{/each}</div>
+			<div class="mapas cuatro" role="radiogroup" aria-label="Compañeros bots">{#each [0, 1, 2, 3] as n (n)}<button role="radio" aria-checked={a.compas === n} onclick={() => { a.compas = n; j.aplicar(); }}>{n || 'Solo'}</button>{/each}</div>
 		{/if}
-		<h3>Tus tres armas</h3>
-		{#if r.zombis}<p>Arrancas con pistola. Las demás se compran con los puntos de la partida.</p>{:else if r.armas}<p>En {r.nombre} todos llevan {r.armas.map((q) => ARMAS[q].nombre.toLowerCase()).join(' y ')}.</p>{/if}
-		<div class={['armas', { fijas: r.armas }]}>
-			{#each tipos as t (t)}<button aria-pressed={a.armas.includes(t)} onclick={() => poner(t)}><Arma n={t} alto={20} /><span>{ARMAS[t].nombre}</span>{#if a.armas.includes(t)}<b>{a.armas.indexOf(t) + 1}</b>{/if}</button>{/each}
-		</div>
+		{#if r.zombis}<p>Arrancas con pistola. Las demás se compran con los puntos de la partida.</p>{:else}
+			<h3>Tus tres armas</h3>
+			{#if r.armas}<p>En {r.nombre} todos llevan {r.armas.map((q) => ARMAS[q].nombre.toLowerCase()).join(' y ')}.</p>{/if}
+			<div class={['armas', { fijas: r.armas }]}>
+				{#each tipos as t (t)}<button aria-pressed={a.armas.includes(t)} onclick={() => poner(t)}><Arma n={t} alto={20} /><span>{ARMAS[t].nombre}</span>{#if a.armas.includes(t)}<b>{a.armas.indexOf(t) + 1}</b>{/if}</button>{/each}
+			</div>
+		{/if}
 	</div>
 </section>
 
@@ -49,5 +51,6 @@
 	.armas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .fijas { opacity: .45; }
 	.armas button { position: relative; display: flex; align-items: center; gap: 10px; min-height: 54px; }
 	.armas b { margin-left: auto; font: 400 17px/1 var(--letrero); }
-	@media (min-width: 560px) { .modos, .mapas, .armas { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+	.cuatro { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+	@media (min-width: 560px) { .modos, .armas { grid-template-columns: repeat(3, minmax(0, 1fr)); } .mapas { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 </style>

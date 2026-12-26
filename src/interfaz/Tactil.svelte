@@ -58,5 +58,5 @@
 	@media (max-aspect-ratio: 1/1) { .compra { bottom: calc(var(--abajo) + 232px); left: 34%; } }
 	.habla { right: var(--orillad); top: 27%; width: auto; padding: 0 12px; height: 44px; border-radius: 10px; font-size: 15px; font-weight: 700; }
 	.baila { left: calc(var(--orilla) + 52px); top: calc(var(--arriba) + 44px); width: auto; padding: 0 12px; height: 44px; border-radius: 10px; font-size: 15px; font-weight: 700; }
-	@media (max-aspect-ratio: 1/1) { .recarga { right: calc(var(--orillad) + 134px); width: 52px; height: 52px; } .quieta { left: var(--orilla); margin: 0; } .quieta { width: 98px; height: 98px; } .quieta i { left: 25px; top: 25px; } }
+	@media (max-aspect-ratio: 1/1) { .recarga { right: calc(var(--orillad) + 148px); width: 50px; height: 50px; } .bomba { right: calc(var(--orillad) + 148px); width: 46px; height: 46px; } .recarga small { font-size: 11px; } .quieta { left: var(--orilla); margin: 0; } .quieta { width: 98px; height: 98px; } .quieta i { left: 25px; top: 25px; } }
 </style>

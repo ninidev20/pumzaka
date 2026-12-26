@@ -27,7 +27,7 @@ function casco(m: DatosMapa): Forma {
 		f.en(ox, 0, oz, 0, g, 0, () => {
 			f.en(0, h + 0.05, 0.05, 0.5, 0, 0, () => f.caja(0, 0, 0, largo, 0.14, 1, TEJA, 0.03));
 			for (let k = 0; k < n; k++) {
-				const x = -largo / 2 + (k + 0.4875) * u, y = h * 0.493;
+				const x = -largo / 2 + (k + 0.4844) * u, y = h * 0.493;
 				if (Math.abs(x) > largo / 2 - 1) continue;
 				f.caja(x, y, 0.34, u * 0.84, 0.12, 0.68, 0xf6ead2, 0.03);
 				for (const s of [-1, 1]) f.caja(x + s * u * 0.34, y - 0.2, 0.2, 0.12, 0.3, 0.36, 0xe2cfb0, 0.03);

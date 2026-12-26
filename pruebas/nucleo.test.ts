@@ -168,3 +168,8 @@ describe('El Patio', () => {
 	}, 60000);
 });
 void DT;
+
+test('las texturas que se repiten miden potencias de dos: en WebGL 1 las demás salen negras', async () => {
+	const { PINTADAS, pintar } = await import('../src/motor/pixeles');
+	for (const n of PINTADAS) { const l = pintar(n); expect([n, l.w & (l.w - 1), l.h & (l.h - 1)]).toEqual([n, 0, 0]); }
+});

@@ -28,13 +28,16 @@ async function zombis(p, f, foto, w, tactil) {
 	});
 	await p.waitForTimeout(900);
 	await foto(`zombis-puesto-${w}`);
+	const negro = await f.evaluate(() => { const c = document.querySelector('canvas'), q = document.createElement('canvas'); q.width = q.height = 64; const x = q.getContext('2d'); return new Promise((r) => requestAnimationFrame(() => { x.drawImage(c, 0, 0, 64, 64); const d = x.getImageData(0, 0, 64, 64).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] < 60) n++; r(n / 4096); })); });
+	prueba('ninguna textura sale en negro', negro < 0.12, `${(negro * 100).toFixed(0)} %`);
 	if (tactil) {
 		prueba('sale el botón de comprar', await f.locator('.compra').count() === 1);
 		const cajas = await f.evaluate(() => [...document.querySelectorAll('.zona button, .zona .quieta, .marcador, .hud .vida, .hud .puntos')].filter((q) => q.offsetParent !== null || getComputedStyle(q).position === 'fixed').map((q) => { const r = q.getBoundingClientRect(); return { n: q.getAttribute('aria-label') || q.className, a: r.left, b: r.top, c: r.right, d: r.bottom }; }));
 		const choques = []; for (const [i, q] of cajas.entries()) { if (q.a < -1 || q.c > w + 1) choques.push(q.n + ' se sale'); for (const o of cajas.slice(i + 1)) if (Math.min(q.c, o.c) - Math.max(q.a, o.a) > 6 && Math.min(q.d, o.d) - Math.max(q.b, o.b) > 6) choques.push(`${q.n} con ${o.n}`); }
 		prueba('ningún botón se monta sobre otro', choques.length === 0, choques.join(', '));
 		await f.tap('.compra'); await p.waitForTimeout(200);
-	} else { await p.keyboard.press('KeyF', { delay: 120 }); await p.waitForTimeout(200); }
+	} else { await p.keyboard.press('KeyF', { delay: 200 }); }
+	await f.waitForFunction(() => window.pumzaka.yo.armas.includes('rifle'), null, { timeout: 5000 }).catch(() => {});
 	prueba('se compra el rifle', await f.evaluate(() => window.pumzaka.yo.armas.includes('rifle')));
 	await f.evaluate(() => { const j = window.pumzaka, h = j.p.horda; window.__planta('jefe'); h.oleada = 4; h.porSalir = 0; h.descanso = 0.1; for (const q of j.p.jugadores) if (q.zombi) q.vivo = false; });
 	await f.waitForFunction(() => window.pumzaka.p.jugadores.some((q) => q.zombi === 4 && q.vivo && q.saca <= 0), null, { timeout: 60000 });
@@ -43,7 +46,7 @@ async function zombis(p, f, foto, w, tactil) {
 	await f.evaluate(() => window.__planta('tumbado')); await p.waitForTimeout(500); await foto(`zombis-tumbado-${w}`);
 	await f.evaluate(() => { const j = window.pumzaka; clearInterval(window.__p); for (const q of j.p.jugadores) if (!q.zombi) { q.seguros = 0; q.derribo = 0.01; q.ayuda = 0; q.vida = 1; } });
 	await f.waitForFunction(() => window.pumzaka.pantalla === 'fin', null, { timeout: 20000 });
-	await p.waitForTimeout(900); await foto(`zombis-fin-${w}`);
+	await p.waitForTimeout(2200); await foto(`zombis-fin-${w}`);
 	prueba('la partida de zombis termina', true);
 }
 

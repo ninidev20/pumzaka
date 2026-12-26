@@ -157,17 +157,17 @@ const PINTAR = {
 	},
 	// Fachada de casa vieja: puerta y ventana abajo, dos puertas al balcón arriba. La pared toma el color del bloque; lo demás no.
 	casa() {
-		const l = new Lienzo(80, 128, gris(234)), z = new Azar(43), bl: RGB = [250, 240, 220], so: RGB = [196, 178, 160], ve: RGB = [38, 104, 92], os: RGB = [30, 34, 48], ma: RGB = [126, 74, 46];
-		for (let i = 0; i < 700; i++) l.luz(z.entero(80), z.entero(128), 1, 1, z.entre(0.96, 1.04));
+		const l = new Lienzo(64, 128, gris(234)), z = new Azar(43), bl: RGB = [250, 240, 220], so: RGB = [196, 178, 160], ve: RGB = [38, 104, 92], os: RGB = [30, 34, 48], ma: RGB = [126, 74, 46];
+		for (let i = 0; i < 560; i++) l.luz(z.entero(64), z.entero(128), 1, 1, z.entre(0.96, 1.04));
 		manchas(l, z, 9, 5, 0.96);
 		const hoja = (x: number, y: number, w: number, h: number, c: RGB) => { l.caja(x, y, w, h, c, 0); for (let q = 1; q < h - 1; q += 2) l.luz(x + 1, y + q, w - 2, 1, 0.76); l.luz(x + w - 1, y, 1, h, 0.66); l.luz(x, y, 1, h, 1.25); };
 		const marco = (x: number, y: number, w: number, h: number) => { l.caja(x - 2, y, w + 4, h + 3, bl, 0); l.caja(x + w + 2, y, 1, h + 3, so, 0); l.caja(x - 3, y + h + 3, w + 7, 2, bl, 0); l.caja(x - 3, y + h + 2, w + 7, 1, so, 0); l.caja(x, y, w, h, os, 0); };
-		l.caja(0, 0, 80, 7, [150, 128, 116], 0); l.caja(0, 6, 80, 1, [196, 174, 156], 0);
-		marco(9, 7, 20, 36); hoja(9, 7, 10, 36, ma); hoja(19, 7, 10, 36, ma); l.caja(17, 22, 1, 3, [240, 200, 90], 0); l.caja(20, 22, 1, 3, [240, 200, 90], 0);
-		marco(49, 18, 20, 23); hoja(49, 18, 7, 23, ve); hoja(62, 18, 7, 23, ve); for (let q = 0; q < 6; q++) l.caja(57 + (q >> 1), 21 + q * 2, 1, 2, [120, 150, 180], 0); l.caja(46, 15, 27, 3, bl, 0); l.caja(46, 14, 27, 1, so, 0);
-		l.caja(0, 58, 80, 4, bl, 0); l.caja(0, 57, 80, 1, so, 0); l.caja(0, 61, 80, 1, [255, 252, 240], 0);
-		for (const x of [9, 49]) { marco(x, 64, 20, 38); hoja(x, 64, 8, 38, ve); hoja(x + 12, 64, 8, 38, ve); for (let q = 0; q < 34; q++) if (q % 8 !== 7) l.px(x + 9 + (q % 3 ? 0 : 1), 66 + q, [92, 112, 150], 0); }
-		l.caja(0, 120, 80, 8, bl, 0); l.caja(0, 119, 80, 1, so, 0); for (let x = 1; x < 80; x += 5) l.caja(x, 121, 3, 3, so, 0); l.caja(0, 127, 80, 1, so, 0);
+		l.caja(0, 0, 64, 7, [150, 128, 116], 0); l.caja(0, 6, 64, 1, [196, 174, 156], 0);
+		marco(6, 7, 18, 36); hoja(6, 7, 9, 36, ma); hoja(15, 7, 9, 36, ma); l.caja(13, 22, 1, 3, [240, 200, 90], 0); l.caja(16, 22, 1, 3, [240, 200, 90], 0);
+		marco(38, 18, 18, 23); hoja(38, 18, 6, 23, ve); hoja(50, 18, 6, 23, ve); for (let q = 0; q < 6; q++) l.caja(45 + (q >> 1), 21 + q * 2, 1, 2, [120, 150, 180], 0); l.caja(35, 15, 25, 3, bl, 0); l.caja(35, 14, 25, 1, so, 0);
+		l.caja(0, 58, 64, 4, bl, 0); l.caja(0, 57, 64, 1, so, 0); l.caja(0, 61, 64, 1, [255, 252, 240], 0);
+		for (const x of [6, 38]) { marco(x, 64, 18, 38); hoja(x, 64, 7, 38, ve); hoja(x + 11, 64, 7, 38, ve); for (let q = 0; q < 34; q++) if (q % 8 !== 7) l.px(x + 8 + (q % 3 ? 0 : 1), 66 + q, [92, 112, 150], 0); }
+		l.caja(0, 120, 64, 8, bl, 0); l.caja(0, 119, 64, 1, so, 0); for (let x = 1; x < 64; x += 4) l.caja(x, 121, 2, 3, so, 0); l.caja(0, 127, 64, 1, so, 0);
 		return l;
 	},
 	teja() {
@@ -292,6 +292,7 @@ const PINTAR = {
 } as const;
 
 export type NombreTextura = keyof typeof PINTAR;
+export const PINTADAS = Object.keys(PINTAR) as NombreTextura[];
 export const pintar = (n: NombreTextura): Lienzo => PINTAR[n]();
 
 /** Letreros y manchas que se pegan sobre las caras. */
