@@ -1,5 +1,7 @@
+import { cloudflare } from '@cloudflare/vite-plugin';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, renameSync } from 'node:fs';
+import { join } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 
 /** Mete el estilo y el código dentro de la página: un solo viaje a la red y ya se puede jugar.
@@ -26,4 +28,28 @@ function enUnaPagina(): Plugin {
 		}
 	};
 }
-export default defineConfig({ base: './', plugins: [svelte(), enUnaPagina()], build: { target: 'es2022', modulePreload: false, assetsInlineLimit: 100000, chunkSizeWarningLimit: 900 } });
+const RUTA = 'pumzaka';
+
+/** Cloudflare recibe /pumzaka/... y busca el archivo en esa misma ruta: se mueven a su subcarpeta. */
+function bajoLaRuta(): Plugin {
+	let salida = '';
+	return {
+		name: 'pumzaka:bajo-la-ruta',
+		apply: 'build',
+		applyToEnvironment: (e) => e.name === 'client',
+		configResolved(c) { salida = c.environments.client?.build.outDir ?? c.build.outDir; },
+		closeBundle: {
+			order: 'post',
+			handler() {
+				const destino = join(salida, RUTA), piezas = readdirSync(salida).filter((f) => f !== RUTA && !f.startsWith('.') && !f.startsWith('wrangler'));
+				mkdirSync(destino, { recursive: true });
+				for (const f of piezas) renameSync(join(salida, f), join(destino, f));
+			}
+		}
+	};
+}
+// `bun run build` deja dist/ para el servidor propio. `bun run build:cf` arma lo que va en ninidev20.dev/pumzaka.
+export default defineConfig(({ mode }) => {
+	const nube = mode === 'cloudflare';
+	return { base: nube ? `/${RUTA}/` : './', plugins: [svelte(), enUnaPagina(), ...(nube ? [cloudflare(), bajoLaRuta()] : [])], build: { target: 'es2022', modulePreload: false, assetsInlineLimit: 100000, chunkSizeWarningLimit: 900 } };
+});
