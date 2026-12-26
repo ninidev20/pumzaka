@@ -15,10 +15,11 @@
 </section>
 
 <style>
-	section { position: fixed; inset: 0; padding: calc(var(--arriba) + 6px) var(--orillad) var(--abajo) var(--orilla); display: grid; grid-template-rows: auto 1fr; }
-	h2 { margin: 0; justify-self: center; font: 400 clamp(34px, 9vw, 76px)/1 var(--letrero); color: var(--amarillo); -webkit-text-stroke: 12px var(--tinta); paint-order: stroke fill; transform: rotate(-2deg); text-align: center; }
-	.caja { align-self: end; display: grid; gap: 12px; width: min(440px, 100%); }
-	.fila { display: flex; gap: 10px; } .boton:first-child { flex: 1; background: var(--rojo); color: var(--crema); font-size: 20px; }
+	section { position: fixed; inset: 0; padding: calc(var(--arriba) + 6px) var(--orillad) var(--abajo) var(--orilla); display: grid; grid-template: auto 1fr / 100%; }
+	h2 { margin: 0; font: 400 clamp(34px, 9vw, 76px)/1 var(--letrero); color: var(--amarillo); -webkit-text-stroke: 12px var(--tinta); paint-order: stroke fill; transform: rotate(-2deg); text-align: center; }
+	.caja { align-self: end; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; width: min(400px, 100%); }
+	.fila { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 10px; } .boton { padding-left: 4px; padding-right: 4px; white-space: nowrap; } .boton:first-child { background: var(--rojo); color: var(--crema); font-size: 20px; }
 	@media (max-aspect-ratio: 1/1) { .caja { width: 100%; } .caja :global(tr:nth-child(n + 5):not(.yo)) { display: none; } }
-	@media (max-height: 430px) { h2 { font-size: 30px; } .caja :global(tr:nth-child(n + 6):not(.yo)) { display: none; } }
+	@media (max-width: 350px) { .boton:first-child { font-size: 17px; } }
+	@media (max-height: 430px) { .caja { width: 320px; } h2 { font-size: 30px; } .caja :global(tr:nth-child(n + 6):not(.yo)) { display: none; } }
 </style>

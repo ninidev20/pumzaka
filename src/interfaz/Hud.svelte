@@ -109,7 +109,7 @@
 	.tabla { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(520px, calc(100% - 24px)); text-shadow: none; }
 	@keyframes entra { from { transform: translateX(20px); opacity: 0; } }
 	.tacto .vida { bottom: auto; top: var(--arriba); } .tacto .vida strong { font-size: 25px; -webkit-text-stroke-width: 6px; } .tacto .vida div { width: min(96px, 16vw); height: 14px; }
-	.tacto .armas { display: none; }
+	.tacto .armas { display: none; } .tacto .cartel { top: 24%; }
 	.tacto .feed { font-size: 14px; }
 	@media (max-aspect-ratio: 1/1) {
 		.feed { top: calc(var(--arriba) + 46px); }

@@ -16,7 +16,7 @@
 		<button aria-label="Personaje siguiente" onclick={() => cambia(1)}>›</button>
 	</div>
 	<div class="mando">
-		<div class="fila">
+		<div class="datos">
 			<input id="nombre" maxlength="14" placeholder="Tu apodo" autocomplete="off" spellcheck="false" bind:value={j.ajustes.nombre} onchange={() => j.aplicar()} aria-label="Tu apodo" />
 			<div class="nivel" role="radiogroup" aria-label="Qué tan duros son los bots">
 				{#each niveles as [v, n]}<button role="radio" aria-checked={j.ajustes.dificultad === v} onclick={() => { j.ajustes.dificultad = v; j.aplicar(); }}>{n}</button>{/each}
@@ -31,22 +31,26 @@
 {#if abierto}<Ajustes {j} cierra={() => (abierto = false)} />{/if}
 
 <style>
-	main { position: fixed; inset: 0; padding: var(--arriba) var(--orillad) var(--abajo) var(--orilla); pointer-events: none; display: grid; grid-template: auto 1fr auto auto / 1fr; }
+	main { position: fixed; inset: 0; padding: var(--arriba) var(--orillad) var(--abajo) var(--orilla); pointer-events: none; display: grid; grid-template: auto 1fr auto auto / 100%; }
 	main > * { pointer-events: auto; }
 	.titulo { padding-top: 14px; pointer-events: none; }
 	p { margin: 16px 0 0 4px; font-size: 19px; font-weight: 700; width: fit-content; background: var(--tinta); padding: 3px 12px 4px; border-radius: 6px; transform: rotate(-3deg); }
-	.quien { grid-row: 3; justify-self: center; display: flex; gap: 8px; align-items: center; margin-bottom: 16px; }
+	.quien { grid-area: 3 / 1; display: flex; gap: 8px; align-items: center; justify-content: center; pointer-events: none; margin-bottom: 16px; }
+	.quien > * { pointer-events: auto; }
 	.quien button { width: 48px; height: 48px; border-radius: 50%; border: 3px solid var(--tinta); background: var(--crema); color: var(--tinta); font: 400 26px/1 var(--letrero); padding: 0 0 4px; }
 	.quien .baila { width: auto; border-radius: 24px; padding: 0 18px; font-size: 15px; background: var(--rosa); color: var(--tinta); }
-	.mando { grid-row: 4; display: grid; gap: 12px; }
-	.fila { display: flex; flex-wrap: wrap; gap: 10px; }
-	input { flex: 1 1 130px; height: 46px; border-radius: 10px; border: 3px solid var(--tinta); background: var(--crema); color: var(--tinta); padding: 0 12px; font-size: 18px; user-select: text; -webkit-user-select: text; }
+	.mando { grid-area: 4 / 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+	.fila .otro { padding-left: 6px; padding-right: 6px; }
+	.fila { display: grid; grid-template-columns: minmax(0, 1fr) 122px; gap: 10px; }
+	.datos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+	input { width: 100%; height: 46px; border-radius: 10px; border: 3px solid var(--tinta); background: var(--crema); color: var(--tinta); padding: 0 12px; font-size: 18px; user-select: text; -webkit-user-select: text; }
 	input::placeholder { color: #75697c; }
 	.nivel { display: flex; border: 3px solid var(--tinta); border-radius: 10px; overflow: hidden; background: var(--tinta); }
-	.nivel button { border: 0; background: #3a3148; min-height: 40px; padding: 0 11px; font-weight: 700; font-size: 16px; color: var(--crema); }
+	.nivel button { flex: 1; border: 0; background: #3a3148; min-height: 40px; padding: 0 11px; font-weight: 700; font-size: 16px; color: var(--crema); }
 	.nivel button[aria-checked='true'] { background: var(--turquesa); color: var(--tinta); }
-	.jugar { flex: 1; font-size: 30px; min-height: 66px; background: var(--rojo); color: var(--crema); }
+	.jugar { font-size: 30px; min-height: 66px; background: var(--rojo); color: var(--crema); }
 	.jugar:hover { background: #ee4336; }
+	@media (min-width: 420px) { .datos { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); } }
 	@media (min-width: 760px) and (min-aspect-ratio: 1/1) {
 		main { grid-template: auto 1fr auto / minmax(0, 1fr) minmax(0, 1fr); padding: 3.4vh 4vw 5vh; }
 		.titulo { grid-column: 1 / 3; padding-top: 2vh; }

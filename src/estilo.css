@@ -14,5 +14,6 @@ button { cursor: pointer; touch-action: manipulation; }
 .boton { font-family: var(--letrero); font-weight: 400; line-height: 1; border: 3px solid var(--tinta); background: var(--amarillo); color: var(--tinta); border-radius: 10px; padding: 13px 20px 11px; min-height: 48px; box-shadow: 0 5px 0 var(--tinta); transition: transform .06s, box-shadow .06s; }
 .boton:hover { background: #ffda5e; }
 .boton:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--tinta); }
+.fila > .boton { width: 100%; }
 .boton.otro { background: var(--crema); }
 .boton.otro:hover { background: #fff; }

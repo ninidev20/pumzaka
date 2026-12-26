@@ -347,8 +347,8 @@ export class Juego {
 		if (this.pantalla === 'fin') {
 			for (const j of this.podio) j.baile += dt;
 			this.tiempoMenu += dt;
-			const g = Math.sin(this.tiempoMenu * 0.35) * 0.3, r = retrato ? 7.4 : 5.4;
-			Object.assign(c, { x: Math.sin(g) * r, y: 1.55, z: 2.5 + Math.cos(g) * r, giro: g, alza: retrato ? -0.12 : -0.04, ladeo: 0, fov: 0.85 });
+			const g = Math.sin(this.tiempoMenu * 0.35) * 0.3, r = retrato ? 8.8 : 5.6;
+			Object.assign(c, { x: Math.sin(g) * r, y: 1.55, z: 2.5 + Math.cos(g) * r, giro: g + (retrato ? 0 : 0.27), alza: retrato ? -0.12 : -0.04, ladeo: 0, fov: 0.85 });
 		} else if (!yo) {
 			// Menú: tú al frente; el nombre y los botones quedan a la izquierda, o arriba y abajo en vertical.
 			const g = Math.sin(this.tiempoMenu * 0.22) * 0.05;

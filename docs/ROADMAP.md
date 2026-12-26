@@ -1,0 +1,20 @@
+# Roadmap
+
+Una etapa está **lista** cuando se probó con gente y aparatos de verdad. Si solo falta eso, está **hecha**.
+
+| Etapa | Qué trae | Estado |
+|---|---|---|
+| 1. El primer disparo | Todos contra todos con 7 bots, un mapa, tres armas | Hecha, falta probarla con gente |
+| 2. En cualquier aparato | Toque, control, calidad automática, ajustes | Hecha, falta probarla en aparatos reales |
+| 3. Servidor propio | El servidor decide; invitar por enlace | — |
+| 4. Todos contra todos en línea | Buscar partida, bots que rellenan, frases, reportes | — |
+| 5. Equipos | Por equipos, bandera, bola, SWAT, tres mapas | — |
+| 6. Zombis | De 1 a 4 contra oleadas, con jefe | — |
+| 7. Arte y skins | Pixel art sobre 3D, personajes, efectos, bailes, espráis | — |
+| 8. Cuentas y armario | Niveles, retos, amigos, borrar datos | — |
+| 9. Carros y tanques | | — |
+| 10. Aire y territorios | 12 contra 12, cinco zonas | — |
+| 11. Battle royale | 24 jugadores | — |
+| 12. Ligas | | — |
+| 13. Tienda | Venta directa, sin cajas ni moneda inventada | — |
+| 14. Ensayo general y apertura | | — |

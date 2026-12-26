@@ -8,16 +8,17 @@
 <table>
 	<thead><tr><th>Jugador</th><th>Bajas</th><th>Caídas</th></tr></thead>
 	<tbody>
-		{#each filas as f, i (f.id)}<tr class={{ yo: f.yo }}><td><b>{i + 1}</b><i style:background={color(f.aspecto)}></i><span>{f.nombre}</span>{#if f.bot}<small>bot</small>{/if}</td><td>{f.bajas}</td><td>{f.muertes}</td></tr>{/each}
+		{#each filas as f, i (f.id)}<tr class={{ yo: f.yo }}><td><div><b>{i + 1}</b><i style:background={color(f.aspecto)}></i><span>{f.nombre}</span>{#if f.bot}<small>bot</small>{/if}</div></td><td>{f.bajas}</td><td>{f.muertes}</td></tr>{/each}
 	</tbody>
 </table>
 
 <style>
-	table { width: 100%; border-collapse: collapse; font-size: 18px; font-variant-numeric: tabular-nums; }
+	table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 18px; font-variant-numeric: tabular-nums; }
 	th { text-align: right; font-size: 14px; color: #c9bccf; font-weight: 600; padding: 0 10px 4px; }
-	th:first-child { text-align: left; }
+	th:first-child { text-align: left; } th:nth-child(2) { width: 68px; } th:nth-child(3) { width: 76px; }
 	td { padding: 5px 10px; text-align: right; background: #1a1622c4; }
-	td:first-child { display: flex; align-items: center; gap: 8px; text-align: left; border-radius: 7px 0 0 7px; }
+	td:first-child { text-align: left; border-radius: 7px 0 0 7px; }
+	div { display: flex; align-items: center; gap: 8px; }
 	td:last-child { border-radius: 0 7px 7px 0; }
 	tr { border-bottom: 3px solid transparent; background-clip: padding-box; }
 	b { width: 1.1em; color: var(--amarillo); }
@@ -26,5 +27,6 @@
 	small { font-size: 13px; color: #a99bb0; }
 	.yo td { background: var(--amarillo); color: var(--tinta); }
 	.yo b { color: var(--tinta); }
+	@media (max-width: 380px) { th:nth-child(2) { width: 54px; } th:nth-child(3) { width: 66px; } td, th { padding-left: 7px; padding-right: 7px; } }
 	@media (max-height: 430px) { table { font-size: 15px; } td { padding: 2px 10px; } }
 </style>
