@@ -17,6 +17,13 @@ let malas = 0;
 const toca = (p) => !process.env.PARTE || process.env.PARTE === p;
 const prueba = (n, ok, d = '') => { console.log(ok ? '✓' : '✗', n, d); if (!ok) malas++; };
 
+/** Que ningún botón ni letrero del juego se monte sobre otro ni se salga. */
+async function sueltos(f, w, donde) {
+	const cajas = await f.evaluate(() => [...document.querySelectorAll('.zona button, .zona .quieta, .marcador, .hud .vida, .hud .puntos, .hud .tablero')].filter((q) => q.offsetParent !== null || getComputedStyle(q).position === 'fixed').map((q) => { const r = q.getBoundingClientRect(); return { n: q.getAttribute('aria-label') || q.className, a: r.left, b: r.top, c: r.right, d: r.bottom }; }));
+	const choques = []; for (const [i, q] of cajas.entries()) { if (q.a < -1 || q.c > w + 1) choques.push(q.n + ' se sale'); for (const o of cajas.slice(i + 1)) if (Math.min(q.c, o.c) - Math.max(q.a, o.a) > 6 && Math.min(q.d, o.d) - Math.max(q.b, o.b) > 6) choques.push(`${q.n} con ${o.n}`); }
+	prueba('ningún botón se monta sobre otro: ' + donde, choques.length === 0, choques.join(', '));
+}
+
 /** Zombis: la horda, comprar en un puesto, quedar tumbado y el jefe. */
 async function zombis(p, f, foto, w, tactil) {
 	await f.evaluate(() => { const j = window.pumzaka; clearInterval(window.__inmortal); if (j.pantalla !== 'menu') j.salir(); j.ajustes.mapa = 'casco'; j.ajustes.modo = 'zombis'; j.ajustes.compas = 1; });
@@ -36,9 +43,7 @@ async function zombis(p, f, foto, w, tactil) {
 	prueba('ninguna textura sale en negro', negro < 0.12, `${(negro * 100).toFixed(0)} %`);
 	if (tactil) {
 		prueba('sale el botón de comprar', await f.locator('.compra').count() === 1);
-		const cajas = await f.evaluate(() => [...document.querySelectorAll('.zona button, .zona .quieta, .marcador, .hud .vida, .hud .puntos')].filter((q) => q.offsetParent !== null || getComputedStyle(q).position === 'fixed').map((q) => { const r = q.getBoundingClientRect(); return { n: q.getAttribute('aria-label') || q.className, a: r.left, b: r.top, c: r.right, d: r.bottom }; }));
-		const choques = []; for (const [i, q] of cajas.entries()) { if (q.a < -1 || q.c > w + 1) choques.push(q.n + ' se sale'); for (const o of cajas.slice(i + 1)) if (Math.min(q.c, o.c) - Math.max(q.a, o.a) > 6 && Math.min(q.d, o.d) - Math.max(q.b, o.b) > 6) choques.push(`${q.n} con ${o.n}`); }
-		prueba('ningún botón se monta sobre otro', choques.length === 0, choques.join(', '));
+		await sueltos(f, w, 'zombis');
 		await f.tap('.compra'); await p.waitForTimeout(200);
 	} else { await p.keyboard.press('KeyF', { delay: 200 }); }
 	await f.waitForFunction(() => window.pumzaka.yo.armas.includes('rifle'), null, { timeout: 5000 }).catch(() => {});
@@ -54,6 +59,35 @@ async function zombis(p, f, foto, w, tactil) {
 	prueba('la partida de zombis termina', true);
 }
 
+/** Choques: subirse, manejar, el turbo, el tanque con su cañón y bajarse. */
+async function carros(p, f, foto, w, tactil) {
+	await f.evaluate(() => { const j = window.pumzaka; if (j.pantalla !== 'menu') j.salir(); j.ajustes.modo = 'choques'; j.ajustes.mapa = ''; });
+	await p.waitForTimeout(300); await f.click('.cual'); await p.waitForTimeout(400); await foto(`choques-escoger-${w}`);
+	await f.evaluate(() => {
+		const j = window.pumzaka; j.jugar();
+		setInterval(() => { const y = j.yo; if (!y) return; y.vida = 100; y.protegido = 1; const c = j.p.carros.find((q) => q.id === y.en); if (c) c.vida = Math.max(c.vida, 300); }, 8);
+		window.__junto = (t) => { const q = j.p.carros.find((c) => c.clase === t && c.vuelve <= 0 && !c.gente.some(Boolean)), l = t === 'pickup' ? 1.9 : 2.3; Object.assign(j.yo, { x: q.x + l * Math.cos(q.giro), y: q.y, z: q.z - l * Math.sin(q.giro), vx: 0, vz: 0 }); j.controles.giro = q.giro + 0.9; j.controles.alza = -0.15; };
+	});
+	const est = () => f.evaluate(() => { const j = window.pumzaka, c = j.p.carros.find((q) => q.id === j.yo.en); return { en: j.yo.en, hud: j.hud.carro, x: c?.x, z: c?.z, fps: j.medida.fps }; });
+	const oprime = async (q, tecla) => { if (tactil) await f.tap(q); else await p.keyboard.press(tecla, { delay: 150 }); await p.waitForTimeout(700); };
+	for (const t of ['pickup', 'tanque']) {
+		await p.waitForTimeout(500); await f.evaluate((t) => window.__junto(t), t); await p.waitForTimeout(400);
+		await foto(`${t}-a-la-mano-${w}`); if (tactil) await sueltos(f, w, 'junto al ' + t);
+		await oprime('.sube', 'KeyF');
+		const a = await est(); prueba(`te subes al ${t}`, !!a.en && a.hud?.maneja && a.hud.tanque === (t === 'tanque'));
+		await f.evaluate(() => { window.__m = setInterval(() => { window.pumzaka.controles.dedo.mz = 1; }, 8); });
+		if (!tactil) await p.keyboard.down('KeyW');
+		await p.waitForTimeout(1500);
+		const v = await est(); prueba(`el ${t} anda`, Math.hypot(v.x - a.x, v.z - a.z) > 1.5, `${v.hud?.v} km/h, ${v.fps} cuadros`);
+		if (tactil) await sueltos(f, w, 'manejando el ' + t);
+		if (t === 'tanque') { if (tactil) await f.tap('.dispara'); else { await p.mouse.down(); await p.waitForTimeout(120); await p.mouse.up(); } await p.waitForTimeout(150); prueba('el cañón dispara', (await est()).hud?.carga < 1); }
+		await foto(`${t}-manejando-${w}`);
+		if (!tactil) await p.keyboard.up('KeyW');
+		await f.evaluate(() => { clearInterval(window.__m); window.pumzaka.controles.dedo.mz = 0; });
+		await oprime('.sube', 'KeyF'); prueba(`te bajas del ${t}`, !(await est()).en);
+	}
+}
+
 /** El armario: cada hoja se abre, cabe en la pantalla, no corta palabras y cambia lo que llevas. */
 async function armario(p, f, foto, w) {
 	await f.evaluate(() => { const j = window.pumzaka; if (j.pantalla !== 'menu') j.salir(); j.perfil.suelto = { ...j.perfil.suelto, xp: 700 }; });
@@ -65,14 +99,14 @@ async function armario(p, f, foto, w) {
 	prueba('los botones del menú no se tocan', juntos.length === 0, juntos.join(', '));
 	await f.click('.ropa'); await p.waitForTimeout(500);
 	const malos = [];
-	for (const [hoja, boton] of [['Quién', ''], ['Armas', 'Atardecer'], ['Baile', 'La Lancha'], ['Efecto', 'Pixelazo'], ['Espray', 'Rana dorada']]) {
+	for (const [hoja, boton] of [['Quién', ''], ['Armas', 'Atardecer'], ['Baile', 'La Lancha'], ['Efecto', 'Pixelazo'], ['Espray', 'Rana dorada'], ['Carro', 'Selva']]) {
 		await f.click(`.hojas button:text-is("${hoja}")`);
 		await f.click(boton ? `.dentro button:has-text("${boton}")` : '.dentro .cuatro button:nth-child(4)');
 		await p.waitForTimeout(700); await foto(`armario-${hoja.normalize('NFD').replace(/[^A-Za-z]/g, '').toLowerCase()}-${w}`);
 		malos.push(...await f.evaluate((n) => [...document.querySelectorAll('.armario button, .armario p, .armario footer span, .dentro')].filter((q) => { const r = q.getBoundingClientRect(); return q.scrollWidth > q.clientWidth + 1 || r.left < -1 || r.right > innerWidth + 1; }).map((q) => `${n}: ${q.textContent.trim().slice(0, 20) || q.className}`), hoja));
 	}
 	prueba('el armario cabe y no corta palabras', malos.length === 0, malos.join(', '));
-	prueba('queda puesto lo que escoges', await f.evaluate(() => { const a = window.pumzaka.ajustes; return a.aspecto % 4 === 3 && a.gala[0] === 6 && a.gala[6] === 2 && a.gala[7] === 4 && a.gala[8] === 1; }));
+	prueba('queda puesto lo que escoges', await f.evaluate(() => { const a = window.pumzaka.ajustes; return a.aspecto % 4 === 3 && a.gala[0] === 6 && a.gala[6] === 2 && a.gala[7] === 4 && a.gala[8] === 1 && a.gala[9] === 4; }));
 	const r = await f.locator('.armario footer .boton').boundingBox(); prueba('el botón Listo se ve', !!r && r.y >= 0 && r.y + r.height <= p.viewportSize().height + 1);
 	await f.click('.armario footer .boton');
 	prueba('el armario se cierra', await f.locator('.armario').count() === 0);
@@ -189,6 +223,17 @@ for (const [w, h, tactil] of [[320, 568, true], [390, 844, true], [1280, 720, fa
 	const foto = async (n) => { if (process.env.FOTOS_EN_REGISTRO) console.log(`FOTO ${n} ${(await p.screenshot({ type: 'jpeg', quality: 45, scale: 'css' })).toString('base64')}`); };
 	await zombis(p, p, foto, w, tactil);
 	await armario(p, p, foto, w);
+	prueba('sin errores', errores.length === 0, errores.slice(0, 3).join(' | '));
+	await c.close();
+}
+
+// Los carros, en todas las medidas.
+for (const [w, h, tactil] of [[320, 568, true], [360, 780, true], [390, 844, true], [780, 360, true], [1280, 720, false]]) if (toca('carros')) {
+	const c = await b.newContext(tactil ? { viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: UA } : { viewport: { width: w, height: h } }), p = await c.newPage(), errores = [];
+	p.on('pageerror', (e) => errores.push(e.message));
+	await p.goto('http://localhost:8123/#prueba'); await p.waitForFunction(() => window.pumzaka?.pantalla === 'menu');
+	console.log(`\ncarros ${w}×${h}`);
+	await carros(p, p, async (n) => { if (process.env.FOTOS_EN_REGISTRO) console.log(`FOTO ${n} ${(await p.screenshot({ type: 'jpeg', quality: 45, scale: 'css' })).toString('base64')}`); }, w, tactil);
 	prueba('sin errores', errores.length === 0, errores.slice(0, 3).join(' | '));
 	await c.close();
 }

@@ -8,12 +8,12 @@ import { avanzar, crearPartida, meter } from '../src/nucleo/partida';
 import { MODOS } from '../src/nucleo/reglas';
 
 const N = Number(process.env.PARTIDAS ?? 10);
-for (const modo of ['equipos', 'bandera', 'bola', 'swat'] as const) for (const id of mapasDe(modo)) {
+for (const modo of ['equipos', 'bandera', 'bola', 'swat', 'choques'] as const) for (const id of mapasDe(modo)) {
 	const c = new Caminos(new Mundo(MAPAS[id]())), lados = [0, 0];
 	let t = 0;
 	for (let q = 0; q < N; q++) {
 		const p = crearPartida(c.mundo, MODOS[modo], 100 + q), z = p.azar;
-		const bots = Array.from({ length: 8 }, (_, i) => new Bot(meter(p, 'b' + i, true, i, mochila([z.de(['metralleta', 'rifle', 'escopeta'] as const), z.de(['sniper', 'bazuca'] as const), 'pistola'])).id, NIVELES.normal, 5 + i + q * 9));
+		const bots = Array.from({ length: MODOS[modo].plazas }, (_, i) => new Bot(meter(p, 'b' + i, true, i, mochila([z.de(['metralleta', 'rifle', 'escopeta'] as const), z.de(['sniper', 'bazuca'] as const), 'pistola'], MODOS[modo].con)).id, NIVELES.normal, 5 + i + q * 9));
 		while (!p.fin && p.t < 60 * 500) avanzar(p, new Map(bots.map((b) => [b.id, b.decidir(p, c)])));
 		lados[0] += p.puntos[0]; lados[1] += p.puntos[1]; t += p.t / 60;
 	}

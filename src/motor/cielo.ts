@@ -13,7 +13,8 @@ export interface Aire {
 export const AIRES: Record<string, Aire> = {
 	patio: { frio: [0.62, 0.6, 0.98], calido: [1.55, 0.72, 0.38], alto: [0.13, 0.38, 0.95], brillo: [1.3, 0.75, 0.35], sol: [3.4, 2.3, 1.35], nube: [0.78, 0.56, 0.72], nubeSol: [2.1, 1.25, 0.75], bajo: [0.4, 0.3, 0.27], arriba: [0.56, 0.62, 0.86], agua: [0.05, 0.2, 0.27], niebla: 0.003 },
 	casco: { frio: [0.62, 0.92, 1.2], calido: [1.12, 1.06, 0.98], alto: [0.08, 0.34, 0.98], brillo: [0.7, 0.6, 0.42], sol: [3.3, 3, 2.45], nube: [0.92, 1, 1.14], nubeSol: [1.9, 1.86, 1.76], bajo: [0.44, 0.36, 0.3], arriba: [0.56, 0.68, 0.88], agua: [0.03, 0.3, 0.36], niebla: 0.0024 },
-	selva: { frio: [0.5, 0.78, 0.7], calido: [1.3, 1.24, 0.74], alto: [0.2, 0.5, 0.66], brillo: [0.95, 0.85, 0.4], sol: [3.1, 2.8, 1.75], nube: [0.7, 0.86, 0.82], nubeSol: [1.6, 1.55, 1.12], bajo: [0.26, 0.34, 0.22], arriba: [0.5, 0.68, 0.62], agua: [0.05, 0.24, 0.16], niebla: 0.0105 }
+	selva: { frio: [0.5, 0.78, 0.7], calido: [1.3, 1.24, 0.74], alto: [0.2, 0.5, 0.66], brillo: [0.95, 0.85, 0.4], sol: [3.1, 2.8, 1.75], nube: [0.7, 0.86, 0.82], nubeSol: [1.6, 1.55, 1.12], bajo: [0.26, 0.34, 0.22], arriba: [0.5, 0.68, 0.62], agua: [0.05, 0.24, 0.16], niebla: 0.0105 },
+	chatarra: { frio: [0.56, 0.74, 0.98], calido: [1.5, 0.98, 0.52], alto: [0.1, 0.36, 0.82], brillo: [1.25, 0.86, 0.42], sol: [3.5, 2.75, 1.75], nube: [0.88, 0.72, 0.7], nubeSol: [2.1, 1.6, 1.05], bajo: [0.46, 0.36, 0.26], arriba: [0.56, 0.62, 0.78], agua: [0.3, 0.24, 0.16], niebla: 0.0042 }
 };
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const paso = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };

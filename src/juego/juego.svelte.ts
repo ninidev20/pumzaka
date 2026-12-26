@@ -1,7 +1,8 @@
 // Une todo: el reloj, la partida, los controles, el sonido y lo que muestra la interfaz.
 import { Bot, NIVELES } from '../nucleo/bot';
 import { Caminos } from '../nucleo/caminos';
-import { ARMAS, DT, mochila, NOMBRES, VIDA, type TipoArma } from '../nucleo/datos';
+import { aLaMano, artillero, bando, boca, carroDe, contraCarro, guardado, tipoDe, type Carro, type ClaseCarro } from '../nucleo/carros';
+import { ARMAS, CANON, DT, mochila, NOMBRES, VIDA, type TipoArma } from '../nucleo/datos';
 import { Mundo } from '../nucleo/mapa';
 import { MAPAS, mapasDe } from '../nucleo/mapas';
 import { cargaDe, enCasa } from '../nucleo/objetivos';
@@ -15,7 +16,7 @@ import { cargarAjustes, guardarAjustes, type Ajustes } from './ajustes';
 import { Ajuste, calidadInicial, ESCALAS, resolucion, TOPES } from './calidad';
 import { Controles, type Aparato } from './controles';
 import { BORDES, Escenario } from './escenario';
-import { despertar, dormir, oir, ponerVolumen, sonar, tamborera } from './sonido';
+import { callarMotores, despertar, dormir, motor, oir, ponerVolumen, sonar, tamborera } from './sonido';
 import { FRASES } from '../red/cable';
 import { cuentas, enchufar, servidor } from '../red/enchufe';
 import { Linea } from '../red/linea';
@@ -24,16 +25,19 @@ import { Cuaderno, vestible } from '../nucleo/progreso';
 import { Manada } from '../nucleo/manada';
 import { gente, noCompra, puestoCerca, VENTAS, type Venta } from '../nucleo/zombis';
 import luzCasco from '../arte/luz-casco.webp';
+import luzChatarra from '../arte/luz-chatarra.webp';
 import luzPatio from '../arte/luz-patio.webp';
 import luzSelva from '../arte/luz-selva.webp';
 
-const LUCES: Record<string, string> = { patio: luzPatio, casco: luzCasco, selva: luzSelva };
+const LUCES: Record<string, string> = { patio: luzPatio, casco: luzCasco, selva: luzSelva, chatarra: luzChatarra };
 export type Pantalla = 'cargando' | 'menu' | 'entrando' | 'jugando' | 'pausa' | 'fin' | 'error';
 export interface Fila { id: number; nombre: string; bajas: number; muertes: number; yo: boolean; aspecto: number; bot: boolean; equipo: number }
 /** Algo que se señala en pantalla aunque esté detrás de una pared. */
 export interface Marca { k: string; x: number; y: number; tipo: 'aliado' | 'bandera' | 'bola' | 'base' | 'auxilio' | 'puesto'; mio: boolean; lejos: number; texto: string; borde: boolean }
 const POR_QUE: Record<string, string> = { red: 'Se perdió la conexión con el servidor.', version: 'Hay una versión nueva. Recarga la página para jugar en línea.', llena: 'Esa partida ya está llena.', 'no-existe': 'Esa partida ya no existe.', lleno: 'El servidor está lleno. Prueba en un rato.', mal: 'El servidor no entendió a tu navegador. Recarga la página.', quieto: 'Saliste de la partida por estar quieto un buen rato.' };
 const SERIES = ['', '', 'Doble pum', 'Triple pum', '¡PUMZAKA!'];
+
+export interface VolanteHud { tanque: boolean; maneja: boolean; artilla: boolean; vida: number; v: number; turbo: number; carga: number; libre: boolean; /** Dónde apunta de verdad el cañón, en porcentaje de la pantalla. */ x: number; y: number }
 
 export class Juego {
 	pantalla = $state<Pantalla>('cargando');
@@ -43,7 +47,9 @@ export class Juego {
 	hud = $state({
 		vida: 100, balas: 0, cargador: 1, arma: 0, armas: [] as TipoArma[], recarga: 0, bajas: 0, puesto: 1, meta: 25, queda: 0, mejor: 0,
 		cruz: 8, mira: 0, lupa: false, objetivo: '', muerto: false, vuelve: 0, verdugo: '', con: '', baile: false, celebra: false, protegido: false, agachado: false, granadas: 0, equipos: false, nuestros: 0, ellos: 0, lema: '', cuenta: 'bajas', carga: '', modo: 'todos',
-		horda: false, puntos: 0, vidaMax: 100, tumbado: 0, ayuda: 0, sola: false, mejorada: false, jefe: 0, compra: null as { nombre: string; precio: number; que: string; no: string } | null
+		horda: false, puntos: 0, vidaMax: 100, tumbado: 0, ayuda: 0, sola: false, mejorada: false, jefe: 0, compra: null as { nombre: string; precio: number; que: string; no: string } | null,
+		/** El carro en el que vas, y el que tienes a la mano. */
+		carro: null as VolanteHud | null, sube: ''
 	});
 	marcas = $state.raw<Marca[]>([]);
 	/** Avisos del objetivo: quién agarró qué. */
@@ -188,7 +194,7 @@ export class Juego {
 		this.yo = meter(this.p, this.ajustes.nombre.trim() || 'Tú', false, this.ajustes.aspecto, this.ajustes.armas);
 		this.yo.gala = $state.snapshot(this.ajustes.gala);
 		this.cuaderno = new Cuaderno(this.p, this.yo.id);
-		for (let i = 0; i < (modo === 'zombis' ? this.ajustes.compas : 7); i++) this.meterBot(i + 1, this.ajustes.dificultad);
+		for (let i = 0; i < (modo === 'zombis' ? this.ajustes.compas : MODOS[modo].plazas - 1); i++) this.meterBot(i + 1, this.ajustes.dificultad);
 		this.arrancar();
 	}
 	/** Pantalla limpia y manos a la obra: igual contra bots que en línea. */
@@ -197,7 +203,8 @@ export class Juego {
 		const yo = this.yo!;
 		this.feed = []; this.golpes = []; this.numeros = []; this.heridas = []; this.cartel = null; this.origenes = [];
 		this.avisos = []; this.marcas = []; this.pistas = true;
-		Object.assign(this.hud, { equipos: this.p.reglas.equipos, lema: this.p.reglas.lema, cuenta: this.p.reglas.cuenta, modo: this.p.reglas.id, horda: !!this.p.horda, compra: null, tumbado: 0, jefe: 0 });
+		Object.assign(this.hud, { equipos: this.p.reglas.equipos, lema: this.p.reglas.lema, cuenta: this.p.reglas.cuenta, modo: this.p.reglas.id, horda: !!this.p.horda, compra: null, tumbado: 0, jefe: 0, carro: null, sube: '' });
+		this.afuera = 0; this.quietaMira = 0;
 		this.serie = 0; this.verdugo = 0; this.pinto = -9999; this.verTabla = false; this.tercera = 0;
 		this.mirarComo(yo);
 		this.acumulado = 0;
@@ -262,7 +269,9 @@ export class Juego {
 		if (this.linea) this.linea.espray(); else { this.esc.pegar(yo.id, yo.gala[G.espray], q); sonar('espray', 0.5); }
 	}
 	/** Qué se está mirando en el armario; vacío es el menú normal. */
-	armario = $state<'' | 'personaje' | 'armas' | 'baile' | 'efecto' | 'espray'>('');
+	armario = $state<'' | 'personaje' | 'armas' | 'baile' | 'efecto' | 'espray' | 'carro'>('');
+	verMueble = $state<ClaseCarro>('pickup');
+	pitar(n: number) { despertar(); sonar('bocina' + n, 0.5); }
 	verArma = $state<TipoArma>('metralleta');
 	/** Algo que todavía no has abierto y te estás probando en el armario: no se lleva a la partida. */
 	prueba = $state.raw<{ aspecto: number; gala: Gala } | null>(null);
@@ -273,7 +282,7 @@ export class Juego {
 		if (!q) this.prueba = null;
 		v.aspecto = a.aspecto; if (this.prueba) v.gala = this.prueba.gala; else if (v.gala[G.efecto] !== a.gala[G.efecto] || v.gala[G.baile] !== a.gala[G.baile]) v.gala = $state.snapshot(this.ajustes.gala);
 		v.giro = Math.PI + (q && this.lienzo.clientWidth > this.lienzo.clientHeight ? -0.34 : 0.3);
-		this.esc.muestra = q === 'armas' ? { arma: this.verArma, pinta: a.gala[TIPOS.indexOf(this.verArma)] } : q === 'espray' ? { espray: a.gala[G.espray] } : null;
+		this.esc.muestra = q === 'armas' ? { arma: this.verArma, pinta: a.gala[TIPOS.indexOf(this.verArma)] } : q === 'espray' ? { espray: a.gala[G.espray] } : q === 'carro' ? { carro: this.verMueble, pinta: a.gala[G.carro] } : null;
 		if (q === 'baile') { if (v.baile <= 0) v.baile = 0.01; } else if (q) v.baile = 0;
 	}
 	decir(n: number) { this.linea?.frase(n); this.verFrases = false; }
@@ -282,9 +291,9 @@ export class Juego {
 	enlace() { return `${location.origin}${location.pathname}#sala=${this.red?.sala ?? ''}`; }
 
 	private mirarComo(j: Jugador, giro = j.giro) { this.controles.giro = giro; this.controles.alza = 0; this.empujeA = this.empujeG = this.devuelve = 0; this.ojos = altoOjos(j); }
-	pausar() { if (this.pantalla !== 'jugando') return; this.pantalla = 'pausa'; this.controles.activo = false; this.controles.soltar(); this.controles.soltarTodo(); this.hacerTabla(); }
+	pausar() { if (this.pantalla !== 'jugando') return; callarMotores(); this.pantalla = 'pausa'; this.controles.activo = false; this.controles.soltar(); this.controles.soltarTodo(); this.hacerTabla(); }
 	seguir() { this.pantalla = 'jugando'; this.controles.activo = true; this.controles.atrapar(); this.antes = 0; despertar(); }
-	salir() { this.colgar(); if (location.hash.startsWith('#sala=')) history.replaceState(null, '', location.pathname + location.search); this.pantalla = 'menu'; this.controles.activo = false; this.controles.soltar(); this.nuevaVitrina(); }
+	salir() { this.colgar(); callarMotores(); if (location.hash.startsWith('#sala=')) history.replaceState(null, '', location.pathname + location.search); this.pantalla = 'menu'; this.controles.activo = false; this.controles.soltar(); this.nuevaVitrina(); }
 	aplicar(avisa = true) {
 		const a = this.ajustes;
 		guardarAjustes($state.snapshot(a));
@@ -340,7 +349,8 @@ export class Juego {
 		if (yo) {
 			this.ayudar(yo, dt);
 			e = c.leer(dt, yo.arma, yo.armas.length);
-			if (this.aparato === 'tactil' && this.ajustes.solo && this.hud.objetivo && yo.vivo && yo.armas[yo.arma] !== 'bazuca' && (yo.armas[yo.arma] !== 'sniper' || yo.mira > 0.96)) e.disparar = true;
+			if (this.aparato === 'tactil' && this.ajustes.solo && this.hud.objetivo && yo.vivo && !guardado(this.p, yo) && yo.armas[yo.arma] !== 'bazuca' && (yo.armas[yo.arma] !== 'sniper' || yo.mira > 0.96)) e.disparar = true;
+			this.alVolante(yo, e, dt);
 		}
 		this.acumulado = Math.min(this.acumulado + dt, 0.1);
 		while (this.acumulado >= DT) {
@@ -379,11 +389,11 @@ export class Juego {
 	private ayudar(yo: Jugador, _dt: number) {
 		const c = this.controles;
 		c.freno = 1;
-		if (this.aparato === 'teclado' || !yo.vivo) { this.seguido = null; return; }
+		if (this.aparato === 'teclado' || !yo.vivo || guardado(this.p, yo)) { this.seguido = null; return; }
 		let mejor: { id: number; g: number; a: number } | null = null, cerca = 0.11;
 		const oy = yo.y + this.ojos;
 		for (const j of this.p.jugadores) {
-			if (!j.vivo || !enemigos(yo, j)) continue;
+			if (!j.vivo || !enemigos(yo, j) || guardado(this.p, j)) continue;
 			const dx = j.x - yo.x, dy = j.y + j.alto * j.talla * 0.66 - oy, dz = j.z - yo.z, h = Math.hypot(dx, dz);
 			if (h > 45) continue;
 			const g = Math.atan2(-dx, -dz), a = Math.atan2(dy, h), d = Math.hypot(giroCorto(g - c.giro), a - c.alza);
@@ -394,6 +404,53 @@ export class Juego {
 			if (this.seguido?.id === mejor.id) { const f = this.aparato === 'tactil' ? 0.42 : 0.34; c.giro += topar(giroCorto(mejor.g - this.seguido.g) * f, -0.05, 0.05); c.alza += topar((mejor.a - this.seguido.a) * f, -0.03, 0.03); }
 		}
 		this.seguido = mejor;
+	}
+
+	/** Cuánto va la cámara por fuera del carro, de 0 a 1; hacia dónde iba el carro y cuánto lleva la vista quieta. */
+	private afuera = 0; private giroCarro = 0; private quietaMira = 0; private ibaEn = 0;
+	private volante: VolanteHud = { tanque: false, maneja: false, artilla: false, vida: 1, v: 0, turbo: 1, carga: 1, libre: false, x: 50, y: 50 };
+	/** Lo que cambia en los controles cuando vas en un carro. */
+	private alVolante(yo: Jugador, e: Entrada, dt: number) {
+		const c = this.controles, q = yo.vivo ? carroDe(this.p, yo) : undefined;
+		if (!q) { this.ibaEn = 0; return; }
+		if (this.ibaEn !== q.id) { this.ibaEn = q.id; this.giroCarro = q.giro; this.quietaMira = 9; if (yo.puesto === 0) { c.giro = q.giro; c.alza = 0; } }
+		if (yo.puesto === 0 && q.clase === 'pickup') {
+			// La vista va con el carro; si la mueves se queda donde la pusiste y al rato vuelve sola.
+			c.giro += giroCorto(q.giro - this.giroCarro);
+			this.quietaMira = Math.abs(c.movio.x) + Math.abs(c.movio.y) > 0.0015 ? 0 : this.quietaMira + dt;
+			if (this.quietaMira > 0.8 && Math.hypot(q.vx, q.vz) > 2) { const k = 1 - Math.exp(-dt * 3); c.giro += giroCorto(q.giro - c.giro) * k; c.alza += (0 - c.alza) * k; }
+		}
+		this.giroCarro = q.giro;
+		c.alza = topar(c.alza, -0.7, 0.6);
+		if (artillero(q) === yo.puesto && this.afuera > 0.5) { const [g, a] = this.punteria(q); e.giro = g; e.alza = a; }
+	}
+	/** Giro y alza del cañón para darle a lo que está bajo la cruz: la cámara mira desde más arriba y más atrás. */
+	private punteria(q: Carro): [number, number] {
+		const c = this.cam, [dx, dy, dz] = rumbo(c.giro, c.alza), salta = 9.5, ox = c.x + dx * salta, oy = c.y + dy * salta, oz = c.z + dz * salta;
+		let d = this.p.mundo.rayo(ox, oy, oz, dx, dy, dz, 110)?.d ?? 110;
+		for (const o of this.p.carros) if (o !== q && o.vuelve <= 0) { const g = contraCarro(o, ox, oy, oz, dx, dy, dz, d); if (g) d = g.d; }
+		for (const j of this.p.jugadores) if (j.vivo && !j.en) { const g = contraCuerpo(j, ox, oy, oz, dx, dy, dz, d, j.talla); if (g) d = g.d; }
+		const X = ox + dx * d - q.x, Y = oy + dy * d - q.y - 1.85, Z = oz + dz * d - q.z;
+		return [Math.atan2(-X, -Z), Math.atan2(Y, Math.hypot(X, Z))];
+	}
+	private verCarro(yo: Jugador) {
+		const h = this.hud, q = yo.vivo ? carroDe(this.p, yo) : undefined, cerca = yo.vivo && this.p.carros.length && !q ? aLaMano(this.p, yo) : null;
+		const sube = cerca ? (cerca.c.clase === 'tanque' ? (cerca.puesto ? 'Usar el cañón' : 'Manejar el tanque') : cerca.puesto ? 'Subirte atrás' : 'Manejar el pickup') : '';
+		if (h.sube !== sube) h.sube = sube;
+		if (!q) { if (h.carro) h.carro = null; return; }
+		const artilla = artillero(q) === yo.puesto, t = tipoDe(q), dos = q.gente[0] && q.gente[1];
+		let x = 50, y = 50;
+		if (artilla) { const [bx, by, bz] = boca(q), [dx, dy, dz] = rumbo(q.torre, q.torreA), d = this.p.mundo.rayo(bx, by, bz, dx, dy, dz, 90)?.d ?? 90, m = this.proyectar(bx + dx * d, by + dy * d, bz + dz * d); if (m) [x, y] = m; }
+		const n: VolanteHud = { tanque: q.clase === 'tanque', maneja: yo.puesto === 0, artilla, vida: Math.max(0.01, Math.round((q.vida / t.vida) * 100) / 100), v: Math.round(Math.hypot(q.vx, q.vz) * 3.6), turbo: Math.round(q.turbo * 25) / 25, carga: Math.round((1 - q.enfria / (dos ? CANON.cadencia : CANON.solo)) * 25) / 25, libre: yo.puesto > 0 && !q.gente[0], x: Math.round(x * 5) / 5, y: Math.round(y * 5) / 5 };
+		if (!h.carro || (Object.keys(n) as (keyof VolanteHud)[]).some((k) => n[k] !== this.volante[k])) h.carro = this.volante = n;
+	}
+	/** El motor del tuyo y el del más cercano de los demás. */
+	private ronca() {
+		const c = this.cam, yo = this.yo, mio = yo?.vivo ? carroDe(this.p, yo) : undefined;
+		let otro: Carro | undefined, d = 42;
+		for (const q of this.p.carros) if (q !== mio && q.vuelve <= 0 && q.gente[0]) { const l = Math.hypot(q.x - c.x, q.z - c.z); if (l < d) { d = l; otro = q; } }
+		const que = (q: Carro | undefined, v: number, donde?: { x: number; y: number; z: number }) => q && ({ tanque: q.clase === 'tanque', v: Math.hypot(q.vx, q.vz) / tipoDe(q).v, turbo: q.soplando, derrapa: q.derrapa && q.suelo && Math.hypot(q.vx, q.vz) > 4, fuerza: v, donde });
+		motor(0, que(mio, 0.5)); motor(1, que(otro, 0.6, otro && { x: otro.x, y: otro.y + 1, z: otro.z }));
 	}
 
 	private retroceder(yo: Jugador, dt: number) {
@@ -461,7 +518,7 @@ export class Juego {
 				if (e.a === yo.id) { this.verdugo = e.de === yo.id ? 0 : e.de; this.hud.verdugo = e.de === yo.id ? '' : n(e.de); this.hud.con = e.arma; this.serie = 0; sonar('muerte', 0.6); }
 				break;
 			}
-			case 'cohete': if (e.granada) sonar('lanza', e.de === yo?.id ? 0.4 : 0.5, e.de === yo?.id ? undefined : e); break;
+			case 'cohete': if (e.canon) { sonar('canon', (e.de === yo?.id ? 0.8 : 1.2) * lejano, e.de === yo?.id ? undefined : e); if (e.de === yo?.id) this.sinTirar = 0; } else if (e.granada) sonar('lanza', e.de === yo?.id ? 0.4 : 0.5, e.de === yo?.id ? undefined : e); break;
 			case 'cosa': {
 				if (!yo) break;
 				const quien = n(e.id), nuestra = e.equipo === yo.equipo, suyo = p.jugadores.find((j) => j.id === e.id)?.equipo === yo.equipo, cual = e.cual === 'bola' ? 'la bola' : nuestra ? 'nuestra bandera' : 'su bandera';
@@ -491,6 +548,15 @@ export class Juego {
 				break;
 			}
 			case 'explosion': sonar('explosion', 1.15 * lejano, e); break;
+			case 'carro': {
+				const mio = !!yo?.en && e.carro === yo.en;
+				if (e.que === 'bocina') sonar('bocina' + e.fuerza, mio ? 0.45 : 0.9 * lejano, mio ? undefined : e);
+				else if (e.que === 'choca') { sonar('choca', Math.min(1.1, 0.25 + e.fuerza / 20) * lejano, mio ? undefined : e, e.fuerza > 11 ? 0.85 : 1.15); if (mio) this.esc.sacude = Math.min(1, this.esc.sacude + e.fuerza / 40); }
+				else if (e.que === 'revienta') sonar('explosion', 1.3 * lejano, e, 0.8);
+				else if (e.que === 'chapa') { if (yo && e.id === yo.id && !mio) { sonar('chapa', 0.4); this.echar('golpes', { k: this.k0++, cabeza: false, mata: false }, 3, 260); if (this.ajustes.verNumeros) { const q = this.proyectar(e.x, e.y + 0.4, e.z); if (q) this.echar('numeros', { k: this.k0++, n: e.fuerza, x: q[0], y: q[1], cabeza: false }, 8, 700); } } else if (mio) { sonar('chapa', 0.35); const d = p.jugadores.find((j) => j.id === e.id); if (d && d !== yo) this.origenes = [...this.origenes.slice(-3), { k: this.k0++, x: d.x, z: d.z, t: 1.1 }]; } }
+				else if (e.id === yo?.id) sonar(e.que === 'sube' ? 'puerta' : 'puerta', 0.4, undefined, e.que === 'sube' ? 1 : 1.2);
+				break;
+			}
 			case 'recarga': if (e.id === yo?.id) { const d = armaDe(yo).recarga * 1000; sonar('saleCargador', 0.4); setTimeout(() => this.yo?.recarga && sonar('entraCargador', 0.45), d * 0.64); setTimeout(() => this.yo?.recarga && sonar('sacar', 0.35), d * 0.85); } break;
 			case 'saca': if (e.id === yo?.id) sonar('sacar', 0.35); break;
 			case 'vacio': if (e.id === yo?.id) sonar('vacio', 0.35); break;
@@ -527,6 +593,9 @@ export class Juego {
 		// Podio: los tres primeros, bailando frente al bus.
 		const mejor = !this.p.horda && this.p.puntos[1] > this.p.puntos[0] ? 1 : 0, t = tabla(this.p).filter((j) => j.equipo < 0 || j.equipo === mejor).slice(0, 3);
 		this.p.cosas = [];
+		this.p.carros.forEach((c) => { c.gente = c.gente.map(() => 0); if (Math.hypot(c.x - P.x, c.z - P.z) < 7) c.vuelve = 9; });
+		this.p.jugadores.forEach((j) => { j.en = 0; j.puesto = 0; });
+		callarMotores();
 		this.marcas = [];
 		this.p.jugadores.forEach((j) => { if (!t.includes(j)) { j.vivo = false; j.y = -50; this.esc.vista(j).caido = -1; } });
 		t.forEach((j, i) => { Object.assign(j, { vivo: true, x: P.x + k0 * [0, -1.5, 1.5][i] + s0 * [0.3, -0.2, -0.2][i], y: P.y, z: P.z - s0 * [0, -1.5, 1.5][i] + k0 * [0.3, -0.2, -0.2][i], vx: 0, vy: 0, vz: 0, giro: g0 + Math.PI, derribo: 0, alza: 0, baile: 0.1 + i * 0.4, suelo: true, barre: 0, alto: 1.8, protegido: 0 }); const v = this.esc.vista(j); Object.assign(v, { ax: j.x, ay: j.y, az: j.z, ag: j.giro, aa: 0, caido: -1, tumbado: 0 }); });
@@ -571,6 +640,8 @@ export class Juego {
 			const fov = 2 * Math.atan(Math.tan((base * (1 + veloz)) / 2) / this.aumento), s = a.calma ? 0.25 : 1;
 			const lado = yo.vx * Math.cos(yo.giro) - yo.vz * Math.sin(yo.giro);
 			this.ladeo = hacia(this.ladeo, -lado * 0.0022 * s + (yo.barre > 0 ? 0.045 * s : 0), 9, dt);
+			const mueble = yo.vivo ? carroDe(this.p, yo) : undefined, porFuera = !!mueble && guardado(this.p, yo);
+			this.afuera = topar(this.afuera + (porFuera ? dt * 3.2 : -dt * 5), 0, 1);
 			if (yo.vivo) {
 				const k = this.tercera * this.tercera * (3 - 2 * this.tercera), ts = this.esc.sacude * this.esc.sacude * 0.05 * s, t = this.esc.t * 34;
 				const m = this.esc.manos, vaiven = Math.sin(m.fase * 2) * 0.012 * m.corre * (1 - z) * s;
@@ -583,6 +654,7 @@ export class Juego {
 					Object.assign(c, { x: X + dx * r, y: mezclar(y, ty + dy * r, k), z: Z + dz * r, giro: g, alza: mezclar(al, al2, k), ladeo: 0, fov: mezclar(fov, 0.95, k) });
 				} else Object.assign(c, { x: X, y, z: Z, giro: gi, alza: al, ladeo: this.ladeo + Math.sin(t * 0.9) * ts, fov });
 				propia = k < 0.12;
+				if (mueble && this.afuera > 0) { this.seguirCarro(mueble, dt, base, ts, o); propia = !porFuera; }
 			} else {
 				// Caído: la cámara se aleja y voltea a ver quién fue.
 				const q = this.p.jugadores.find((j) => j.id === this.verdugo), d = v.donde, t = topar(1 - yo.vuelve / 2.2, 0, 1);
@@ -592,7 +664,7 @@ export class Juego {
 				if (q) { const w2 = this.esc.vista(q); g = Math.atan2(-(w2.x - ox), -(w2.z - oz)); this.controles.giro += giroCorto(g - this.controles.giro) * (1 - Math.exp(-dt * 5)); g = this.controles.giro; }
 				const r = 2.6 * Math.min(1, t * 3), hit = this.p.mundo.rayo(ox, oy, oz, Math.sin(g), 0.15, Math.cos(g), r + 0.3), rr = Math.min(r, hit ? Math.max(0, hit.d - 0.3) : r);
 				Object.assign(c, { x: ox + Math.sin(g) * rr, y: oy + rr * 0.15, z: oz + Math.cos(g) * rr, giro: g, alza: -0.16, ladeo: 0, fov: base });
-				this.tercera = 0;
+				this.tercera = this.afuera = 0;
 				this.controles.alza = 0;
 			}
 			this.mirarQue(yo, propia);
@@ -604,13 +676,27 @@ export class Juego {
 			h.muerto = !yo.vivo; h.vuelve = Math.max(0, Math.ceil(yo.vuelve * 10) / 10); h.baile = yo.baile > 0; h.celebra = yo.celebra; h.protegido = yo.protegido > 0; h.agachado = yo.alto < 1.5;
 			h.granadas = yo.granadas; h.carga = this.p.cosas.length ? (cargaDe(this.p, yo)?.clase ?? '') : '';
 			if (this.p.horda) this.verHorda(yo);
+			if (this.p.carros.length) this.verCarro(yo);
 			if (h.equipos) { h.nuestros = this.p.puntos[yo.equipo]; h.ellos = this.p.puntos[1 - yo.equipo]; this.marcar(yo); }
 			if (this.cuadro % 10 === 0) { const t = tabla(this.p); h.puesto = t.indexOf(yo) + 1; h.mejor = Math.max(0, ...this.p.jugadores.filter((j) => j !== yo && !j.zombi).map((j) => j.bajas)); if (this.verTabla) this.hacerTabla(); }
 			if (this.origenes.length) { this.origenes = this.origenes.filter((o) => (o.t -= dt) > 0); this.heridas = this.origenes.map((o) => ({ k: o.k, giro: giroCorto(c.giro - Math.atan2(-(o.x - c.x), -(o.z - c.z))) })); } else if (this.heridas.length) this.heridas = [];
 			if (this.pistas && this.p.t > 60 * 14) this.pistas = false;
 		}
 		oir(c.x, c.y, c.z, c.giro);
-		this.pintor.cuadro(this.esc.escena(this.p, this.k, c, yo ?? undefined, propia, gris));
+		if (this.p.carros.length && this.pantalla === 'jugando') this.ronca();
+		this.pintor.cuadro(this.esc.escena(this.p, this.k, c, yo ?? undefined, propia, gris, this.linea?.desvio));
+	}
+	private largo = 7;
+	/** Detrás y por encima del carro. Se mete hacia adelante si hay una pared, y se aleja con la velocidad. */
+	private seguirCarro(q: Carro, dt: number, base: number, tiembla: number, corre?: { x: number; y: number; z: number }) {
+		const c = this.cam, v = this.esc.rodado(q), retrato = this.lienzo.clientHeight > this.lienzo.clientWidth, tanque = q.clase === 'tanque', manda = this.yo?.puesto === 0 ? corre : undefined, k = this.afuera * this.afuera * (3 - 2 * this.afuera);
+		const X = v.x + (manda?.x ?? 0), Y = v.y + (manda?.y ?? 0) + (tanque ? 2.9 : 1.9), Z = v.z + (manda?.z ?? 0), rapido = topar(Math.hypot(q.vx, q.vz) / 23, 0, 1), t = this.esc.t * 34;
+		const g = this.controles.giro + Math.sin(t * 1.1) * tiembla, a = this.controles.alza - (tanque ? 0.17 : 0.2) + Math.sin(t * 1.37 + 1) * tiembla, R = (tanque ? 7.6 : 5.9 + rapido * 1.5) * (retrato ? 1.3 : 1);
+		const dx = Math.sin(g) * Math.cos(a), dy = -Math.sin(a), dz = Math.cos(g) * Math.cos(a), m = this.p.mundo.rayo(X, Y, Z, dx, dy, dz, R + 0.4), r = Math.min(R, m ? Math.max(1.2, m.d - 0.4) : R);
+		// Acercarse es de una vez para no ver a través de la pared; alejarse, con calma.
+		this.largo = r < this.largo ? r : hacia(this.largo, r, 5, dt);
+		const x = X + dx * this.largo, y = Math.max(Y + dy * this.largo, this.p.mundo.piso(X + dx * this.largo, Y + 3, Z + dz * this.largo) + 0.4), z = Z + dz * this.largo;
+		Object.assign(c, { x: mezclar(c.x, x, k), y: mezclar(c.y, y, k), z: mezclar(c.z, z, k), giro: g, alza: mezclar(c.alza, a, k), ladeo: 0, fov: mezclar(c.fov, base * (this.ajustes.calma ? 1 : 1 + rapido * 0.14) * (tanque ? 0.94 : 1), k) });
 	}
 	/** Lo propio de los zombis: puntos, puesto de compra, tumbado y la vida del jefe. */
 	private verHorda(yo: Jugador) {
@@ -652,7 +738,8 @@ export class Juego {
 		if (propia && yo.vivo) {
 			const [dx, dy, dz] = rumbo(this.controles.giro, this.controles.alza), oy = yo.y + altoOjos(yo), m = this.p.mundo.rayo(yo.x, oy, yo.z, dx, dy, dz, 90);
 			let d = m ? m.d : 90;
-			for (const j of this.p.jugadores) { if (!j.vivo || !enemigos(yo, j)) continue; const g = contraCuerpo(j, yo.x, oy, yo.z, dx, dy, dz, d, j.talla); if (g) { d = g.d; n = j.nombre; } }
+			for (const q of this.p.carros) { if (q.vuelve > 0 || q.id === yo.en) continue; const g = contraCarro(q, yo.x, oy, yo.z, dx, dy, dz, d); if (g) { d = g.d; const b = bando(this.p, q); n = b >= 0 && b !== yo.equipo ? tipoDe(q).nombre : ''; } }
+			for (const j of this.p.jugadores) { if (!j.vivo || !enemigos(yo, j) || guardado(this.p, j)) continue; const g = contraCuerpo(j, yo.x, oy, yo.z, dx, dy, dz, d, j.talla); if (g) { d = g.d; n = j.nombre; } }
 		}
 		if (n !== this.hud.objetivo) this.hud.objetivo = n;
 	}

@@ -30,7 +30,7 @@
 		{/if}
 		{#if r.zombis}<p>Arrancas con pistola. Las demás se compran con los puntos de la partida.</p>{:else}
 			<h3>Tus tres armas</h3>
-			{#if r.armas}<p>En {r.nombre} todos llevan {r.armas.map((q) => ARMAS[q].nombre.toLowerCase()).join(' y ')}.</p>{/if}
+			{#if r.armas}<p>En {r.nombre} todos llevan {r.armas.map((q) => ARMAS[q].nombre.toLowerCase()).join(' y ')}.</p>{:else if r.con && !a.armas.includes(r.con)}<p>Aquí la {ARMAS[r.con].nombre.toLowerCase()} va de segunda, para que a pie puedas con un carro.</p>{/if}
 			<div class={['armas', { fijas: r.armas }]}>
 				{#each tipos as t (t)}<button aria-pressed={a.armas.includes(t)} onclick={() => poner(t)}><Arma n={t} alto={20} /><span>{ARMAS[t].nombre}</span>{#if a.armas.includes(t)}<b>{a.armas.indexOf(t) + 1}</b>{/if}</button>{/each}
 			</div>

@@ -1,18 +1,19 @@
 // Llena un servidor de verdad (proceso aparte, WebSocket) con jugadores simulados y mide cuánto le cuesta.
-// bun herramientas/carga.ts [jugadores] [segundos]
+// bun herramientas/carga.ts [jugadores] [segundos] [modo]
 import { Bot, NIVELES } from '../src/nucleo/bot';
 import { Caminos } from '../src/nucleo/caminos';
 import { Mundo } from '../src/nucleo/mapa';
 import { MAPAS } from '../src/nucleo/mapas';
+import type { Modo } from '../src/nucleo/reglas';
 import { Linea } from '../src/red/linea';
 import { enchufar } from '../src/red/enchufe';
 
-const cuantos = Number(process.argv[2] ?? 64), segundos = Number(process.argv[3] ?? 25), puerto = 8799;
+const cuantos = Number(process.argv[2] ?? 64), segundos = Number(process.argv[3] ?? 25), modo = (process.argv[4] ?? 'todos') as Modo, puerto = 8799;
 const s = Bun.spawn(['bun', 'servidor/index.ts'], { env: { ...process.env, PUERTO: String(puerto), POR_IP: '999' }, stdout: 'ignore', stderr: 'inherit' });
 await Bun.sleep(900);
 const hechos = new Map<string, Caminos>(), caminosDe = (id: string) => { let c = hechos.get(id); if (!c) hechos.set(id, (c = new Caminos(new Mundo(MAPAS[id]())))); return c; };
 const nada = { empieza() {}, termina() {}, estado() {}, frase() {}, gente() {}, corrige() {} };
-const l = Array.from({ length: cuantos }, (_, i) => ({ a: new Linea(enchufar(`ws://localhost:${puerto}/partida`), { nombre: 'Carga ' + i, aspecto: i % 8 }, (id) => caminosDe(id).mundo, nada), b: new Bot(0, NIVELES.normal, i) }));
+const l = Array.from({ length: cuantos }, (_, i) => ({ a: new Linea(enchufar(`ws://localhost:${puerto}/partida`), { nombre: 'Carga ' + i, aspecto: i % 8, modo }, (id) => caminosDe(id).mundo, nada), b: new Bot(0, NIVELES.normal, i) }));
 const cpu = () => { const f = require('node:fs').readFileSync(`/proc/${s.pid}/stat`, 'utf8').split(' '); return (Number(f[13]) + Number(f[14])) / 100; };
 let antes = performance.now(), debe = 0;
 const r = setInterval(() => {

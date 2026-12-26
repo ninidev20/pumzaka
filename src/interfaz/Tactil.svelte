@@ -5,7 +5,7 @@
 	import type { Juego } from '../juego/juego.svelte';
 	import Arma from './Arma.svelte';
 	let { j }: { j: Juego } = $props();
-	const h = $derived(j.hud);
+	const h = $derived(j.hud), carro = $derived(j.hud.carro);
 	let zona: HTMLDivElement, palanca = $state.raw<Palanca | null>(null), apunta = $state(false);
 	function toca(b: Boton) {
 		const d = j.controles.dedo;
@@ -24,17 +24,25 @@
 	{#if palanca}<div class="palanca" style:left="{palanca.x}px" style:top="{palanca.y}px"><i style:transform="translate({palanca.dx}px, {palanca.dy}px)"></i></div>
 	{:else}<div class="palanca quieta"><i></i></div>{/if}
 
-	<button class="dispara" aria-label="Disparar" data-b="disparar"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="none" stroke="currentColor" stroke-width="2.6" /><path d="M12 1v6M12 17v6M1 12h6M17 12h6" stroke="currentColor" stroke-width="2.6" /></svg></button>
-	<button class={['apunta', { si: apunta }]} aria-label="Apuntar" data-b="apuntar"><svg viewBox="0 0 24 24"><path d="M2 12s4-6.500 10-6.500S22 12 22 12s-4 6.500-10 6.500S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2.600" /><circle cx="12" cy="12" r="3" fill="currentColor" /></svg></button>
-	<button class="salta" aria-label="Saltar" data-b="saltar"><svg viewBox="0 0 24 24"><path d="M4 15l8-9 8 9M4 21h16" fill="none" stroke="currentColor" stroke-width="3" /></svg></button>
-	<button class="barre" aria-label="Barrerse" data-b="agachar"><svg viewBox="0 0 24 24"><path d="M4 8l8 9 8-9M4 21h16" fill="none" stroke="currentColor" stroke-width="3" /></svg></button>
-	<button class="recarga" aria-label="Recargar" data-b="recargar"><b class={{ pocas: h.balas <= h.cargador * 0.2 }}>{h.balas}</b><small>{h.recarga ? 'cargando' : 'recargar'}</small></button>
-	<div class="armas">{#each h.armas as a, i (a)}<button class={{ puesta: i === h.arma }} aria-label={a} data-b="arma{i}"><Arma n={a} alto={15} /></button>{/each}</div>
+	{#if carro?.maneja || carro?.artilla}
+		{#if carro.artilla}<button class="dispara" aria-label="Disparar el cañón" data-b="disparar"><Arma n="canon" alto={24} /></button>
+		{:else}<button class="dispara turbo" aria-label="Turbo" data-b="disparar"><b>Turbo</b></button>{/if}
+		{#if carro.maneja && !carro.tanque}<button class="barre freno" aria-label="Freno de mano" data-b="saltar">Freno</button>{/if}
+		{#if carro.maneja}<button class="salta pita" aria-label="Pitar" data-b="bailar">Pito</button>{/if}
+	{:else}
+		<button class="dispara" aria-label="Disparar" data-b="disparar"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="none" stroke="currentColor" stroke-width="2.6" /><path d="M12 1v6M12 17v6M1 12h6M17 12h6" stroke="currentColor" stroke-width="2.6" /></svg></button>
+		<button class={['apunta', { si: apunta }]} aria-label="Apuntar" data-b="apuntar"><svg viewBox="0 0 24 24"><path d="M2 12s4-6.500 10-6.500S22 12 22 12s-4 6.500-10 6.500S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2.600" /><circle cx="12" cy="12" r="3" fill="currentColor" /></svg></button>
+		<button class="salta" aria-label="Saltar" data-b="saltar"><svg viewBox="0 0 24 24"><path d="M4 15l8-9 8 9M4 21h16" fill="none" stroke="currentColor" stroke-width="3" /></svg></button>
+		<button class="barre" aria-label="Barrerse" data-b="agachar"><svg viewBox="0 0 24 24"><path d="M4 8l8 9 8-9M4 21h16" fill="none" stroke="currentColor" stroke-width="3" /></svg></button>
+		<button class="recarga" aria-label="Recargar" data-b="recargar"><b class={{ pocas: h.balas <= h.cargador * 0.2 }}>{h.balas}</b><small>{h.recarga ? 'cargando' : 'recargar'}</small></button>
+		<div class="armas">{#each h.armas as a, i (a)}<button class={{ puesta: i === h.arma }} aria-label={a} data-b="arma{i}"><Arma n={a} alto={15} /></button>{/each}</div>
+	{/if}
+	{#if carro}<button class="sube" aria-label="Bajarte del carro" data-b="usar">Bajarte</button>{:else if h.sube}<button class="sube si" data-b="usar">{h.sube}</button>{/if}
 	<button class="pausa" aria-label="Pausa" data-b="pausa">II</button>
-	<button class="baila" aria-label="Bailar" data-b="bailar">Bailar</button>
 	<button class="baila pinta" aria-label="Pintar" data-b="pinta">Pintar</button>
-	{#if h.granadas}<button class="bomba" aria-label="Tirar granada" data-b="lanzar"><Arma n="granada" alto={20} /><small>{h.granadas}</small></button>{/if}
+	{#if h.granadas && !carro}<button class="bomba" aria-label="Tirar granada" data-b="lanzar"><Arma n="granada" alto={20} /><small>{h.granadas}</small></button>{/if}
 	{#if h.compra}<button class={['compra', { no: h.compra.no }]} data-b="usar"><b>{h.compra.nombre}</b><small>{h.compra.no || `Comprar por ${h.compra.precio}`}</small></button>{/if}
+	{#if !carro}<button class="baila" aria-label="Bailar" data-b="bailar">Bailar</button>{/if}
 	{#if j.red}<button class="habla" aria-label="Decir algo" data-b="habla">Decir</button>{/if}
 </div>
 
@@ -58,6 +66,9 @@
 	.pausa { left: var(--orilla); top: calc(var(--arriba) + 44px); width: 44px; height: 44px; border-radius: 10px; font: 400 16px var(--letrero); }
 	.compra { left: 50%; bottom: calc(var(--abajo) + 26px); transform: translateX(-50%); width: auto; min-width: 136px; padding: 7px 14px 8px; border-radius: 12px; background: var(--amarillo); color: var(--tinta); border-color: var(--tinta); line-height: 1.15; } .compra b { font: 400 17px/1.1 var(--letrero); } .compra small { font-size: 15px; font-weight: 700; } .compra.no { background: #3a3148e0; color: var(--crema); border-color: #fff4de90; }
 	@media (max-aspect-ratio: 1/1) { .compra { bottom: calc(var(--abajo) + 232px); left: 34%; } }
+	.dispara.turbo { background: #1f8f94c8; } .dispara b { font: 400 16px/1 var(--letrero); } .freno, .pita { font: 700 14px/1 var(--texto); }
+	.sube { left: 50%; bottom: calc(var(--abajo) + 26px); transform: translateX(-50%); width: auto; min-width: 104px; height: 48px; padding: 0 16px; border-radius: 12px; font-size: 16px; font-weight: 700; } .sube.si { background: var(--amarillo); color: var(--tinta); border-color: var(--tinta); }
+	@media (max-aspect-ratio: 1/1) { .sube { bottom: calc(var(--abajo) + 224px); left: 32%; } }
 	.habla { right: var(--orillad); top: 27%; width: auto; padding: 0 12px; height: 44px; border-radius: 10px; font-size: 15px; font-weight: 700; }
 	.baila { left: calc(var(--orilla) + 52px); top: calc(var(--arriba) + 44px); width: auto; padding: 0 12px; height: 44px; border-radius: 10px; font-size: 15px; font-weight: 700; }
 	.pinta { left: calc(var(--orilla) + 126px); }

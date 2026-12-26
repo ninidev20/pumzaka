@@ -12,7 +12,7 @@ const TONOS = [C.rojo, C.turquesa, C.naranja, C.azul, C.verde, C.amarillo, C.mor
 export function chatarra(): DatosMapa {
 	const p = new Piezas();
 	// Piso: anillo de asfalto y un centro de tierra.
-	p.de(-20, -1, -11, 20, 0, 11, 'arena');
+	p.de(-20, -1, -11, 20, 0, 11, 'arena', 0xe6cda6);
 	p.par(() => {
 		p.de(-X - 1, -1, -Z - 1, X + 1, 0, -11, 'asfalto');
 		p.de(-X - 1, -1, -11, -20, 0, 11, 'asfalto');

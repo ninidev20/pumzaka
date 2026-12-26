@@ -86,7 +86,8 @@ export class Escenario {
 	private esprais = new Quads(40);
 	pegar(id: number, n: number, p: Pegado) { this.pegados.delete(id); this.pegados.set(id, { ...p, n, t: 0 }); if (this.pegados.size > 32) this.pegados.delete(this.pegados.keys().next().value!); for (let i = 0; i < 3; i++) this.chispas.polvo(p.x + p.nx * 0.1, p.y + p.ny * 0.1 - 0.1, p.z + p.nz * 0.1, 2, 0.6); }
 	/** En el armario: el arma o el espray que se está escogiendo, en vez de la persona. */
-	muestra: { arma?: TipoArma; pinta?: number; espray?: number } | null = null;
+	muestra: { arma?: TipoArma; carro?: ClaseCarro; pinta?: number; espray?: number } | null = null;
+	private exhibido = new Float32Array(HUESOS_CARRO * 16);
 	t = 0;
 	borde = BORDES.rojo;
 	calma = false;
@@ -400,6 +401,16 @@ export class Escenario {
 		const q = this.muestra!, asp = this.pintor.ancho / this.pintor.alto, lejos = q.espray !== undefined && asp < 1 ? 3.9 : 2.6, t = Math.tan(cam.fov / 2) * lejos, dx = asp > 1 ? t * asp * 0.48 : 0, dy = (asp > 1 ? -0.02 : t * 0.5) + Math.sin(this.t * 1.6) * 0.02;
 		const v = giroXYZ(cam.x, cam.y, cam.z, cam.alza, cam.giro, 0), p = [0, 1, 2].map((i) => v[i] * dx + v[4 + i] * dy - v[8 + i] * lejos + v[12 + i]);
 		if (q.espray !== undefined) { this.pegados.set(-1, { n: q.espray, t: 1, x: p[0], y: p[1], z: p[2], nx: v[8], ny: v[9], nz: v[10], gira: Math.sin(this.t) * 0.06 }); return; }
+		if (q.carro) {
+			// Da vueltas despacio, un poco visto desde arriba, y mueve las llantas de adelante.
+			const ves = this.vestirCarro(q.carro, q.pinta ?? 0), largo = q.carro === 'tanque' ? 6.6 : 5.4, a = (asp > 1 ? t * asp * 0.86 : t * asp * 1.75) / largo, h = this.exhibido;
+			posarCarro(q.carro, { x: 0, y: -1, z: 0, giro: this.t * 0.55, cabeceo: 0, ladea: 0, rueda: this.t * 2, timon: Math.sin(this.t * 0.9) * 0.4, torre: this.t * 0.55 + Math.sin(this.t * 0.6) * 0.5, torreA: 0.08, patada: 0 }, h);
+			const base = por(giroXYZ(p[0], p[1], p[2], cam.alza, cam.giro, 0), giroXYZ(0, 0, 0, 0.24, 0, 0));
+			for (let i = 0; i < 12; i++) base[i] *= a;
+			for (let i = 0; i < HUESOS_CARRO; i++) h.set(por(base, h.subarray(i * 16, i * 16 + 16)), i * 16);
+			f.push({ malla: this.carros[q.carro], huesos: h, paleta: ves.paleta, dibujo: ves.dibujo, sol: 0.75, cielo: 1, borde: [0.42, 0.36, 0.28] });
+			return;
+		}
 		if (!q.arma) return;
 		const ves = this.vestir(q.arma, q.pinta ?? 0), g = 1.57 + Math.sin(this.t * 0.7) * 0.8, ancho = asp > 1 ? t * asp * 0.8 : t * asp * 1.6, [largo, centro] = ({ metralleta: [0.87, 0.13], sniper: [1.34, 0.31], bazuca: [1.18, 0.03], rifle: [1.13, 0.24], escopeta: [1.1, 0.19], pistola: [0.5, 0.11] } as Record<TipoArma, number[]>)[q.arma], a = Math.min(ancho / largo, 2.6);
 		const h = por(por(giroXYZ(p[0], p[1], p[2], cam.alza, cam.giro, 0), giroXYZ(0, 0, 0, 0.1, g, 0)), giroXYZ(0, -0.04 * a, centro * a, 0, 0, 0)), c = new Float32Array(16), luz = { sol: 0.75, cielo: 1, borde: [0.42, 0.36, 0.28] as [number, number, number] };

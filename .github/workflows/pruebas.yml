@@ -22,7 +22,7 @@ jobs:
         with: { name: dist, path: dist }
   navegador:
     needs: reglas
-    strategy: { fail-fast: false, matrix: { parte: [dedos, medidas, cuentas] } }
+    strategy: { fail-fast: false, matrix: { parte: [dedos, medidas, carros, cuentas] } }
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

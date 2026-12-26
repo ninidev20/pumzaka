@@ -26,7 +26,11 @@
 		{#each j.feed as f (f.k)}<li class={{ mio: f.mio, mia: f.mia }}>{#if f.de !== f.a}<span>{f.de}</span>{/if}<Arma n={f.arma} alto={12} />{#if f.cabeza}<em>cabeza</em>{/if}<span>{f.a}</span></li>{/each}
 	</ul>
 
-	{#if !h.muerto && !h.baile}
+	{#if h.carro?.artilla && !h.muerto}
+		<div class={['punta', { listo: h.carro.carga >= 1, cerca: Math.hypot(h.carro.x - 50, h.carro.y - 50) < 2.5 }]} style:left="{h.carro.x}%" style:top="{h.carro.y}%"></div>
+		<div class="cruz tiro"><u></u></div>
+		{#if h.carro.carga < 1}<div class="recarga"><i style:transform="scaleX({h.carro.carga})"></i></div>{/if}
+	{:else if h.carro?.maneja}{:else if !h.muerto && !h.baile}
 		{#if !h.lupa && !(h.mira > 0.5 && !['metralleta', 'rifle', 'pistola', 'escopeta'].includes(h.armas[h.arma]) && !tacto) && h.carga !== 'bola'}
 			<div class={['cruz', { sobre: h.objetivo }]} style:--a="{Math.max(3, h.cruz)}px" style:opacity={h.mira > 0.6 && h.armas[h.arma] !== 'bazuca' ? 0.2 : 1}>
 				{#if h.armas[h.arma] === 'bazuca'}<s></s>{:else}<i></i><i></i><i></i><i></i>{/if}<u></u>
@@ -40,6 +44,8 @@
 	{#key j.cartel?.k}{#if j.cartel}<div class={['cartel', { horda: h.horda }]}>{#if j.cartel.titulo}<b>{j.cartel.titulo}</b>{/if}<span>{j.cartel.sub}</span></div>{/if}{/key}
 
 	{#if h.compra && !tacto}<div class={['oferta', { no: h.compra.no }]}><b>{h.compra.nombre}</b><span>{#if h.compra.no}{h.compra.no}{:else}<kbd>{j.aparato === 'control' ? 'X' : 'F'}</kbd> comprar por {h.compra.precio}{/if}</span>{#if h.compra.que}<small>{h.compra.que}</small>{/if}</div>{/if}
+	{#if h.sube && !tacto}<div class="oferta"><b>{h.sube}</b><span><kbd>{j.aparato === 'control' ? 'X' : 'F'}</kbd> súbete</span></div>{/if}
+	{#if h.carro?.libre}<div class="oferta"><b>Nadie maneja</b><span>{#if tacto}Toca saltar{:else}<kbd>{j.aparato === 'control' ? 'A' : 'Espacio'}</kbd>{/if} y pásate al timón</span></div>{/if}
 	{#if h.muerto && h.horda}
 		<div class="caido"><b>Quedaste fuera</b><span>Vuelves cuando tu equipo acabe la oleada</span></div>
 	{:else if h.tumbado}
@@ -52,12 +58,19 @@
 
 	<div class={['vida', { baja: h.vida < 35 }]}><strong>{h.vida}</strong><div><i style:transform="scaleX({h.vida / h.vidaMax})"></i></div></div>
 	{#if h.horda}<div class="puntos"><strong>{h.puntos}</strong> puntos</div>{/if}
-	<div class="armas">
+	{#if h.carro}
+		<div class={['tablero', { mal: h.carro.vida < 0.35, solo: h.carro.maneja || h.carro.artilla }]}>
+			{#if h.carro.maneja}<strong>{h.carro.v}<small> km/h</small></strong>{/if}
+			<div class="chapa"><span>{h.carro.tanque ? 'Tanque' : 'Pickup'}</span><div><i style:transform="scaleX({h.carro.vida})"></i></div></div>
+			{#if h.carro.maneja && !h.carro.tanque}<div class="chapa turbo"><span>Turbo</span><div><i style:transform="scaleX({h.carro.turbo})"></i></div></div>{/if}
+		</div>
+	{/if}
+	{#if !h.carro || (!h.carro.maneja && !h.carro.artilla)}<div class="armas">
 		<div class={['balas', { pocas: h.balas <= h.cargador * 0.2 }]}>{#if h.granadas && !tacto}<span class="bombas"><kbd>G</kbd> <Arma n="granada" alto={18} /> {h.granadas}</span>{/if}<strong>{h.balas}</strong><span>/ {h.cargador}</span></div>
 		<ol>{#each h.armas as a, i (a)}<li class={{ puesta: i === h.arma }}>{#if !tacto}<small>{i + 1}</small>{/if}<Arma n={a} alto={15} />{#if i === h.arma && !tacto}<span>{ARMAS[a].nombre}{h.mejorada ? ' doble' : ''}</span>{/if}</li>{/each}</ol>
-	</div>
+	</div>{/if}
 	{#if j.pistas && !tacto && !h.muerto}
-		<div class={['pistas', { horda: h.horda }]}>{#if j.aparato === 'control'}<span>Gatillo derecho dispara</span><span>Gatillo izquierdo apunta</span><span>B se barre</span><span>Y cambia de arma</span><span>LB tira granada</span>{:else}<span><kbd>WASD</kbd> corre</span><span><kbd>Mayús</kbd> se barre</span><span><kbd>Clic der.</kbd> apunta</span><span><kbd>1 2 3</kbd> cambia de arma</span><span><kbd>G</kbd> tira granada</span><span><kbd>T</kbd> baila</span><span><kbd>X</kbd> pinta la pared</span>{#if j.red}<span><kbd>V</kbd> dice algo</span>{/if}{/if}</div>
+		<div class={['pistas', { horda: h.horda }]}>{#if h.carro}{#if h.carro.maneja}{#if j.aparato === 'control'}<span>{h.carro.tanque ? 'Gatillo derecho dispara' : 'Gatillo derecho mete turbo'}</span><span>A frena de mano</span><span>X se baja</span>{:else}<span><kbd>WASD</kbd> maneja</span>{#if h.carro.tanque}<span><kbd>Clic</kbd> dispara el cañón</span>{:else}<span><kbd>Mayús</kbd> turbo</span><span><kbd>Espacio</kbd> freno de mano</span>{/if}<span><kbd>T</kbd> pita</span><span><kbd>F</kbd> se baja</span>{/if}{:else}<span><kbd>{j.aparato === 'control' ? 'X' : 'F'}</kbd> se baja</span>{/if}{:else if j.aparato === 'control'}<span>Gatillo derecho dispara</span><span>Gatillo izquierdo apunta</span><span>B se barre</span><span>Y cambia de arma</span><span>LB tira granada</span>{:else}<span><kbd>WASD</kbd> corre</span><span><kbd>Mayús</kbd> se barre</span><span><kbd>Clic der.</kbd> apunta</span><span><kbd>1 2 3</kbd> cambia de arma</span><span><kbd>G</kbd> tira granada</span><span><kbd>T</kbd> baila</span><span><kbd>X</kbd> pinta la pared</span>{#if j.red}<span><kbd>V</kbd> dice algo</span>{/if}{/if}</div>
 	{/if}
 	{#if j.red}
 		{#if j.red.estado === 'volviendo'}<div class="red">Se cayó la red. Volviendo a tu partida…</div>{:else if j.red.ping > 220}<div class="red">Red lenta: {j.red.ping} ms</div>{/if}
@@ -130,6 +143,12 @@
 	.oferta { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); display: grid; justify-items: center; gap: 2px; background: #1a1622c8; border-radius: 10px; padding: 8px 16px 9px; font-size: 18px; text-shadow: none; white-space: nowrap; } .oferta b { font: 400 21px/1.1 var(--letrero); color: var(--amarillo); } .oferta.no b { color: var(--crema); } .oferta small { font-size: 15px; color: #d9cddd; }
 	.alza { width: 190px; height: 12px; border: 3px solid var(--tinta); border-radius: 6px; background: #1a1622b8; overflow: hidden; margin: 6px auto 0; } .alza i { display: block; height: 100%; background: #5fd36a; transform-origin: left; }
 	.marca.puesto { font-size: 14px; color: #d9cddd; } .marca.puesto.mio { color: var(--amarillo); } .marca.puesto i { display: none; } .marca.auxilio { color: #ff9a86; }
+	.punta { position: absolute; width: 30px; height: 30px; margin: -15px; border: 3px solid #ff8f7a; border-radius: 50%; box-shadow: 0 0 0 1px #1a162280, inset 0 0 0 1px #1a162280; } .punta.listo { border-color: #fff4de; } .punta.listo.cerca { border-color: var(--amarillo); }
+	.cruz.tiro u { width: 5px; height: 5px; margin: -2.5px; }
+	.tablero { position: absolute; right: var(--orillad); bottom: calc(var(--abajo) + 100px); display: grid; justify-items: end; gap: 6px; } .tablero.solo { bottom: var(--abajo); }
+	.tablero strong { font: 400 42px/1 var(--letrero); -webkit-text-stroke: 8px #1a1622; paint-order: stroke fill; text-shadow: none; font-variant-numeric: tabular-nums; } .tablero strong small { font-size: 17px; -webkit-text-stroke-width: 5px; }
+	.chapa { display: grid; grid-template-columns: auto 150px; align-items: center; gap: 9px; font-size: 16px; font-weight: 700; } .chapa div { height: 14px; border: 3px solid #1a1622; border-radius: 6px; background: #1a1622c0; overflow: hidden; } .chapa i { display: block; height: 100%; background: #ffcc2e; transform-origin: left; transition: transform .12s; } .chapa.turbo i { background: var(--turquesa); } .mal .chapa:not(.turbo) i { background: #ff5a44; }
+	.tacto .tablero { bottom: auto; right: auto; left: var(--orilla); top: calc(var(--arriba) + 96px); justify-items: start; gap: 4px; background: #1a1622b8; border-radius: 9px; padding: 5px 9px; text-shadow: none; } .tacto .tablero strong { font-size: 21px; -webkit-text-stroke-width: 0; } .tacto .tablero strong small { font-size: 13px; -webkit-text-stroke-width: 0; } .tacto .chapa { grid-template-columns: 46px 62px; font-size: 14px; gap: 6px; } .tacto .chapa div { height: 11px; }
 	.red { position: absolute; left: 50%; top: calc(var(--arriba) + 46px); transform: translateX(-50%); background: #a8221c; border-radius: 8px; padding: 4px 14px; font-size: 17px; text-shadow: none; white-space: nowrap; }
 	.pistas { position: absolute; left: var(--orilla); bottom: calc(var(--abajo) + 62px); display: grid; gap: 5px; font-size: 16px; }
 	kbd { font: inherit; background: var(--crema); color: var(--tinta); border-radius: 5px; padding: 0 7px; text-shadow: none; }

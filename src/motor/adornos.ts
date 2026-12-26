@@ -1,5 +1,6 @@
 // Lo que se ve y no choca en cada mapa: adornos cerca y paisaje lejos.
 import type { DatosMapa } from '../nucleo/mapa';
+import { PILAS } from '../nucleo/mapas/chatarra';
 import { ARBOLES } from '../nucleo/mapas/selva';
 import { Forma } from './forma';
 import { detalles, lejania } from './modelos';
@@ -127,4 +128,59 @@ function selvaLejos(): Forma {
 	return f;
 }
 
-export const ADORNOS: Record<string, { cerca: (m: DatosMapa) => Forma; lejos: () => Forma }> = { patio: { cerca: detalles, lejos: lejania }, casco: { cerca: casco, lejos: cascoLejos }, selva: { cerca: selva, lejos: selvaLejos } };
+/** Llanta vieja tirada: en el piso, o parada si se le da `rx`. */
+function llanta(f: Forma, x: number, y: number, z: number, rx = 0, ry = 0, r = 0.42, lados = 9) { f.en(x, y, z, rx, ry, 0, () => f.torno([[r * 0.55, 0.02], [r * 0.9, 0], [r, 0.07], [r, 0.2], [r * 0.9, 0.27], [r * 0.55, 0.25], [r * 0.55, 0.02]], 0x2b2831, lados)); }
+function chatarra(_m: DatosMapa): Forma {
+	const f = new Forma(), z = azar(29), CROMO = 0xc9ccd6, VIDRIO = 0x3a4a5a, NEG = 0x24212a;
+	par(f, () => {
+		// Los bloques de color se vuelven carros aplastados: ventanas, parrilla, faroles y llantas chatas.
+		for (const [x0, w0, ax, n] of PILAS) for (let q = 0; q < n; q++) f.en(x0 + (q % 2 ? 0.12 : 0), q * 0.95, w0 + (q % 2 ? 0.1 : 0), 0, (ax ? Math.PI / 2 : 0) + (q % 2 ? Math.PI : 0), 0, () => {
+			for (const s of [-1, 1]) {
+				f.tabla(s * 1.0, 0.7, 0.1, 0.05, 0.24, 1.9, VIDRIO); f.tabla(s * 1.01, 0.7, 0.1, 0.06, 0.28, 0.08, NEG); f.tabla(s * 1.01, 0.42, -0.35, 0.05, 0.05, 0.22, CROMO);
+				for (const c of [-1.45, 1.45]) f.en(s * 0.99, 0.26, c, 0, 0, s * (0.2 + z() * 0.3), () => { f.caja(0, 0, 0, 0.16, 0.44, 0.62, 0x2b2831, 0.08); f.tabla(s * 0.07, 0, 0, 0.05, 0.2, 0.28, CROMO); });
+				f.luce(0.25, () => f.caja(s * 0.68, 0.55, -2.21, 0.3, 0.2, 0.06, 0xfff0c0, 0.04)); f.caja(s * 0.7, 0.55, 2.21, 0.3, 0.16, 0.05, 0xc83a2c, 0.02);
+			}
+			f.tabla(0, 0.52, -2.21, 0.86, 0.22, 0.05, NEG); for (let k = 0; k < 5; k++) f.tabla(-0.32 + k * 0.16, 0.52, -2.245, 0.04, 0.18, 0.02, CROMO);
+			for (const c of [-1, 1]) f.en(0, 0.2, c * 2.24, 0, 0, (z() - 0.5) * 0.12, () => f.tabla(0, 0, 0, 1.9, 0.14, 0.12, CROMO));
+			f.tabla(0, 0.72, 2.21, 1.4, 0.2, 0.04, VIDRIO); f.tabla(0, 0.76, -2.21, 1.5, 0.16, 0.04, VIDRIO);
+			if (q === n - 1) { f.en(0.2, 0.97, -1.2, (z() - 0.5) * 0.2, (z() - 0.5) * 0.4, 0, () => f.tabla(0, 0, 0, 1.5, 0.05, 1.3, CROMO)); if (z() < 0.7) llanta(f, -0.3, 0.98, 0.9, 0, 0); }
+		});
+		// La fila que se salta desde la lanzadera, también son carros.
+		for (const x of [-25.5, -22.7]) for (const s of [-1, 1]) { f.caja(x + s * 1.1, 0.86, 14.2, 0.05, 0.24, 2, VIDRIO, 0.02); for (const c of [-1.4, 1.4]) f.caja(x + s * 1.08, 0.3, 14.2 + c, 0.18, 0.5, 0.66, 0x2b2831, 0.08); f.luce(0.25, () => f.caja(x + s * 0.7, 0.62, 11.95 + (x > -24 ? 0.24 : 0), 0.3, 0.2, 0.06, 0xfff0c0, 0.04)); }
+		// Muros de llantas en las esquinas y rumas sueltas.
+		for (let k = 0; k < 7; k++) for (let q = 0; q < 3 + (k % 2); q++) llanta(f, -49.3 + k * 0.86, q * 0.27, -29.4 + (q % 2) * 0.06, 0, k, 0.44);
+		for (let k = 0; k < 6; k++) for (let q = 0; q < 3 + (k % 2); q++) llanta(f, -49.4, q * 0.27, 28.9 - k * 0.86, 0, k, 0.44);
+		for (const [x, w, n] of [[-34.9, -8.1, 3], [-9.6, -12.9, 2], [-21.4, 21.2, 2], [-5.4, 13.2, 3], [-1.2, 16.2, 2], [-30.6, 26.9, 3], [-15, -28.8, 4]]) for (let q = 0; q < n; q++) llanta(f, x + (z() - 0.5) * 0.12, q * 0.27, w + (z() - 0.5) * 0.12);
+		for (const [x, w, g] of [[-35.3, 6.1, 0.3], [-19.8, -8.6, 1.4], [-11.9, 11.7, 0.8]]) llanta(f, x, 0.4, w, 1.35, g);
+		// Tambores, letrero y banderines de la base.
+		const tambor = (x: number, w: number, c: number) => f.en(x, 0, w, 0, 0, 0, () => f.torno([[0, 0], [0.3, 0], [0.3, 0.28], [0.32, 0.3], [0.3, 0.32], [0.3, 0.58], [0.32, 0.6], [0.3, 0.62], [0.3, 0.88], [0.27, 0.9], [0, 0.88]], c, 12));
+		tambor(-35.4, -3.2, 0x2f8fb0); tambor(-35.2, -2.5, 0xd8412f); tambor(-46, -8.4, 0xf2b632); tambor(-17.3, -28.9, 0x2f8fb0); tambor(-8.2, -10.3, 0xf2b632);
+		for (let k = 0; k < 8; k++) f.en(-35.52, 3.05, -6.4 + k * 1.83, 0, Math.PI / 2, 0, () => f.torno([[0.02, -0.02], [0.4, 0.0]], 0xffffff, 3));
+		for (let k = 0; k <= 26; k++) { const t = k / 26, y = 4.6 - Math.sin(t * Math.PI) * 1.4; f.caja(-35.4 + t * 28.8, y + 1, -6.6 - t * 14, 0.42, 0.34, 0.03, [0xff5a44, 0xffd23f, 0x35c4e8, 0xffffff][k % 4], 0.01); }
+		// Grúa con imán: el mástil sale de la torre y la bola cuelga sobre la arena.
+		const GR = 0xf2a52c;
+		for (const [x, w] of [[8.6, -24.2], [10.8, -24.2], [8.6, -22.4], [10.8, -22.4]]) f.caja(x, 8.4, w, 0.2, 8.4, 0.2, GR, 0.03);
+		for (let k = 0; k < 5; k++) for (const w of [-24.2, -22.4]) f.en(9.7, 5.2 + k * 1.6, w, 0, 0, k % 2 ? 0.62 : -0.62, () => f.caja(0, 0, 0, 2.7, 0.12, 0.12, GR, 0.02));
+		f.caja(9.7, 13, -23.3, 3, 0.9, 2.6, 0xe9e4d8, 0.1); f.caja(9.7, 13.1, -21.96, 1.8, 0.5, 0.06, 0x4f7a94, 0.02);
+		f.caja(9.7, 14, -15.5, 0.5, 0.6, 21, GR, 0.05); f.caja(9.7, 14, -27.5, 1.4, 1.4, 2, 0x4a4754, 0.1);
+		for (const s of [-0.12, 0.12]) f.tabla(9.7 + s, 11.7, -8, 0.04, 4.2, 0.04, NEG);
+		f.en(9.7, 9, -8, 0, 0, 0, () => f.torno([[0, 0], [0.95, 0], [1, 0.12], [0.9, 0.5], [0.3, 0.72], [0, 0.72]], 0x3b3944, 16)); f.en(9.9, 8.35, -8.1, 0.2, 0.7, 0.15, () => { f.caja(0, 0, 0, 1.7, 0.6, 3.6, 0xd8412f, 0.08); f.caja(0, 0.3, 0.2, 1.4, 0.2, 1.6, VIDRIO, 0.04); });
+		// Postes con reflectores.
+		for (const [x, w] of [[-49.4, 0], [-20, -29.4], [-18, 29.4]]) { f.caja(x, 4.4, w, 0.22, 8.8, 0.22, 0x4a4754, 0.04); f.caja(x, 8.8, w, 1.8, 0.5, 0.4, 0x4a4754, 0.05); f.luce(1, () => { for (const s of [-0.5, 0.5]) f.bola(x + s, 8.8, w + (w < 0 ? 0.2 : w > 0 ? -0.2 : 0), 0.2, 0xfff0c0, 1, 1, 8); }); }
+		resorte(f, -47.4, 23.6);
+	});
+	return f;
+}
+function chatarraLejos(): Forma {
+	const f = new Forma(), z = azar(83), TN = [0xb8553f, 0xc98a3c, 0x4b7f8a, 0x57679a, 0xa85a78, 0x6a8a54, 0x9a9488];
+	f.caja(0, -1.6, 0, 700, 1, 700, 0x9a7a54, 0.1);
+	// Lomas de chatarra alrededor, y detrás los cerros.
+	for (let k = 0; k < 54; k++) { const a = (k / 54) * Math.PI * 2, r = 74 + (k % 3) * 13 + z() * 8, x = Math.sin(a) * r * 1.12, w = Math.cos(a) * r * 0.86, n = 3 + Math.floor(z() * 4); for (let q = 0; q < n; q++) f.en(x + (z() - 0.5) * 3, 0.6 + q * 1.7, w + (z() - 0.5) * 3, (z() - 0.5) * 0.2, z() * 3, (z() - 0.5) * 0.2, () => f.caja(0, 0, 0, 5.6 - q * 0.4, 1.7, 3 - q * 0.2, TN[Math.floor(z() * 7)], 0.25, [0.9, 0.85])); }
+	for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2 + 0.15, r = 200 + z() * 60; f.bola(Math.sin(a) * r, -16, Math.cos(a) * r, 46 + z() * 34, [0x6d8a5a, 0x7f9460, 0x5e7f5c][k % 3], 0.7 + z() * 0.5, 1, 12); }
+	// Dos grúas y un tanque de agua.
+	for (const [x, w, g] of [[-80, -62, 0.6], [86, 40, 2.4]]) f.en(x, 0, w, 0, g, 0, () => { f.caja(0, 14, 0, 1.6, 28, 1.6, 0xe2633a, 0.1); f.caja(0, 28, 10, 1.4, 1.6, 34, 0xf2c14a, 0.1); f.caja(0, 28, -8, 2.6, 2.6, 3, 0x4a4754, 0.2); f.caja(0, 21, 24, 0.14, 13, 0.14, 0x24212a, 0.02); });
+	f.en(62, 0, -74, 0, 0, 0, () => { for (const [a, b] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) f.caja(a, 9, b, 0.6, 18, 0.6, 0x7a7684, 0.05); f.torno([[0, 17], [5, 17], [5.2, 18], [5.2, 24], [0, 28]], 0xd9e2e6, 16); f.torno([[5.25, 19.5], [5.25, 21.5]], 0xff5a44, 16); });
+	return f;
+}
+
+export const ADORNOS: Record<string, { cerca: (m: DatosMapa) => Forma; lejos: () => Forma }> = { patio: { cerca: detalles, lejos: lejania }, casco: { cerca: casco, lejos: cascoLejos }, selva: { cerca: selva, lejos: selvaLejos }, chatarra: { cerca: chatarra, lejos: chatarraLejos } };
