@@ -122,7 +122,7 @@ for (const [nombre, w, h, ruta] of [['parado', 360, 780, '/'], ['acostado', 780,
 	await pon(4, sx, sy); await p.waitForTimeout(30); await quita(4);
 	await p.waitForTimeout(60);
 	const armas = await f.locator('.zona .armas button').nth(1).boundingBox();
-	await pon(5, armas.x + 10, armas.y + 10 - oy); await p.waitForTimeout(30); await quita(5); await p.waitForTimeout(120);
+	await pon(5, armas.x + 10, armas.y + 10 - oy); await p.waitForTimeout(30); await quita(5); await f.waitForFunction(() => window.pumzaka.yoP().arma === 1, null, { timeout: 2000 }).catch(() => {});
 	prueba('cambia de arma con un toque', (await est()).arma === 1);
 	// Un gesto largo hacia abajo no debe mover la página ni cancelar el dedo.
 	await pon(6, w * 0.2, H * 0.55); await arrastra(6, w * 0.2, H * 0.55, w * 0.2, H * 0.95, 20);

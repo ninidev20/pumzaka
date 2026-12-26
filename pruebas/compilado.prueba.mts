@@ -72,8 +72,10 @@ await m.pasar(25, () => { sano(); jefe ||= p.jugadores.some((q: { zombi: number;
 assert.ok(jefe, 'sale Don Lunes');
 for (const q of p.jugadores) if (!q.zombi) q.protegido = 0;
 await m.pasar(150, () => { if (!p.fin) for (const q of p.jugadores) if (!q.zombi) q.vida = Math.min(q.vida, 4); });
+assert.ok(p.puntos[1] > 0);
 assert.equal(j.pantalla, 'fin');
 assert.match(m.texto(), /Oleada/);
+assert.ok(j.podio.length === 2 && j.podio.every((q: { zombi: number }) => !q.zombi), 'en el podio baila la gente, no los zombis');
 paso('zombis: sale el jefe, te tumban y la partida se acaba');
 
 assert.equal(m.gl.getError(), 0);

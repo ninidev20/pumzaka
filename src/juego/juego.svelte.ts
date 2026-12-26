@@ -469,7 +469,7 @@ export class Juego {
 		this.controles.soltarTodo();
 		sonar('fin', 0.6);
 		// Podio: los tres primeros, bailando frente al bus.
-		const mejor = this.p.puntos[1] > this.p.puntos[0] ? 1 : 0, t = tabla(this.p).filter((j) => j.equipo < 0 || j.equipo === mejor).slice(0, 3);
+		const mejor = !this.p.horda && this.p.puntos[1] > this.p.puntos[0] ? 1 : 0, t = tabla(this.p).filter((j) => j.equipo < 0 || j.equipo === mejor).slice(0, 3);
 		this.p.cosas = [];
 		this.marcas = [];
 		this.p.jugadores.forEach((j) => { if (!t.includes(j)) { j.vivo = false; j.y = -50; this.esc.vista(j).caido = -1; } });
