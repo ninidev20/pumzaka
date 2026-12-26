@@ -92,9 +92,12 @@ for (const [nombre, w, h, ruta] of [['parado', 360, 780, '/'], ['acostado', 780,
 	// Tercer dedo: disparar sin soltar los otros dos.
 	const [fx, fy] = await caja('.dispara');
 	await pon(3, fx, fy);
-	await p.waitForTimeout(700);
+	await p.waitForTimeout(500);
+	// Si caminando se cayó al agua, dispara al volver: se espera el tiro, no un rato fijo.
+	const vivo3 = (await est()).vivo;
+	await f.waitForFunction((n) => { const y = window.pumzaka.yoP(); return y.vivo && y.balas[y.arma] < n; }, a2.balas, { timeout: 6000 }).catch(() => {});
 	const a3 = await est();
-	prueba('dispara con tres dedos puestos', a3.disparar && a3.balas !== a2.balas && a3.mz > 0.8, `balas ${a2.balas} → ${a3.balas}`);
+	prueba('dispara con tres dedos puestos', a3.disparar && a3.balas !== a2.balas && a3.mz > 0.8, `balas ${a2.balas} → ${a3.balas}${vivo3 ? '' : ', tras volver a aparecer'}, dedo ${a3.disparar}`);
 	await arrastra(3, fx, fy, fx - 60, fy - 10);
 	const a4 = await est();
 	prueba('se apunta arrastrando el botón de disparar', Math.abs(a4.giro - a3.giro) > 0.05, `${(((a4.giro - a3.giro) * 180) / Math.PI).toFixed(0)}°`);
