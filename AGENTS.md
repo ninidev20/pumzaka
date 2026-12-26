@@ -9,4 +9,4 @@
 - Cuentas y pagos, cuando lleguen, con herramientas abiertas y propias de NiniDev20.
 - Nunca subas secretos. Ramas y PR; nunca `push --force`.
 - Revisa la interfaz a 320, 360 y 390 px, y acostado a 780×360.
-- Antes de decir que algo quedó: `bun run check`, `bun test pruebas`, `bun run build` y `bun run humo`, y mira las fotos.
+- Antes de decir que algo quedó: `bun run check`, `bun test pruebas`, `bun run build` y los cuatro `humo`, y mira las fotos.

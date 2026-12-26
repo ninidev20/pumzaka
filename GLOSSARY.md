@@ -11,3 +11,32 @@
 - **Vitrina:** el personaje que se ve en el menú.
 - **Hornear:** calcular la luz del mapa de antemano y guardarla en una imagen chiquita.
 - **Caminos:** la red por donde los bots saben moverse; sale sola de los bloques del mapa.
+- **Horda:** todos los zombis de una partida. Son 18 puestos fijos que se reutilizan; si faltan más por salir, esperan turno.
+- **Oleada:** un grupo de zombis. Al acabarla hay 12 segundos de descanso y vuelven los que quedaron fuera.
+- **Tumbado:** en zombis, quien se queda sin vida. Dispara sentado y un compañero lo levanta parándose cerca.
+- **Puesto:** el carrito donde se compra con los puntos de la partida. Esos puntos no salen de ella.
+- **Taller:** el puesto que hace que el arma que llevas pegue el doble.
+- **Manada:** quien piensa por todos los zombis a la vez, con un solo mapa de distancias.
+- **Gala:** lo que alguien lleva puesto: una pintura por arma, baile, efecto, espray, carro y bocina. Nunca cambia la pelea.
+- **Pintura:** el dibujo que cubre un arma. **Muda:** cada una de las tres combinaciones de ropa de un personaje.
+- **Espray:** dibujo que se pega en una pared o el piso durante la partida. **Efecto:** lo que salta cuando tumbas a alguien.
+- **Llave:** la passkey del aparato. Es la única manera de abrir una cuenta, junto con el código para otro aparato.
+- **Reto:** una meta del día que deja experiencia. **Premio:** lo que abre cada nivel.
+- **Suelta:** partida contra bots jugada en el aparato de alguien, que el servidor no pudo ver.
+- **Carro:** el pickup o el tanque de una partida. **Paila:** la parte de atrás del pickup, donde la gente va parada y dispara.
+- **Timón:** el puesto de quien maneja. **Artillero:** quien dispara el cañón; si el tanque lleva a uno solo, hace las dos cosas y carga más lento.
+- **Rodada:** dónde estaba cada carro hace un momento. El servidor las guarda para dar por bueno el tiro que tú viste.
+- **Nave:** el helicóptero o la avioneta. Se vuela con la mirada: va hacia donde ves.
+- **Zona:** uno de los cinco sitios que se toman en Territorios. **Segura:** la que es tuya y nadie te está quitando; solo ahí puedes volver a salir.
+- **Fijar:** dejar la cruz de la bazuca sobre una nave enemiga hasta que el cohete la siga.
+- **Paraguas:** lo que se abre al mantener el salto mientras caes.
+- **Pedazo:** un cuadro de los adornos de un mapa grande. Se arma cuando te acercas.
+- **Último en pie:** el battle royale. **Aguacero:** la lluvia que lo va cerrando; **seco** es estar dentro del círculo.
+- **Botín:** lo que hay tirado en la isla. **Escudo:** lo que aguanta antes de la vida; se llena con raspao.
+- **Lugar:** de qué puesto quedaste, 1 si ganaste.
+- **Liga:** de Pelao a Leyenda, con tres divisiones cada una. **Cima:** Pumzaka, los 50 mejores. **Placa:** el escudo que la dibuja.
+- **Cola:** celular o mouse; no se mezclan. **Fila:** quienes esperan rival en una cola. **Mano:** qué tan distinto de ti acepta la fila; se abre con la espera.
+- **Marca:** el nivel y la duda de alguien en una cola. **Colocación:** las cinco primeras partidas de la temporada.
+- **Acta:** lo que la sala entrega al terminar una partida de liga. **Vigía:** lo que mide la puntería.
+- **Vitrina:** lo que se vende. **Artículo:** una pintura con precio. **Cobro:** quien recibe el dinero por fuera. **Aviso:** lo que manda firmado cuando alguien paga o se le devuelve.
+- **Estreno:** la primera partida de alguien, que lo espera sin que nadie lo toque. **Guardia:** lo que vigila el servidor desde otra máquina.

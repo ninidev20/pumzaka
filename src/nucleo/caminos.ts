@@ -6,6 +6,9 @@ export interface Nodo { x: number; y: number; z: number }
 /** 0 se camina, 1 hay que saltar, 2 se deja caer, 3 trampolín. */
 type Modo = 0 | 1 | 2 | 3;
 
+/** La horda usa los trampolines solo si no hay otra forma de subir. */
+const SALTARIN = 40;
+
 export class Caminos {
 	readonly nodos: Nodo[] = [];
 	private sale: { a: number; costo: number; modo: Modo }[][] = [];
@@ -16,8 +19,12 @@ export class Caminos {
 	private visto: Int32Array;
 	private vuelta = 0;
 
-	constructor(readonly mundo: Mundo, readonly paso = 1) {
-		const [x0, z0, x1, z1] = mundo.datos.limites, R = CUERPO.radio;
+	private rodados: Caminos | null = null;
+	/** Los mismos caminos para algo ancho que no salta: se sacan la primera vez que alguien maneja. */
+	get carros() { return (this.rodados ??= new Caminos(this.mundo, 2, true)); }
+
+	constructor(readonly mundo: Mundo, readonly paso = mundo.datos.paso ?? 1, private ancho = false) {
+		const [x0, z0, x1, z1] = mundo.datos.limites, R = ancho ? 1.3 : CUERPO.radio, bajo = ancho ? 0.95 : 0.5;
 		const llave = (i: number, k: number) => k * 4096 + i;
 		const ni = Math.floor((x1 - x0) / paso), nk = Math.floor((z1 - z0) / paso);
 		for (let k = 0; k < nk; k++) for (let i = 0; i < ni; i++) {
@@ -25,7 +32,7 @@ export class Caminos {
 			const altos = new Set<number>();
 			for (const b of mundo.cerca(x, z, x, z)) if (b.mat !== 'invisible' && x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1) altos.add(b.rampa ? altoRampa(b, x, z) : b.y1);
 			const l: number[] = [];
-			for (const y of altos) if (y > mundo.datos.fondo + 0.5 && y < 14 && !mundo.ocupado(x, y + 0.5, z, R, CUERPO.alto - 0.5)) { l.push(this.nodos.length); this.nodos.push({ x, y, z }); }
+			for (const y of altos) if (y > mundo.datos.fondo + 0.5 && y < 14 && !mundo.ocupado(x, y + bajo, z, R, CUERPO.alto - 0.5) && (!ancho || [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => Math.abs(mundo.piso(x + a, y + 0.8, z + b) - y) < 0.75))) { l.push(this.nodos.length); this.nodos.push({ x, y, z }); }
 			if (l.length) this.celda.set(llave(i, k), l);
 		}
 		this.sale = this.nodos.map(() => []);
@@ -34,18 +41,20 @@ export class Caminos {
 			for (const [di, dk] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) {
 				const brinco = Math.abs(di) + Math.abs(dk) === 2 && di * dk === 0;
 				const otra = this.celda.get(llave(i + di, k + dk));
-				if (!otra) continue;
+				if (!otra || ((ancho || paso > 1) && brinco)) continue;
 				for (const a of lista) for (const b of otra) {
 					const p = this.nodos[a], q = this.nodos[b], dy = q.y - p.y, d = Math.hypot(di, dk) * paso;
-					if (dy > 1.4 || dy < -8) continue;
+					if (dy > 1.4 || dy < -8 || (ancho && !this.rueda(mundo, p, q))) continue;
 					const diagonal = di !== 0 && dk !== 0;
-					if (diagonal && Math.abs(dy) > 0.6) continue;
+					if (diagonal && Math.abs(dy) > 0.6 && !ancho) continue;
 					if (brinco && (dy < -3 || this.pisable(mundo, (p.x + q.x) / 2, (p.z + q.z) / 2, Math.max(p.y, q.y)))) continue;
 					const alto = Math.max(p.y, q.y) + 0.02;
-					const libre = (x: number, z: number) => !mundo.ocupado(x, alto + (Math.abs(dy) < 0.6 && !brinco ? 0.5 : 0), z, R, CUERPO.alto - 0.5);
+					const libre = (x: number, z: number) => !mundo.ocupado(x, alto + (ancho ? bajo : Math.abs(dy) < 0.6 && !brinco ? 0.5 : 0), z, R, CUERPO.alto - 0.5);
 					if (!libre((p.x + q.x) / 2, (p.z + q.z) / 2) || !libre(p.x, p.z) || !libre(q.x, q.z)) continue;
 					if (diagonal && (!libre(p.x, q.z) || !libre(q.x, p.z))) continue;
-					const modo: Modo = brinco || dy > CUERPO.escalon ? 1 : dy < -1 ? 2 : 0;
+					const modo: Modo = ancho || (paso > 1 && Math.abs(dy) > 0.3 && this.rueda(mundo, p, q)) ? 0 : brinco || dy > CUERPO.escalon ? 1 : dy < -1 ? 2 : 0;
+					// Para saltar hay que caber arriba antes de avanzar: debajo de un techo no se puede.
+					if (!ancho && modo && dy > CUERPO.escalon && mundo.ocupado(p.x, q.y + 0.12, p.z, R, CUERPO.alto)) continue;
 					// Una rampa sube menos de un escalón por metro; un escalón alto pide salto.
 					this.sale[a].push({ a: b, costo: d + (modo === 1 ? 1.2 : modo === 2 ? 0.6 : Math.abs(dy) * 0.5), modo });
 				}
@@ -63,6 +72,12 @@ export class Caminos {
 		this.visto = new Int32Array(n);
 	}
 
+	/** Entre dos puntos el piso va parejo o en rampa, sin escalones que un carro no suba. */
+	private rueda(m: Mundo, p: Nodo, q: Nodo) {
+		if (Math.abs(q.y - p.y) > 1.3) return false;
+		for (const k of [0.25, 0.5, 0.75]) if (Math.abs(m.piso(p.x + (q.x - p.x) * k, Math.max(p.y, q.y) + 0.5, p.z + (q.z - p.z) * k) - (p.y + (q.y - p.y) * k)) > 0.4) return false;
+		return true;
+	}
 	/** Si en medio hay piso a una altura parecida: entonces no hace falta brincar. */
 	private pisable(m: Mundo, x: number, z: number, y: number) { return y - m.piso(x, y + 0.6, z) < 0.6; }
 
@@ -74,6 +89,13 @@ export class Caminos {
 			if (q < d) { d = q; m = n; }
 		}
 		return m;
+	}
+
+	/** Los nodos al alcance de alguien, con lo que falta para tocarlo: sirve aunque esté parado en una orillita. */
+	alrededor(x: number, y: number, z: number, r = 2.2): [number, number][] {
+		const [x0, z0] = this.mundo.datos.limites, i0 = Math.floor((x - x0) / this.paso), k0 = Math.floor((z - z0) / this.paso), n = Math.ceil(r / this.paso), l: [number, number][] = [];
+		for (let k = k0 - n; k <= k0 + n; k++) for (let i = i0 - n; i <= i0 + n; i++) for (const q of this.celda.get(k * 4096 + i) ?? []) { const p = this.nodos[q], d = Math.hypot(p.x - x, p.z - z), dy = Math.abs(p.y - y); if (d <= r && dy < 5) l.push([q, d * 1.5 + (dy < 1.3 ? dy * 2 : 60 + dy * 4)]); }
+		return l;
 	}
 
 	/** Ruta de un punto a otro, como nodos y el modo en que se llega a cada uno. Vacía si no hay. */
@@ -98,6 +120,22 @@ export class Caminos {
 		const r: { n: number; modo: Modo }[] = [];
 		for (let n = b; n !== a && n >= 0; n = this.de[n]) r.push({ n, modo: this.modoDe[n] as Modo });
 		return r.reverse();
+	}
+
+	private entra: { de: number; costo: number }[][] | null = null;
+	/** Cuánto falta desde cada nodo hasta la meta más cercana. Cada meta es un nodo y lo que ya cuesta. */
+	distancias(metas: [number, number][]): Float32Array {
+		if (!this.entra) { this.entra = this.nodos.map(() => []); this.sale.forEach((l, i) => { for (const s of l) this.entra![s.a].push({ de: i, costo: s.modo === 3 ? SALTARIN : s.costo }); }); }
+		const d = new Float32Array(this.nodos.length).fill(Infinity), cola = new Cola();
+		for (const [m, c] of metas) if (c < d[m]) { d[m] = c; cola.mete(m, c); }
+		for (let n = cola.saca(); n >= 0; n = cola.saca()) for (const s of this.entra[n]) { const g = d[n] + s.costo; if (g < d[s.de] - 1e-4) { d[s.de] = g; cola.mete(s.de, g); } }
+		return d;
+	}
+	/** El siguiente paso cuesta abajo en ese campo, o -1 si ya llegó o no hay por dónde. */
+	baja(d: Float32Array, n: number): number {
+		let r = -1, m = n >= 0 ? d[n] : 0;
+		if (n >= 0) for (const s of this.sale[n]) { const v = d[s.a] + (s.modo === 3 ? SALTARIN : s.costo) * 0.999; if (v <= m + 0.01) { m = v; r = s.a; } }
+		return r;
 	}
 
 	/** Cuántos nodos se alcanzan desde uno: las pruebas exigen que el mapa esté conectado. */

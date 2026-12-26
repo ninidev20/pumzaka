@@ -63,6 +63,12 @@ export function personaje(cabeza: number): Forma {
 			f.caja(0, -LARGO.pierna - 0.075, -0.055, 0.178, 0.035, 0.305, OSC, 0.014);
 		});
 	}
+	if (cabeza === 5) f.con(H.torso, () => {
+		// Saco y corbata de lunes.
+		f.caja(0, 0.29, -0.168, 0.075, 0.3, 0.02, GORRO, 0.012, [0.6, 1]);
+		f.caja(0, 0.45, -0.158, 0.075, 0.05, 0.035, P(6, 0.8), 0.014);
+		for (const s of [-1, 1]) f.en(s * 0.075, 0.36, -0.166, 0, 0, s * 0.42, () => f.caja(0, 0, 0, 0.06, 0.24, 0.018, P(1, 1.3), 0.008));
+	});
 	f.con(H.cabeza, () => cabezas(f, cabeza));
 	return f;
 }
@@ -70,12 +76,27 @@ export function personaje(cabeza: number): Forma {
 /** La unión es el cuello. La cabeza es grande a propósito: se reconoce de lejos. */
 function cabezas(f: Forma, quien: number) {
 	const y = 0.19;
+	if (quien === 5) { despertador(f); return; }
 	f.torno([[0.058, -0.05], [0.068, 0.05]], PIEL, 10);
 	f.caja(0, y, 0, 0.29, 0.3, 0.28, PIEL, 0.095, [1.02, 1.02]);
 	for (const s of [-1, 1]) f.bola(s * 0.148, y - 0.015, 0.015, 0.036, P(4, 0.92), 1.2, 0.9, 8);
 	f.bola(0, y - 0.035, -0.148, 0.026, P(4, 0.96), 0.85, 1, 8);
 	const ojos = () => { for (const s of [-1, 1]) { f.bola(s * 0.062, y + 0.018, -0.133, 0.033, 0xfffaf0, 1.2, 0.5, 10); f.bola(s * 0.058, y + 0.014, -0.147, 0.018, OSC, 1.25, 0.5, 8); f.caja(s * 0.064, y + 0.073, -0.143, 0.062, 0.016, 0.02, P(6, 0.6), 0.006); } };
-	if (quien === 0) {
+	if (quien === 4) {
+		// Trasnochado: gorro de dormir, ojeras y la boca abierta de un bostezo que nunca acabó.
+		for (const s of [-1, 1]) {
+			f.caja(s * 0.066, y - 0.018, -0.138, 0.1, 0.05, 0.02, P(4, 0.55), 0.012);
+			f.bola(s * 0.064, y + 0.022, -0.13, 0.044, 0xf4f0d8, 1.05, 0.5, 10);
+			f.luce(0.5, () => f.bola(s * 0.064, y + 0.018, -0.15, 0.019, LENTE, 1, 0.4, 8));
+			f.en(s * 0.064, y + 0.058, -0.146, 0, 0, s * -0.22, () => f.caja(0, 0, 0, 0.1, 0.034, 0.03, P(4, 0.82), 0.01));
+		}
+		f.caja(0, y - 0.092, -0.136, 0.13, 0.075, 0.03, 0x3a1f2a, 0.02);
+		for (const x of [-0.036, 0.008, 0.044]) f.caja(x, y - 0.066, -0.15, 0.024, 0.024, 0.014, 0xeee6c8, 0.005);
+		f.caja(-0.02, y - 0.12, -0.15, 0.026, 0.022, 0.014, 0xeee6c8, 0.005);
+		f.torno([[0.168, y + 0.085], [0.182, y + 0.095], [0.182, y + 0.135], [0.166, y + 0.142]], CREMA, 16);
+		f.torno([[0.166, y + 0.13], [0.15, y + 0.2], [0.105, y + 0.27], [0.07, y + 0.3]], GORRO, 14, true);
+		f.en(0.03, y + 0.29, 0.02, 0.5, 0, -1.1, () => { f.torno([[0.075, -0.02], [0.055, 0.07], [0.028, 0.16], [0, 0.18]], GORRO, 12, true); f.bola(0, 0.19, 0, 0.045, CREMA, 1, 1, 10); });
+	} else if (quien === 0) {
 		// Capataza: casco de obra con lámpara y pañuelo.
 		ojos();
 		f.torno([[0.178, y + 0.075], [0.182, y + 0.09], [0.172, y + 0.16], [0.13, y + 0.215], [0.06, y + 0.24], [0, y + 0.243]], GORRO, 16, true, 1, 1.05);
@@ -122,6 +143,55 @@ function cabezas(f: Forma, quien: number) {
 	}
 }
 
+/** Don Lunes: un despertador furioso con corbata. */
+function despertador(f: Forma) {
+	const y = 0.24;
+	f.torno([[0.05, -0.05], [0.055, 0.06]], METAL, 10);
+	f.tubo(0, y, -0.1, 0.12, 0.215, GORRO, 26);
+	f.tubo(0, y, -0.128, -0.095, 0.225, 0xf2c94c, 26, 0.225, 0.196);
+	f.luce(0.25, () => f.tubo(0, y, -0.118, -0.108, 0.19, 0xfff6dc, 26));
+	for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2; f.en(Math.sin(a) * 0.165, y + Math.cos(a) * 0.165, -0.124, 0, 0, -a, () => f.caja(0, 0, 0, k % 3 ? 0.012 : 0.02, k % 3 ? 0.022 : 0.034, 0.012, OSC, 0.003)); }
+	// Ojos y las manecillas de cejas: marcan la hora de levantarse.
+	for (const s of [-1, 1]) {
+		f.bola(s * 0.075, y + 0.028, -0.12, 0.05, 0xffffff, 1, 0.4, 12);
+		f.luce(0.8, () => f.bola(s * 0.068, y + 0.02, -0.142, 0.02, 0xff4a2a, 1, 0.4, 8));
+		f.en(s * 0.075, y + 0.082, -0.142, 0, 0, s * 0.5, () => f.caja(0, 0, 0, 0.125, 0.026, 0.02, OSC, 0.008));
+	}
+	f.caja(0, y - 0.082, -0.128, 0.17, 0.066, 0.02, 0x3a1f2a, 0.018);
+	for (let k = 0; k < 5; k++) for (const s of [-1, 1]) f.caja(-0.06 + k * 0.03, y - 0.082 + s * 0.02, -0.14, 0.024, 0.022, 0.012, 0xfffaf0, 0.004);
+	for (const s of [-1, 1]) {
+		f.en(s * 0.13, y + 0.235, 0.01, 0, 0, s * -0.55, () => { f.torno([[0.1, 0], [0.098, 0.03], [0.07, 0.07], [0, 0.088]], 0xf2c94c, 16, true); f.torno([[0.018, 0.08], [0.018, 0.11], [0, 0.114]], METAL, 8); });
+		f.caja(s * 0.12, y - 0.22, 0, 0.05, 0.07, 0.07, METAL, 0.02);
+	}
+	f.caja(0, y + 0.265, 0.01, 0.022, 0.11, 0.022, METAL, 0.006); f.caja(0, y + 0.315, 0.01, 0.075, 0.035, 0.035, OSC, 0.012);
+	f.tubo(0, y, 0.12, 0.14, 0.05, METAL, 12);
+}
+/** Carretilla de raspao que vende lo que haga falta; lo que vende flota encima. */
+export function puesto(): Forma {
+	const f = new Forma(), R = 0xe0473c, C = 0x2fb5c8;
+	f.caja(0, 0.62, 0, 0.92, 0.52, 0.6, C, 0.05); f.caja(0, 0.9, 0, 1, 0.07, 0.68, CREMA, 0.03); f.caja(0, 0.62, -0.31, 0.72, 0.3, 0.02, CREMA, 0.01);
+	f.caja(0, 0.66, -0.325, 0.5, 0.06, 0.02, R, 0.008); f.caja(0, 0.56, -0.325, 0.32, 0.05, 0.02, 0xf2c230, 0.008);
+	for (const s of [-1, 1]) f.en(s * 0.5, 0.27, 0.08, 0, Math.PI / 2, 0, () => { f.tubo(0, 0, -0.035, 0.035, 0.27, OSC, 18); f.tubo(0, 0, -0.045, 0.045, 0.19, 0xf2c230, 14); f.tubo(0, 0, -0.055, 0.055, 0.06, R, 10); });
+	f.caja(0, 0.2, -0.24, 0.08, 0.4, 0.08, OSC, 0.02);
+	f.caja(0.34, 1.45, 0.2, 0.05, 1.15, 0.05, CREMA, 0.01);
+	f.en(0.34, 1.95, 0.2, 0.1, 0, 0.12, () => { for (let k = 0; k < 8; k++) f.en(0, 0, 0, 0, (k / 8) * Math.PI * 2, 0, () => f.en(0, 0.04, -0.34, -0.42, 0, 0, () => f.caja(0, 0, 0, 0.56, 0.03, 0.74, k % 2 ? CREMA : R, 0.01, [1, 1]))); f.bola(0, 0.2, 0, 0.05, 0xf2c230, 1, 1, 8); });
+	for (const [x, c] of [[-0.34, 0xff5c8c], [-0.2, 0x7cc043], [-0.06, 0xffa53c]] as const) f.en(x, 0.93, 0.1, 0, 0, 0, () => f.torno([[0.045, 0], [0.048, 0.17], [0.02, 0.22], [0.018, 0.27], [0, 0.27]], c, 10));
+	return f;
+}
+/** Olla de sancocho y engranaje del taller, para flotar sobre su puesto. */
+export function olla(): Forma { const f = new Forma(); f.torno([[0, 0], [0.16, 0.005], [0.2, 0.05], [0.2, 0.2], [0.215, 0.21], [0.18, 0.215], [0, 0.2]], [METAL, METAL, METAL, METAL, METAL, 0xe8b04a, 0xe8b04a], 18); for (const s of [-1, 1]) f.caja(s * 0.23, 0.15, 0, 0.06, 0.03, 0.1, OSC, 0.01); f.bola(0.06, 0.215, 0.03, 0.045, 0xfff0b0, 0.6, 1, 8); f.bola(-0.07, 0.215, -0.04, 0.04, 0x6aa84a, 0.6, 1, 8); f.bola(-0.02, 0.215, 0.08, 0.035, 0xd8783a, 0.6, 1, 8); return f; }
+export function engranaje(): Forma { const f = new Forma(); f.tubo(0, 0.16, -0.04, 0.04, 0.13, 0xf2c94c, 18); f.tubo(0, 0.16, -0.05, 0.05, 0.055, OSC, 12); for (let k = 0; k < 8; k++) f.en(0, 0.16, 0, 0, 0, (k / 8) * Math.PI * 2, () => f.caja(0, 0.15, 0, 0.06, 0.06, 0.08, 0xf2c94c, 0.012)); return f; }
+
+/** Raspao: cono de papel, hielo de sabores y su leche condensada. Es lo que te da escudo. */
+export function raspao(): Forma {
+	const f = new Forma();
+	f.torno([[0.015, 0], [0.15, 0.3], [0.165, 0.31], [0.13, 0.315]], [0xfff4de, 0xfff4de, 0x3fb8c9, 0x3fb8c9], 12);
+	f.bola(0, 0.35, 0, 0.145, 0x2f8fe0, 1.02, 1, 14); f.bola(-0.05, 0.42, 0.02, 0.1, 0xe8436a, 1, 1, 12); f.bola(0.05, 0.44, -0.02, 0.085, 0xffc83a, 1, 1, 12);
+	f.bola(0, 0.5, 0, 0.055, 0xfffaf0, 0.8, 1, 10);
+	f.en(0.07, 0.46, 0.05, 0.25, 0, -0.35, () => f.tubo(0, 0.09, -0.01, 0.01, 0.016, 0xe0473c, 6));
+	return f;
+}
+
 /** Manga y guante para la primera persona. */
 export function brazoPropio(lado: number): Forma {
 	const f = new Forma();
@@ -133,19 +203,22 @@ export function brazoPropio(lado: number): Forma {
 
 export interface Puntos { boca: [number, number, number]; der: [number, number, number]; izq: [number, number, number]; mira: [number, number, number]; cargador: [number, number, number] }
 export const PUNTOS: Record<TipoArma, Puntos> = {
-	metralleta: { boca: [0, 0.045, -0.56], der: [0, -0.055, 0.03], izq: [0, -0.02, -0.3], mira: [0, 0.142, 0.1], cargador: [0, -0.1, -0.115] },
+	metralleta: { boca: [0, 0.045, -0.56], der: [0, -0.055, 0.03], izq: [0, -0.02, -0.3], mira: [0, 0.142, 0.1], cargador: [0, -0.035, -0.115] },
 	sniper: { boca: [0, 0.05, -0.98], der: [0, -0.05, 0.04], izq: [0, -0.02, -0.36], mira: [0, 0.165, 0.12], cargador: [0, -0.06, -0.13] },
-	bazuca: { boca: [0, 0.06, -0.62], der: [0, -0.1, 0.0], izq: [0, -0.1, -0.27], mira: [-0.13, 0.17, 0.05], cargador: [0, 0.06, 0.5] }
+	bazuca: { boca: [0, 0.06, -0.62], der: [0, -0.1, 0.0], izq: [0, -0.1, -0.27], mira: [-0.13, 0.17, 0.05], cargador: [0, 0.06, 0.5] },
+	rifle: { boca: [0, 0.05, -0.8], der: [0, -0.055, 0.04], izq: [0, -0.015, -0.36], mira: [0, 0.15, 0.08], cargador: [0, -0.028, -0.14] },
+	escopeta: { boca: [0, 0.055, -0.74], der: [0, -0.05, 0.06], izq: [0, -0.02, -0.36], mira: [0, 0.158, 0.1], cargador: [0, -0.02, -0.12] },
+	pistola: { boca: [0, 0.055, -0.27], der: [0, -0.055, 0.03], izq: [-0.012, -0.075, 0.015], mira: [0, 0.113, 0.05], cargador: [0, -0.09, 0.035] }
 };
 // Paleta de las armas: 1 pintura, 2 metal oscuro, 3 acento.
-export const PINTA: Record<TipoArma, [number, number, number]> = { metralleta: [0xf0682c, 0x35333f, 0xffd23f], sniper: [0x1fa39a, 0x33323f, 0xff5c8c], bazuca: [0xd23a2c, 0x3a3540, 0xffcf3a] };
+export const PINTA: Record<TipoArma, [number, number, number]> = { metralleta: [0xf0682c, 0x35333f, 0xffd23f], sniper: [0x1fa39a, 0x33323f, 0xff5c8c], bazuca: [0xd23a2c, 0x3a3540, 0xffcf3a], rifle: [0x3f6fd8, 0x30303c, 0xffc23a], escopeta: [0x9a4fd0, 0x3a3340, 0x5fe0a0], pistola: [0xf2c230, 0x33313c, 0x26bebe] };
 
 export function arma(t: TipoArma): Forma {
 	const f = new Forma(), PI = P(1), OS = P(2), AC = P(3), ME = 0xa9adb8;
 	if (t === 'metralleta') {
 		f.caja(0, 0.035, -0.06, 0.062, 0.1, 0.32, PI, 0.014);
 		f.caja(0, 0.088, -0.07, 0.044, 0.02, 0.36, OS, 0.006);
-		f.caja(0, 0.03, -0.27, 0.07, 0.078, 0.17, OS, 0.018);
+		f.caja(0, 0.03, -0.27, 0.07, 0.078, 0.17, PI, 0.018);
 		for (const s of [-1, 1]) for (let k = 0; k < 4; k++) f.caja(s * 0.034, 0.045, -0.325 + k * 0.034, 0.008, 0.034, 0.018, AC, 0.003);
 		f.tubo(0, 0.045, -0.47, -0.34, 0.017, ME, 10);
 		f.tubo(0, 0.045, -0.56, -0.46, 0.03, OS, 12, 0.03, 0.014, 0x15131a);
@@ -160,9 +233,9 @@ export function arma(t: TipoArma): Forma {
 		f.caja(0, 0.108, 0.04, 0.036, 0.026, 0.024, OS, 0.004);
 		for (const s of [-1, 1]) f.caja(s * 0.016, 0.138, 0.04, 0.005, 0.036, 0.014, OS, 0.002);
 		f.caja(0, 0.155, 0.04, 0.036, 0.006, 0.014, OS, 0.002);
-		f.caja(0.036, 0.05, -0.02, 0.008, 0.03, 0.09, 0x1b1922, 0.003); f.caja(0.036, 0.004, 0.06, 0.006, 0.018, 0.05, AC, 0.003); f.caja(-0.034, 0.03, -0.06, 0.006, 0.026, 0.13, CREMA, 0.002);
+		f.caja(0.036, 0.05, -0.02, 0.008, 0.03, 0.09, 0x1b1922, 0.003); f.caja(0.036, 0.004, 0.06, 0.006, 0.018, 0.05, AC, 0.003); 
 	} else if (t === 'sniper') {
-		f.caja(0, 0.03, -0.08, 0.056, 0.085, 0.36, OS, 0.014);
+		f.caja(0, 0.03, -0.08, 0.056, 0.085, 0.36, PI, 0.014);
 		f.caja(0, 0.008, -0.33, 0.062, 0.062, 0.34, PI, 0.02, [0.85, 1]);
 		f.caja(0, 0.0, 0.2, 0.052, 0.11, 0.28, PI, 0.022, [0.9, 0.95]);
 		f.caja(0, 0.0, 0.345, 0.056, 0.135, 0.03, OS, 0.012);
@@ -181,8 +254,45 @@ export function arma(t: TipoArma): Forma {
 		for (const z of [-0.09, 0.05]) f.caja(0, 0.095, z, 0.032, 0.05, 0.026, OS, 0.006);
 		// Cerrojo.
 		f.en(0.03, 0.05, 0.06, 0, 0, -0.5, () => { f.caja(0.035, 0, 0, 0.06, 0.014, 0.014, ME, 0.005); f.bola(0.07, 0, 0, 0.017, AC, 1, 1, 10); });
-		for (const s of [-1, 1]) f.caja(s * 0.034, 0.012, -0.34, 0.006, 0.016, 0.2, CREMA, 0.002);
 		f.caja(0, -0.04, -0.13, 0.036, 0.07, 0.1, OS, 0.012);
+	} else if (t === 'rifle') {
+		// Rifle de marca: cuerpo recto, guardamano con ranuras y mira de punto.
+		f.caja(0, 0.035, -0.09, 0.06, 0.095, 0.34, PI, 0.014);
+		f.caja(0, 0.045, -0.4, 0.062, 0.07, 0.3, PI, 0.016);
+		for (const s of [-1, 1]) for (let k = 0; k < 5; k++) f.caja(s * 0.031, 0.045, -0.5 + k * 0.05, 0.006, 0.022, 0.03, AC, 0.003);
+		f.tubo(0, 0.05, -0.74, -0.54, 0.015, ME, 10);
+		f.tubo(0, 0.05, -0.8, -0.72, 0.024, OS, 10, 0.024, 0.01, 0x15131a);
+		f.caja(0, 0.1, -0.52, 0.012, 0.05, 0.02, OS, 0.003);
+		f.caja(0, -0.055, 0.055, 0.04, 0.13, 0.056, OS, 0.014, [1, 1.05], -0.014);
+		f.caja(0, -0.034, -0.01, 0.014, 0.012, 0.085, OS, 0.004);
+		f.caja(0, 0.045, 0.13, 0.036, 0.036, 0.14, OS, 0.01); f.caja(0, 0.015, 0.25, 0.048, 0.12, 0.13, PI, 0.02, [0.9, 0.9]); f.caja(0, 0.012, 0.318, 0.052, 0.13, 0.02, OS, 0.008);
+		f.caja(0, 0.09, -0.1, 0.03, 0.016, 0.3, OS, 0.004);
+		// Mira de punto: un marco y su punto encendido.
+		f.caja(0, 0.106, -0.05, 0.036, 0.02, 0.07, OS, 0.006);
+		for (const s of [-1, 1]) f.caja(s * 0.027, 0.148, -0.05, 0.007, 0.07, 0.03, OS, 0.002);
+		f.caja(0, 0.182, -0.05, 0.06, 0.007, 0.03, OS, 0.002);
+		f.luce(1, () => f.bola(0, 0.15, -0.05, 0.0035, 0xff5040, 1, 1, 8));
+		f.caja(0.033, 0.05, -0.03, 0.008, 0.03, 0.08, 0x1b1922, 0.003);
+	} else if (t === 'escopeta') {
+		// Dos cañones cortos y guardamano de madera pintada.
+		for (const s of [-1, 1]) { f.tubo(s * 0.022, 0.06, -0.72, -0.12, 0.021, ME, 12, 0.021, 0.014, 0x15131a); f.tubo(s * 0.022, 0.06, -0.74, -0.7, 0.026, OS, 12, 0.026, 0.015, 0x15131a); }
+		f.caja(0, 0.05, -0.02, 0.074, 0.1, 0.24, PI, 0.018);
+		f.caja(0, 0.005, -0.36, 0.072, 0.058, 0.22, PI, 0.022, [0.9, 1]);
+		for (let k = 0; k < 5; k++) f.caja(0, 0.003, -0.44 + k * 0.04, 0.076, 0.05, 0.01, P(1, 0.78), 0.004);
+		f.en(0, 0.02, 0.1, -0.28, 0, 0, () => { f.caja(0, 0, 0.12, 0.05, 0.075, 0.26, PI, 0.022, [0.85, 1]); f.caja(0, -0.012, 0.255, 0.054, 0.115, 0.03, OS, 0.012); });
+		f.caja(0, -0.03, 0.02, 0.014, 0.012, 0.085, OS, 0.004);
+		f.caja(0, 0.1, -0.05, 0.012, 0.01, 0.2, OS, 0.003); f.luce(1, () => f.bola(0, 0.096, -0.7, 0.007, 0xffe27a, 1, 1, 8));
+	} else if (t === 'pistola') {
+		f.caja(0, 0.055, -0.1, 0.046, 0.058, 0.27, PI, 0.012);
+		f.caja(0, 0.018, -0.085, 0.04, 0.03, 0.23, OS, 0.008);
+		f.tubo(0, 0.055, -0.27, -0.22, 0.014, OS, 10, 0.014, 0.008, 0x15131a);
+		for (const s of [-1, 1]) for (let k = 0; k < 4; k++) f.caja(s * 0.0235, 0.055, -0.0 - k * 0.013, 0.004, 0.044, 0.005, P(1, 0.7), 0.001);
+		f.caja(0.0235, 0.066, -0.11, 0.004, 0.018, 0.06, 0x1b1922, 0.001);
+		f.caja(0, -0.05, 0.022, 0.04, 0.13, 0.062, OS, 0.014, [1, 1.05], -0.016);
+		for (const s of [-1, 1]) f.caja(s * 0.0205, -0.05, 0.022, 0.004, 0.08, 0.036, AC, 0.004);
+		f.caja(0, -0.022, -0.05, 0.012, 0.01, 0.06, OS, 0.003); f.caja(0, 0.0, -0.078, 0.012, 0.04, 0.01, OS, 0.003);
+		f.caja(0, 0.09, -0.215, 0.008, 0.014, 0.012, OS, 0.002); f.luce(1, () => f.bola(0, 0.097, -0.209, 0.0035, 0x7affd0, 1, 1, 6));
+		for (const s of [-1, 1]) f.caja(s * 0.011, 0.091, 0.022, 0.007, 0.016, 0.012, OS, 0.002);
 	} else {
 		f.tubo(0, 0.06, -0.5, 0.42, 0.078, PI, 18);
 		f.tubo(0, 0.06, -0.62, -0.48, 0.106, OS, 18, 0.084, 0.08, 0x18141c);
@@ -209,6 +319,9 @@ export function cargador(t: TipoArma): Forma {
 	const f = new Forma();
 	if (t === 'metralleta') { f.caja(0, -0.05, 0, 0.04, 0.14, 0.064, P(2), 0.01, [1, 1], 0.012); f.caja(0, -0.135, -0.018, 0.044, 0.05, 0.068, P(3), 0.012, [1, 1], 0.01); f.caja(0, 0.026, 0.012, 0.018, 0.02, 0.04, 0xe8b64a, 0.004); }
 	else if (t === 'sniper') { f.caja(0, -0.04, 0, 0.034, 0.08, 0.09, P(2), 0.01); f.caja(0, -0.085, 0, 0.038, 0.02, 0.094, P(3), 0.006); }
+	else if (t === 'rifle') { f.caja(0, -0.05, 0, 0.034, 0.13, 0.07, P(2), 0.01, [1, 1], 0.01); f.caja(0, -0.125, -0.012, 0.038, 0.03, 0.074, P(3), 0.01, [1, 1], 0.004); }
+	else if (t === 'escopeta') for (const s of [-1, 1]) { f.tubo(s * 0.02, 0, -0.045, 0.02, 0.015, 0xd8412f, 10); f.tubo(s * 0.02, 0, 0.015, 0.03, 0.0165, 0xe8b64a, 10); }
+	else if (t === 'pistola') { f.caja(0, -0.01, 0, 0.026, 0.1, 0.044, P(2, 0.8), 0.006, [1, 1], -0.012); f.caja(0, -0.064, 0.007, 0.038, 0.014, 0.06, P(3), 0.005); }
 	else cohete(f);
 	return f;
 }
@@ -218,6 +331,35 @@ export function cohete(f = new Forma()): Forma {
 	f.tubo(0, 0, 0.02, 0.05, 0.053, P(1), 14);
 	f.tubo(0, 0, 0.15, 0.19, 0.036, 0x3a3540, 12, 0.046);
 	for (let k = 0; k < 4; k++) f.en(0, 0, 0.12, 0, 0, (k * Math.PI) / 2 + 0.78, () => f.caja(0.07, 0, 0, 0.055, 0.01, 0.09, P(1), 0.003, [1, 1]));
+	return f;
+}
+
+export function granada(): Forma {
+	const f = new Forma();
+	f.bola(0, 0, 0, 0.085, 0x3f8f5a, 1.12, 1, 12);
+	f.torno([[0.088, -0.012], [0.094, 0], [0.088, 0.012]], 0xffcf3a, 14);
+	f.tubo(0, 0, -0.02, 0.02, 0.02, OSC, 8);
+	f.torno([[0.036, 0.085], [0.036, 0.12], [0, 0.125]], 0x3a3540, 10);
+	f.caja(0.03, 0.09, 0, 0.02, 0.1, 0.028, 0xc9d0d8, 0.006);
+	f.luce(1, () => f.bola(0, 0.128, 0, 0.014, 0xff5a40, 1, 1, 6));
+	return f;
+}
+/** Bandera con asta; la tela lleva el color del equipo (paleta 1). El hueso 1 es la punta de la tela. */
+export function bandera(): Forma {
+	const f = new Forma();
+	f.torno([[0.2, 0], [0.2, 0.05], [0.05, 0.09], [0.026, 0.12], [0.024, 2.3], [0, 2.31]], 0xd9d2c4, 12);
+	f.bola(0, 2.34, 0, 0.055, 0xf2c230, 1, 1, 10);
+	for (let k = 0; k < 6; k++) { const o = Math.sin(k * 1.05) * 0.05; f.en(0.09 + k * 0.16, 1.92 + Math.sin(k * 0.8) * 0.02, o, 0, Math.cos(k * 1.05) * -0.3, 0, () => { f.caja(0, 0, 0, 0.17, 0.62 - k * 0.012, 0.022, P(1), 0.006); if (k > 0 && k < 5) f.caja(0, 0, 0, 0.172, 0.16, 0.028, CREMA, 0.004); }); }
+	return f;
+}
+/** La bola: una sandía con cara de pocos amigos, porque sí. */
+export function bola(): Forma {
+	const f = new Forma(), V = [0x2f8a4a, 0x8fd06a], r = 0.26;
+	for (let k = 0; k < 12; k++) f.en(0, 0, 0, 0, (k / 12) * Math.PI * 2, 0, () => { const n = 8; for (let q = 0; q < n; q++) { const a = -Math.PI / 2 + (q / n) * Math.PI, b = a + Math.PI / n; f.i.push(...((s) => [s, s + 1, s + 2, s, s + 2, s + 3])(f.v.length / 12)); for (const [u, w] of [[a, 0], [a, 1], [b, 1], [b, 0]]) { const g = (w * Math.PI * 2) / 12, x = Math.cos(u) * Math.cos(g), y = Math.sin(u), z = Math.cos(u) * Math.sin(g); f.vert(x * r, y * r * 0.94, z * r, x, y, z, V[k % 2]); } } });
+	for (const s of [-1, 1]) { f.bola(s * 0.09, 0.05, -0.225, 0.055, 0xfffaf0, 1.1, 0.5, 10); f.bola(s * 0.08, 0.045, -0.25, 0.027, OSC, 1.1, 0.5, 8); f.en(s * 0.09, 0.115, -0.225, 0, 0, s * -0.4, () => f.caja(0, 0, 0, 0.12, 0.022, 0.04, OSC, 0.006)); }
+	f.caja(0, -0.07, -0.245, 0.14, 0.03, 0.03, OSC, 0.01);
+	for (const s of [-1, 0, 1]) f.caja(s * 0.04, -0.066, -0.256, 0.022, 0.02, 0.016, CREMA, 0.003);
+	f.en(0, 0.24, 0, 0.3, 0, 0.2, () => f.torno([[0.022, 0], [0.014, 0.1], [0, 0.11]], 0x6b4a2a, 8));
 	return f;
 }
 

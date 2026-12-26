@@ -1,6 +1,6 @@
 // El mapa son bloques rectos y rampas. Con lo mismo se choca, se disparan rayos, caminan los bots y se
 // arma lo que se ve. X y Z son el piso, Y es hacia arriba, todo en metros.
-export type Material = 'asfalto' | 'concreto' | 'contenedor' | 'puerta' | 'metal' | 'madera' | 'bus' | 'lamina' | 'techo' | 'amarillo' | 'agua' | 'liso' | 'invisible' | 'pasto' | 'arena' | 'ladrillo';
+export type Material = 'asfalto' | 'concreto' | 'contenedor' | 'puerta' | 'metal' | 'madera' | 'bus' | 'lamina' | 'techo' | 'amarillo' | 'agua' | 'liso' | 'invisible' | 'pasto' | 'arena' | 'ladrillo' | 'adoquin' | 'casa' | 'estuco' | 'teja' | 'tela' | 'piedra' | 'tronco' | 'rio' | 'hoja' | 'penca';
 
 export interface Bloque {
 	x0: number; y0: number; z0: number;
@@ -13,7 +13,7 @@ export interface Bloque {
 	/** Largo del dibujo de la textura: 0 repite por metro, 1 la estira a la cara completa. */
 	entera?: boolean;
 }
-export interface Punto { x: number; y: number; z: number; giro?: number; equipo?: number }
+export interface Punto { x: number; y: number; z: number; giro?: number; equipo?: number; /** Lo que vende, si es un puesto. */ vende?: string }
 export interface Trampolin { x: number; y: number; z: number; r: number; vx: number; vy: number; vz: number }
 export interface DatosMapa {
 	id: string;
@@ -29,6 +29,9 @@ export interface DatosMapa {
 	lugares: Record<string, Punto[]>;
 	/** Hacia dónde está el sol. */
 	sol: [number, number, number];
+	/** Mapas grandes: detalle de la luz por metro y metros de la red por donde caminan los bots. */
+	luz?: number;
+	paso?: number;
 }
 
 /** Lo que tocó un rayo. Se reutiliza el mismo objeto: copiar lo que haga falta. */

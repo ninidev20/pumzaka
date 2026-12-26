@@ -1,0 +1,9 @@
+[Unit]
+Description=Copia de seguridad de Pumzaka cada seis horas
+
+[Timer]
+OnCalendar=*-*-* 00/6:15:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

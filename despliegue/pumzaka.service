@@ -1,0 +1,23 @@
+[Unit]
+Description=Pumzaka
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=pumzaka
+WorkingDirectory=/opt/pumzaka
+EnvironmentFile=/etc/pumzaka.env
+ExecStart=/usr/local/bin/bun servidor/index.ts
+Restart=always
+RestartSec=2
+TimeoutStopSec=10
+StateDirectory=pumzaka
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/pumzaka
+MemoryMax=1500M
+
+[Install]
+WantedBy=multi-user.target

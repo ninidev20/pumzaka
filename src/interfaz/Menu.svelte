@@ -1,18 +1,33 @@
 <script lang="ts">
 	import type { Juego } from '../juego/juego.svelte';
 	import Ajustes from './Ajustes.svelte';
+	import { NOMBRE_MAPA } from '../nucleo/mapas';
+	import { MODOS } from '../nucleo/reglas';
+	import { GENTE } from '../nucleo/galas';
+	import { abierta } from '../nucleo/progreso';
+	import Armario from './Armario.svelte';
+	import Cuenta from './Cuenta.svelte';
+	import Tienda from './Tienda.svelte';
+	import Ligas from './Ligas.svelte';
+	import Placa from './Placa.svelte';
+	import { nombreRango } from '../nucleo/ligas';
+	import Escoger from './Escoger.svelte';
 	import Logo from './Logo.svelte';
 	let { j }: { j: Juego } = $props();
-	let abierto = $state(false);
-	const cambia = (d: number) => { j.ajustes.aspecto = (j.ajustes.aspecto + d + 8) % 8; j.aplicar(); };
+	let abierto = $state(false), escoge = $state(false), perfil = $state<'' | 'nivel' | 'cuenta'>(''), ligas = $state(false);
+	const r = $derived(j.perfil.ligas?.[j.aparato === 'tactil' ? 'dedos' : 'mouse'].rango);
+	const n = $derived(j.perfil.nivel), mios = $derived(GENTE.filter((a) => abierta(n.nivel, 'gente', a)));
+	const cambia = (d: number) => { j.ajustes.aspecto = mios[(mios.indexOf(j.ajustes.aspecto) + d + mios.length) % mios.length]; j.aplicar(); };
 	const niveles = [['suave', 'Suave'], ['normal', 'Normal'], ['bravo', 'Bravo']] as const;
 </script>
 
+{#if j.verTienda}<Tienda {j} cuenta={() => (perfil = 'cuenta')} />{:else if j.armario}<Armario {j} />{:else}
 <main>
-	<div class="titulo"><Logo /><p>El Patio · todos contra todos</p></div>
+	<div class="titulo"><Logo />{#if j.invitado}<p>Te invitaron a una partida</p>{:else}<button class="cual" onclick={() => (escoge = true)}><b>{MODOS[j.ajustes.modo].nombre}</b> <span>{j.hayServidor ? 'Modo y armas' : (NOMBRE_MAPA[j.ajustes.mapa] ?? 'Mapa al azar')}</span></button>{/if}<div class="par"><button class="cual tuyo" aria-label="Tu nivel: {n.nivel}" onclick={() => (perfil = 'nivel')}><b>Nivel {n.nivel}</b><i><u style:width="{(n.lleva / n.pide) * 100}%"></u></i></button>{#if j.hayServidor && j.perfil.hayCuentas && !j.invitado}<button id="ligas" class="cual tuyo" onclick={() => (ligas = true)}>{#if r && !r.falta}<Placa {r} lado={22} /><b>{nombreRango(r)}</b>{:else}<b>Ligas</b>{/if}</button>{/if}{#if (j.perfil.tienda || j.escaparate) && !j.invitado}<button id="tienda" class="cual tuyo" onclick={() => j.abrirTienda()}><b>Tienda</b></button>{/if}</div></div>
 	<div class="quien">
 		<button aria-label="Personaje anterior" onclick={() => cambia(-1)}>‹</button>
 		<button class="baila" onclick={() => j.saludar()}>Bailar</button>
+		<button class="baila ropa" onclick={() => (j.armario = 'personaje')}>Armario</button>
 		<button aria-label="Personaje siguiente" onclick={() => cambia(1)}>›</button>
 	</div>
 	<div class="mando">
@@ -22,23 +37,41 @@
 				{#each niveles as [v, n]}<button role="radio" aria-checked={j.ajustes.dificultad === v} onclick={() => { j.ajustes.dificultad = v; j.aplicar(); }}>{n}</button>{/each}
 			</div>
 		</div>
+		{#if j.nota}<p class="nota" role="status">{j.nota}</p>{/if}
 		<div class="fila">
-			<button id="jugar" class="boton jugar" disabled={j.pantalla === 'cargando'} onclick={() => j.jugar()}>Jugar</button>
+			{#if j.hayServidor}<button id="jugar" class="boton jugar" disabled={j.pantalla === 'cargando'} onclick={() => j.entrarEnLinea(j.invitado ? { sala: j.invitado } : {})}>{j.invitado ? 'Entrar' : 'Jugar'}</button>
+			{:else}<button id="jugar" class="boton jugar" disabled={j.pantalla === 'cargando'} onclick={() => j.jugar()}>Jugar</button>{/if}
 			<button class="boton otro" onclick={() => (abierto = true)}>Ajustes</button>
 		</div>
+		{#if j.hayServidor}<div class="otras">
+			<button class="boton otro" onclick={() => j.jugar()}>Contra bots</button>
+			<button class="boton otro" onclick={() => j.entrarEnLinea({ crear: true })}>Con amigos</button>
+		</div>{/if}
 	</div>
 </main>
+{/if}
+{#if escoge}<Escoger {j} cierra={() => (escoge = false)} />{/if}
+{#if perfil}<Cuenta {j} abre={perfil} cierra={() => (perfil = '')} />{/if}
+{#if ligas}<Ligas {j} cierra={() => (ligas = false)} cuenta={() => { ligas = false; perfil = 'cuenta'; }} />{/if}
 {#if abierto}<Ajustes {j} cierra={() => (abierto = false)} />{/if}
 
 <style>
 	main { position: fixed; inset: 0; padding: var(--arriba) var(--orillad) var(--abajo) var(--orilla); pointer-events: none; display: grid; grid-template: auto 1fr auto auto / 100%; }
 	main > * { pointer-events: auto; }
 	.titulo { padding-top: 14px; pointer-events: none; }
-	p { margin: 16px 0 0 4px; font-size: 19px; font-weight: 700; width: fit-content; background: var(--tinta); padding: 3px 12px 4px; border-radius: 6px; transform: rotate(-3deg); }
+	.nota { margin: 0; width: auto; transform: none; background: #a8221c; font-size: 16px; }
+	.otras { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .otras .boton { font-size: 14px; padding: 10px 4px 8px; min-height: 42px; }
+	.cual { pointer-events: auto; display: block; margin: 14px 0 0 4px; border: 3px solid var(--tinta); border-radius: 10px; background: var(--tinta); color: var(--crema); padding: 7px 14px 8px; min-height: 46px; text-align: left; transform: rotate(-2deg); font-size: 18px; }
+	.cual b { color: var(--amarillo); } .cual span { margin-left: 8px; border-bottom: 2px solid var(--turquesa); } .cual:hover { background: #3a3148; }
+	.par { display: flex; flex-wrap: wrap; gap: 0 8px; } @media (max-width: 400px) { .par i { display: none; } }
+	.tuyo { display: flex; align-items: center; gap: 10px; margin-top: 8px; transform: rotate(-1deg); } .tuyo i { width: 74px; height: 10px; border-radius: 5px; background: #57496b; overflow: hidden; } .tuyo u { display: block; height: 100%; background: var(--turquesa); }
+	.titulo p { margin: 16px 0 0 4px; font-size: 19px; font-weight: 700; width: fit-content; background: var(--tinta); padding: 3px 12px 4px; border-radius: 6px; transform: rotate(-3deg); }
 	.quien { grid-area: 3 / 1; display: flex; gap: 8px; align-items: center; justify-content: center; pointer-events: none; margin-bottom: 16px; }
 	.quien > * { pointer-events: auto; }
 	.quien button { width: 48px; height: 48px; border-radius: 50%; border: 3px solid var(--tinta); background: var(--crema); color: var(--tinta); font: 400 26px/1 var(--letrero); padding: 0 0 4px; }
 	.quien .baila { width: auto; border-radius: 24px; padding: 0 18px; font-size: 15px; background: var(--rosa); color: var(--tinta); }
+	.quien .ropa { background: var(--amarillo); }
+	@media (max-width: 340px) { .quien { gap: 5px; } .quien .baila { padding: 0 11px; font-size: 14px; } }
 	.mando { grid-area: 4 / 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 	.fila .otro { padding-left: 6px; padding-right: 6px; }
 	.fila { display: grid; grid-template-columns: minmax(0, 1fr) 122px; gap: 10px; }
@@ -59,8 +92,8 @@
 	}
 	@media (max-height: 430px) and (min-aspect-ratio: 1/1) {
 		main { grid-template: auto 1fr auto / minmax(0, 1.2fr) minmax(0, 1fr); }
-		.titulo { padding-top: 2px; } p { margin-top: 8px; font-size: 16px; }
-		.mando { grid-area: 3 / 1; gap: 8px; } .quien { grid-area: 3 / 2; margin: 0; align-self: end; }
+		.titulo { padding-top: 2px; } .titulo p, .cual { margin-top: 6px; font-size: 16px; }
+		.mando { grid-area: 3 / 1; gap: 8px; } .quien { grid-area: 3 / 2; margin: 0 0 0 10px; align-self: end; gap: 5px; } .quien .baila { padding: 0 11px; font-size: 14px; }
 		.jugar { min-height: 54px; font-size: 25px; }
 	}
 </style>

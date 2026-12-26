@@ -1,0 +1,38 @@
+// Último en pie en el juego compilado, sin navegador: caer, recoger, cambiar, mojarse, quedar fuera, mirar y otra. `bun run humo:ultimo`.
+import assert from 'node:assert/strict';
+import { abrir } from '../herramientas/mesa';
+
+const m = await abrir(480, 270), j = m.j;
+const paso = (n: string) => console.log('✓', n);
+await m.pasar(0.5);
+j.ajustes.modo = 'ultimo'; j.jugar(); await m.pasar(0.5);
+let yo = j.yo, u = j.p.ultimo;
+assert.equal(j.p.jugadores.length, 24); assert.equal(j.hud.grupo, 1); assert.ok(j.hud.aire && j.hud.cae); assert.ok(j.mapita, 'hay mapita');
+assert.match(m.texto(), /24.*en pie/); assert.match(m.texto(), /paraguas/);
+m.tecla('Space'); await m.pasar(0.4); assert.ok(yo.planea, 'el paraguas abre'); m.tecla('Space', false);
+j.bots.splice(0);
+u.botin.forEach((q: { hay: boolean }) => (q.hay = false));
+const lejos = () => { for (const q of j.p.jugadores) if (q !== yo && q.vivo) Object.assign(q, { x: 60, z: 30, y: 3, vy: 0, vx: 0, vz: 0, vida: 100 }); };
+Object.assign(yo, { x: 0, z: 0, y: j.p.mundo.piso(0, 30, 0) + 0.05, vx: 0, vy: 0, vz: 0 }); await m.pasar(0.3);
+const pon = (que: string, arma = 'rifle') => { const q = u.botin.find((o: { hay: boolean }) => !o.hay); Object.assign(q, { que, arma, hay: true, x: yo.x, y: yo.y, z: yo.z }); return q; };
+pon('arma', 'rifle'); await m.pasar(0.2); assert.deepEqual([...j.hud.armas], ['pistola', 'rifle']);
+pon('escudo'); await m.pasar(0.2); assert.equal(j.hud.escudo, 100); assert.match(m.texto(), /Raspao/);
+pon('arma', 'escopeta'); await m.pasar(0.2); pon('arma', 'bazuca'); await m.pasar(0.2);
+assert.equal(j.hud.cambia, 'Bazuca'); m.tecla('KeyF'); m.tecla('KeyF', false); await m.pasar(0.2); assert.ok(yo.armas.includes('bazuca'), 'cambias con F'); assert.equal(yo.armas.length, 3);
+paso('caes con paraguas, recoges, te pones escudo y cambias de arma');
+Object.assign(u, { x: 60, z: 30, r: 20, dx: 60, dz: 30, dr: 20, mx: 60, mz: 30, mr: 20 });
+await m.pasar(1.3, lejos); assert.ok(j.hud.mojado); assert.ok(yo.vida < 100 && yo.escudo === 100); assert.match(m.texto(), /Te mojas/);
+yo.vida = 1; await m.pasar(1.2, lejos); assert.ok(!yo.vivo); assert.equal(j.hud.lugar, 24); assert.match(m.texto(), /Quedaste de 24.º/);
+await m.pasar(3.2, lejos); assert.ok(j.hud.viendo, 'ves a alguien'); const antes = j.viendo; m.clic(0); await m.pasar(0.15, lejos); m.clic(0, false); await m.pasar(0.1, lejos); assert.notEqual(j.viendo, antes, 'pasas a otra persona');
+paso('la lluvia te saca, ves tu lugar y miras a los demás');
+m.tecla('KeyF'); m.tecla('KeyF', false); await m.pasar(0.4); assert.ok(j.yo.vivo && j.yo !== yo); assert.equal(j.hud.lugar, 0);
+yo = j.yo; u = j.p.ultimo; j.bots.splice(0);
+j.p.jugadores.forEach((q: { id: number; vida: number; lugar: number; vivo: boolean }) => { if (q !== yo) Object.assign(q, { vivo: false, lugar: q.id, vuelve: 9999 }); });
+await m.pasar(1); assert.equal(j.pantalla, 'fin'); assert.match(m.texto(), /¡Ganaste!/);
+await m.pasar(1); j.salir(); await m.pasar(0.3); assert.equal(j.pantalla, 'menu');
+paso('F busca otra; ganas si quedas de pie');
+j.ajustes.modo = 'duos'; j.jugar(); await m.pasar(0.5); assert.equal(j.marcas.filter((q: { tipo: string }) => q.tipo === 'aliado').length <= 1, true); assert.equal(j.mapita.amigos.length, 1); assert.match(m.texto(), /12.*parejas/);
+paso('en pareja ves a tu compañero en el mapita');
+assert.deepEqual(m.errores, []);
+assert.equal(m.gl.getError(), 0);
+process.exit(0);

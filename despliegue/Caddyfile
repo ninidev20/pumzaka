@@ -1,0 +1,4 @@
+# Cambia el dominio. Caddy saca y renueva el certificado solo.
+juego.ejemplo.com {
+	reverse_proxy localhost:8787
+}

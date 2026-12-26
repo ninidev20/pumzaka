@@ -34,6 +34,14 @@ export class Forma {
 		return this.v.length / 12 - 1;
 	}
 
+	/** Caja de cantos vivos: la cuarta parte de triángulos, para barrotes, listones y banderas. */
+	tabla(x: number, y: number, z: number, w: number, h: number, d: number, c: Color, afina = 1) {
+		for (const [n, u, v] of [[[1, 0, 0], [0, 0, -1], [0, 1, 0]], [[-1, 0, 0], [0, 0, 1], [0, 1, 0]], [[0, 0, 1], [1, 0, 0], [0, 1, 0]], [[0, 0, -1], [-1, 0, 0], [0, 1, 0]], [[0, 1, 0], [1, 0, 0], [0, 0, -1]], [[0, -1, 0], [1, 0, 0], [0, 0, 1]]]) {
+			const i = this.v.length / 12;
+			for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const px = n[0] + u[0] * a + v[0] * b, py = n[1] + u[1] * a + v[1] * b, pz = n[2] + u[2] * a + v[2] * b; this.vert(x + (px * w * (py > 0 ? afina : 1)) / 2, y + (py * h) / 2, z + (pz * d) / 2, n[0], n[1], n[2], c); }
+			this.i.push(i, i + 1, i + 2, i, i + 2, i + 3);
+		}
+	}
 	/** Caja con cantos redondeados. `afina` encoge la tapa de arriba en x y z; `corre` la desplaza en z. */
 	caja(x: number, y: number, z: number, w: number, h: number, d: number, c: Color, bisel = 0.02, afina: [number, number] = [1, 1], corre = 0) {
 		const b = Math.min(bisel, w * 0.49, h * 0.49, d * 0.49), id: number[][][] = [];

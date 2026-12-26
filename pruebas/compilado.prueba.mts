@@ -49,7 +49,37 @@ await m.pasar(0.5);
 assert.equal(j.pantalla, 'jugando');
 paso('pausa, termina y deja echar otra');
 
-assert.equal(m.gl.getError(), 0);
+// Zombis: sale la horda, se compra con F, te tumban y se acaba.
+j.salir(); j.ajustes.modo = 'zombis'; j.ajustes.mapa = 'casco'; j.ajustes.compas = 1; j.jugar();
+await m.pasar(0.5);
+const p = j.p, z0 = j.yo, puesto = p.mundo.datos.lugares.puestos.find((q: { vende: string }) => q.vende === 'rifle');
+assert.equal(p.jugadores.filter((q: { zombi: number }) => !q.zombi).length, 2);
+for (const q of p.jugadores) if (!q.zombi && q !== z0) q.protegido = 999;
+const sano = () => { z0.vida = 100; z0.protegido = 1; };
+await m.pasar(12, sano);
+assert.ok(p.horda.oleada === 1 && p.jugadores.some((q: { zombi: number; vivo: boolean }) => q.zombi && q.vivo), 'sale la primera oleada');
+z0.puntos = 5000;
+const quieto = () => { sano(); Object.assign(z0, { x: puesto.x, y: puesto.y, z: puesto.z, vx: 0, vz: 0 }); };
+await m.pasar(0.3, quieto);
+assert.match(m.texto(), /comprar por/);
+m.tecla('KeyF'); await m.pasar(0.1, quieto); m.tecla('KeyF', false); await m.pasar(0.2, quieto);
+assert.ok(z0.armas.includes('rifle') && z0.puntos < 5000, 'F compra el rifle');
+paso('zombis: sale la oleada y se compra en el puesto');
+p.horda.oleada = 4; p.horda.porSalir = 0; p.horda.descanso = 0.1;
+for (const q of p.jugadores) if (q.zombi) q.vivo = false;
+let jefe = false;
+await m.pasar(25, () => { sano(); jefe ||= p.jugadores.some((q: { zombi: number; vivo: boolean }) => q.zombi === 4 && q.vivo); });
+assert.ok(jefe, 'sale Don Lunes');
+for (const q of p.jugadores) if (!q.zombi) q.protegido = 0;
+for (let i = 0; i < 30 && !p.fin; i++) await m.pasar(5, () => { if (!p.fin) for (const q of p.jugadores) if (!q.zombi) q.vida = Math.min(q.vida, 4); });
+await m.pasar(1);
+assert.ok(p.puntos[1] > 0);
+assert.equal(j.pantalla, 'fin');
+assert.match(m.texto(), /Oleada/);
+assert.ok(j.podio.length === 2 && j.podio.every((q: { zombi: number }) => !q.zombi), 'en el podio baila la gente, no los zombis');
+paso('zombis: sale el jefe, te tumban y la partida se acaba');
+
 assert.deepEqual(m.errores, []);
+assert.equal(m.gl.getError(), 0);
 paso('sin errores de WebGL ni promesas rotas');
 process.exit(0);

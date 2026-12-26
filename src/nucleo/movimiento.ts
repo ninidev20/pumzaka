@@ -17,6 +17,8 @@ export interface Cuerpo {
 	pideSalto: number;
 	teniaSalto: boolean;
 	teniaAgacha: boolean;
+	/** Con el paraguas abierto: se abre solo si mantienes saltar en una caída larga. */
+	planea: boolean;
 }
 export interface Pasos {
 	/** Lados y adelante, de -1 a 1. */
@@ -25,7 +27,7 @@ export interface Pasos {
 	saltar: boolean;
 	agachar: boolean;
 }
-export const cuerpoNuevo = (): Cuerpo => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, suelo: true, alto: CUERPO.alto, barre: 0, descanso: 0, coyote: 0, pideSalto: 0, teniaSalto: false, teniaAgacha: false });
+export const cuerpoNuevo = (): Cuerpo => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, suelo: true, alto: CUERPO.alto, barre: 0, descanso: 0, coyote: 0, pideSalto: 0, teniaSalto: false, teniaAgacha: false, planea: false });
 
 /** Lo que pasó en el paso, para sonar y dibujar. */
 export const HECHO = { salto: false, caida: 0, barrida: false, trampolin: false };
@@ -74,7 +76,7 @@ export function mover(m: Mundo, c: Cuerpo, e: Pasos, paso: number, dt = DT) {
 			c.vz *= f;
 			acelerar(c, dx, dz, (bajo ? MARCHA.agacha : MARCHA.corre) * paso * Math.min(1, l), MARCHA.acelera * dt);
 		}
-	} else acelerar(c, dx, dz, MARCHA.corre * paso * Math.min(1, l), MARCHA.aire * dt);
+	} else acelerar(c, dx, dz, (c.planea ? 10.5 : MARCHA.corre * paso) * Math.min(1, l), (c.planea ? 15 : MARCHA.aire) * dt);
 
 	c.coyote = c.suelo ? 0 : c.coyote + dt;
 	if (c.pideSalto > 0 && (c.suelo || (c.coyote < 0.1 && c.vy <= 0))) {
@@ -87,6 +89,8 @@ export function mover(m: Mundo, c: Cuerpo, e: Pasos, paso: number, dt = DT) {
 	}
 	const pegado = c.suelo;
 	c.vy = Math.max(-MARCHA.tope, c.vy - MARCHA.gravedad * dt);
+	c.planea = !c.suelo && e.saltar && (c.planea || c.vy < -11);
+	if (c.planea) { c.vy += (-5.4 - c.vy) * Math.min(1, dt * 9); if (rapidez > 11) { c.vx *= 1 - dt * 1.5; c.vz *= 1 - dt * 1.5; } }
 	const caia = c.vy;
 
 	eje(m, c, c.vx * dt, 0);
@@ -112,6 +116,7 @@ export function mover(m: Mundo, c: Cuerpo, e: Pasos, paso: number, dt = DT) {
 		}
 		if (antes - h <= CUERPO.escalon) { c.y = h; c.vy = 0; c.suelo = true; }
 	}
+	if (c.suelo) c.planea = false;
 	if (c.suelo && !pegado) HECHO.caida = -caia;
 	for (const t of m.datos.trampolines) if (c.suelo && Math.abs(c.y - t.y) < 0.5 && Math.hypot(c.x - t.x, c.z - t.z) < t.r) {
 		c.vx = t.vx; c.vy = t.vy; c.vz = t.vz;
@@ -133,7 +138,7 @@ function acelerar(c: Cuerpo, dx: number, dz: number, tope: number, cuanto: numbe
 
 function eje(m: Mundo, c: Cuerpo, d: number, cual: 0 | 1) {
 	if (d === 0) return;
-	const R = CUERPO.radio;
+	const R = CUERPO.radio, era = cual === 0 ? c.x : c.z;
 	if (cual === 0) c.x += d; else c.z += d;
 	for (const b of [...m.cerca(c.x - R, c.z - R, c.x + R, c.z + R)]) {
 		if (c.x + R <= b.x0 || c.x - R >= b.x1 || c.z + R <= b.z0 || c.z - R >= b.z1 || c.y + c.alto <= b.y0 + 0.001) continue;
@@ -141,7 +146,11 @@ function eje(m: Mundo, c: Cuerpo, d: number, cual: 0 | 1) {
 		if (c.y >= a - 0.001) continue;
 		if (b.rampa && a - c.y <= CUERPO.escalon) { c.y = a; continue; }
 		if (a - c.y <= CUERPO.escalon && (c.suelo || c.vy <= 0) && !m.ocupado(c.x, a, c.z, R, c.alto)) { c.y = a; continue; }
-		if (cual === 0) { c.x = d > 0 ? b.x0 - R - 0.0005 : b.x1 + R + 0.0005; c.vx = 0; }
-		else { c.z = d > 0 ? b.z0 - R - 0.0005 : b.z1 + R + 0.0005; c.vz = 0; }
+		const b0 = (cual === 0 ? b.x0 : b.z0) - R - 0.0005, b1 = (cual === 0 ? b.x1 : b.z1) + R + 0.0005;
+		let sale = d > 0 ? b0 : b1;
+		// Si ya estaba metido en el bloque (lo apretaron contra una rampa), sale por el lado más cerca o se queda:
+		// nunca aparece del otro lado de la pared.
+		if (Math.abs(sale - era) > Math.abs(d) + 0.02) { sale = era - b0 < b1 - era ? b0 : b1; if (Math.abs(sale - era) > 0.45) sale = era; }
+		if (cual === 0) { c.x = sale; c.vx = 0; } else { c.z = sale; c.vz = 0; }
 	}
 }

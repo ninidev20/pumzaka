@@ -14,6 +14,12 @@ export class Piezas {
 		this.bloques.push(b);
 		return b;
 	}
+	/** Lo que se arme adentro sale dos veces: tal cual y girado media vuelta. Así los dos equipos tienen lo mismo. */
+	par(arma: () => void, tono: (t: number, b: Bloque) => number = (t) => t) {
+		const n = this.bloques.length;
+		arma();
+		for (const b of this.bloques.slice(n)) this.bloques.push({ ...b, x0: -b.x1, x1: -b.x0, z0: -b.z1, z1: -b.z0, tinte: tono(b.tinte, b), rampa: ([0, 2, 1, 4, 3] as const)[b.rampa] });
+	}
 	/** Contenedor de 6 × 2,4 × 2,6 a lo largo de 'x' o de 'z'. */
 	cont(x: number, z: number, dir: 'x' | 'z', nivel: number, tinte: number) {
 		return this.caja(x, nivel * 2.6, z, dir === 'x' ? 6 : 2.4, 2.6, dir === 'x' ? 2.4 : 6, 'contenedor', tinte);
@@ -39,3 +45,8 @@ export class Piezas {
 	barrera(x: number, z: number, dir: 'x' | 'z', largo = 3) { return this.caja(x, 0, z, dir === 'x' ? largo : 0.5, 1, dir === 'x' ? 0.5 : largo, 'concreto', 0xf0e8dc); }
 	cajon(x: number, y: number, z: number, l = 1.2, tinte = 0xffffff) { return this.caja(x, y, z, l, l, l, 'madera', tinte); }
 }
+
+/** Puntos para aparecer, dobles por media vuelta y mirando al centro. */
+export const aparecerDoble = (l: [number, number, number][]) => [...l, ...l.map(([x, y, z]) => [-x, y, -z])].map(([x, y, z]) => ({ x, y, z, giro: Math.atan2(x, z) }));
+/** Puestos de compra: cada renglón da uno aquí y otro al otro lado, con lo que vende cada uno. */
+export const puestosDobles = (l: [number, number, number, string, string][]) => l.flatMap(([x, y, z, a, b]) => [{ x, y, z, vende: a }, { x: -x, y, z: -z, vende: b }]);

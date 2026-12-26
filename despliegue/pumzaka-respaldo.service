@@ -1,0 +1,8 @@
+[Unit]
+Description=Copia de seguridad de Pumzaka
+
+[Service]
+Type=oneshot
+User=pumzaka
+WorkingDirectory=/opt/pumzaka
+ExecStart=/usr/local/bin/bun herramientas/respaldo.ts guarda /var/lib/pumzaka/cuentas.db /var/lib/pumzaka/copias 14

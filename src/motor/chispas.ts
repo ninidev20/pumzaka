@@ -49,27 +49,53 @@ export class Chispas {
 		for (let i = this.tantas(3 * k); i > 0; i--) this.una({ x, y, z, vx: dx * this.z.entre(3, 9) + this.lado(1.4), vy: dy * 5 + this.lado(1.4) + 0.6, vz: dz * this.z.entre(3, 9) + this.lado(1.4), dura: this.z.entre(0.06, 0.16), s: S.cuadro, tam: 0.022, r: 2, g: 1.4, b: 0.5, suma: 1 });
 		this.una({ x: x + dx * 0.2, y, z: z + dz * 0.2, vx: dx * 1.2, vy: 0.5, vz: dz * 1.2, dura: 0.4, s: S.humo, tam: 0.11 * k, crece: 0.6, r: 0.8, g: 0.76, b: 0.78, a: 0.22 });
 	}
-	trazo(x: number, y: number, z: number, hx: number, hy: number, hz: number, gordo: boolean) {
-		this.tr.push({ x, y, z, hx, hy, hz, t: 0, dura: gordo ? 0.32 : 0.075, w: gordo ? 0.05 : 0.022, r: gordo ? 0.5 : 1.6, g: gordo ? 1.5 : 1.15, b: gordo ? 1.7 : 0.5 });
+	trazo(x: number, y: number, z: number, hx: number, hy: number, hz: number, gordo: boolean, [r, g, b]: readonly number[] = [1.6, 1.15, 0.5]) {
+		this.tr.push({ x, y, z, hx, hy, hz, t: 0, dura: gordo ? 0.32 : 0.075, w: gordo ? 0.05 : 0.022, r, g, b });
 	}
 	choque(x: number, y: number, z: number, nx: number, ny: number, nz: number, mat: string, gordo: boolean) {
-		const metal = mat === 'contenedor' || mat === 'metal' || mat === 'bus' || mat === 'lamina' || mat === 'amarillo';
-		const [r, g, b] = mat === 'madera' ? [0.86, 0.62, 0.36] : metal ? [2, 1.4, 0.5] : [0.72, 0.68, 0.7];
+		const metal = mat === 'contenedor' || mat === 'metal' || mat === 'bus' || mat === 'chapa' || mat === 'lamina' || mat === 'amarillo';
+		const [r, g, b] = mat === 'madera' || mat === 'tronco' || mat === 'penca' ? [0.86, 0.62, 0.36] : mat === 'hoja' || mat === 'pasto' ? [0.3, 0.55, 0.2] : mat === 'rio' ? [0.7, 1.1, 1.2] : metal ? [2, 1.4, 0.5] : [0.72, 0.68, 0.7];
 		for (let i = this.tantas(gordo ? 12 : 5); i > 0; i--) this.una({ x, y, z, vx: nx * this.z.entre(1, 4.5) + this.lado(2.4), vy: ny * this.z.entre(1, 4) + this.lado(2) + 1, vz: nz * this.z.entre(1, 4.5) + this.lado(2.4), dura: this.z.entre(0.14, metal ? 0.34 : 0.5), s: S.cuadro, tam: this.z.entre(0.018, 0.045), r, g, b, suma: metal ? 1 : 0, cae: 14, piso: y - 3 });
 		this.una({ x: x + nx * 0.06, y: y + ny * 0.06, z: z + nz * 0.06, vx: nx * 0.8, vy: ny * 0.8 + 0.3, vz: nz * 0.8, dura: 0.3, s: S.humo, tam: gordo ? 0.18 : 0.08, crece: 0.55, r: 0.8, g: 0.76, b: 0.75, a: 0.36 });
-		this.marca(x, y, z, nx, ny, nz, gordo ? 0.14 : 0.085, S.hueco, 9);
+		// En un carro no queda hueco: se iría rodando y la marca se quedaría en el aire.
+		if (mat !== 'chapa') this.marca(x, y, z, nx, ny, nz, gordo ? 0.14 : 0.085, S.hueco, 9);
 	}
 	golpe(x: number, y: number, z: number, cabeza: boolean, r: number, g: number, b: number) {
 		for (let i = this.tantas(cabeza ? 14 : 7); i > 0; i--) this.una({ x, y, z, vx: this.lado(3.4), vy: this.z.entre(0, 4), vz: this.lado(3.4), dura: this.z.entre(0.2, 0.5), s: S.cuadro, tam: this.z.entre(0.03, 0.07), r: i % 3 ? r : 1.4, g: i % 3 ? g : 1.2, b: i % 3 ? b : 0.6, cae: 13, piso: y - 2 });
 		this.una({ x, y, z, dura: 0.1, s: S.estrella, tam: cabeza ? 0.42 : 0.24, crece: 2, r: 1.8, g: cabeza ? 1.2 : 1.7, b: cabeza ? 0.4 : 1.5, suma: 1 });
 	}
-	/** Al caer alguien salta en confeti de sus colores. */
-	pum(x: number, y: number, z: number, colores: number[][]) {
-		for (let i = this.tantas(34); i > 0; i--) { const c = colores[i % colores.length]; this.una({ x: x + this.lado(0.3), y: y + this.z.entre(-0.5, 0.6), z: z + this.lado(0.3), vx: this.lado(5), vy: this.z.entre(1.5, 7.5), vz: this.lado(5), dura: this.z.entre(0.5, 1.2), s: S.cuadro, tam: this.z.entre(0.04, 0.1), r: c[0], g: c[1], b: c[2], cae: 14, freno: 1.4, w: this.lado(12), piso: y - 1 }); }
+	/** Al caer alguien salta en confeti de sus colores, o en el efecto que lleve quien lo tumbó. */
+	pum(x: number, y: number, z: number, colores: number[][], efecto = 0) {
+		const N = this.z, aro = (r: number, g: number, b: number) => { this.una({ x, y, z, dura: 0.24, s: S.aro, tam: 0.4, crece: 7, r, g, b, a: 0.8, suma: 1 }); this.una({ x, y, z, dura: 0.14, s: S.fogonazo, tam: 1.1, crece: 3, r: r + 0.3, g: g + 0.3, b: b + 0.3, suma: 1 }); };
+		if (efecto === 1) {
+			// Fuegos: tres palmeras de luz, una tras otra.
+			aro(1.6, 1.2, 0.5);
+			for (let k = 0; k < 3; k++) { const c = [[2, 0.7, 0.3], [0.4, 1.6, 2], [2, 1.7, 0.4]][k], ox = this.lado(0.5), oy = 0.6 + k * 0.7, oz = this.lado(0.5); for (let i = this.tantas(22); i > 0; i--) { const a = N.n() * 6.28, h = N.entre(-1, 1), q = Math.sqrt(1 - h * h) * 4.2; this.una({ x: x + ox, y: y + oy, z: z + oz, vx: Math.cos(a) * q, vy: h * 4.2 + 1.4, vz: Math.sin(a) * q, dura: N.entre(0.5, 1) + k * 0.12, s: i % 4 ? S.cuadro : S.estrella, tam: i % 4 ? 0.1 : 0.26, r: c[0], g: c[1], b: c[2], suma: 0.35, cae: 5, freno: 2.2 }); } }
+			return;
+		}
+		if (efecto === 2) {
+			aro(0.5, 1.3, 1.6);
+			for (let i = this.tantas(26); i > 0; i--) { const c = [[0.8, 1.05, 1.15], [0.2, 0.8, 1], [1, 0.35, 0.6], [1, 1, 1.05]][i % 4]; this.una({ x: x + this.lado(0.3), y: y + N.entre(-0.7, 0.7), z: z + this.lado(0.3), vx: this.lado(3.4), vy: N.entre(0.5, 5), vz: this.lado(3.4), dura: N.entre(0.9, 1.8), s: S.cuadro, tam: N.entre(0.1, 0.22), r: c[0], g: c[1], b: c[2], suma: 0.15, cae: 15, freno: 0.5, w: this.lado(9), piso: y - 1 }); }
+			for (let i = this.tantas(6); i > 0; i--) this.una({ x: x + this.lado(0.4), y: y + this.lado(0.5), z: z + this.lado(0.4), vy: 0.4, dura: 0.8, s: S.humo, tam: 0.3, crece: 0.6, r: 0.85, g: 0.97, b: 1.05, a: 0.4 });
+			return;
+		}
+		if (efecto === 3) {
+			for (let i = this.tantas(30); i > 0; i--) { const a = N.n() * 6.28, q = N.entre(0.1, 0.6); this.una({ x: x + Math.cos(a) * q, y: y + N.entre(-0.9, 0.8), z: z + Math.sin(a) * q, vx: Math.cos(a + 1.6) * 1.5, vy: N.entre(0.5, 2.1), vz: Math.sin(a + 1.6) * 1.5, dura: N.entre(0.9, 2), s: i % 3 ? S.brillo : S.punto, tam: i % 3 ? 0.2 : 0.07, r: 1.1, g: 1.7, b: 0.35, suma: 0.6, freno: 0.7 }); }
+			this.una({ x, y, z, dura: 0.4, s: S.brillo, tam: 1.3, crece: 1.4, r: 0.6, g: 1, b: 0.2, a: 0.7, suma: 1 });
+			return;
+		}
+		if (efecto === 4) {
+			// Pixelazo: el cuerpo se deshace en cuadritos que suben como si lo borraran.
+			for (let j = 0; j < 9; j++) for (let i = this.tantas(5); i > 0; i--) { const c = colores[j < 3 ? 1 : j < 7 ? 0 : 2]; this.una({ x: x + Math.round(this.lado(0.28) * 8) / 8, y: y - 0.95 + j * 0.2, z: z + Math.round(this.lado(0.2) * 8) / 8, vx: 0, vy: N.entre(0.2, 0.9) + j * 0.34, vz: 0, dura: 0.7 + N.n() * 0.7, s: S.cuadro, tam: 0.12, r: c[0] * 1.2, g: c[1] * 1.2, b: c[2] * 1.2, suma: 0.35, gira: 0 }); }
+			aro(0.5, 1.5, 1.2);
+			return;
+		}
+		for (let i = this.tantas(34); i > 0; i--) { const c = colores[i % colores.length]; this.una({ x: x + this.lado(0.3), y: y + this.z.entre(-0.5, 0.6), z: z + this.lado(0.3), vx: this.lado(5), vy: this.z.entre(1.5, 7.5), vz: this.lado(5), dura: this.z.entre(0.5, 1.2), s: S.cuadro, tam: this.z.entre(0.06, 0.14), r: c[0], g: c[1], b: c[2], cae: 14, freno: 1.4, w: this.lado(12), piso: y - 1 }); }
 		this.una({ x, y, z, dura: 0.22, s: S.aro, tam: 0.4, crece: 7, r: 1.5, g: 1.3, b: 1.1, a: 0.8, suma: 1 });
 		this.una({ x, y, z, dura: 0.14, s: S.fogonazo, tam: 1.1, crece: 3, r: 1.7, g: 1.4, b: 0.9, suma: 1 });
 	}
-	explosion(x: number, y: number, z: number, piso: number) {
+	explosion(x: number, y: number, z: number, piso: number, tinte?: readonly number[]) {
+		if (tinte) for (let i = this.tantas(14); i > 0; i--) this.una({ x, y, z, vx: this.lado(9), vy: this.z.entre(2, 9), vz: this.lado(9), dura: this.z.entre(0.4, 0.9), s: i % 3 ? S.cuadro : S.estrella, tam: i % 3 ? 0.09 : 0.2, r: tinte[0], g: tinte[1], b: tinte[2], suma: 0.9, cae: 9, freno: 1.4, w: this.lado(9) });
 		this.una({ x, y, z, dura: 0.09, s: S.brillo, tam: 5.2, r: 2, g: 1.5, b: 0.9, suma: 1 });
 		this.una({ x, y, z, dura: 0.12, s: S.fogonazo, tam: 3.1, crece: 8, r: 2, g: 1.6, b: 0.8, suma: 1 });
 		this.una({ x, y, z, dura: 0.3, s: S.aro, tam: 1, crece: 17, r: 1.6, g: 1.1, b: 0.6, a: 0.8, suma: 1 });
@@ -82,6 +108,10 @@ export class Chispas {
 		this.una({ x: x + this.lado(0.03), y: y + this.lado(0.03), z: z + this.lado(0.03), vy: 0.3, dura: 0.5, s: S.humo, tam: 0.13, crece: 0.9, r: 0.92, g: 0.88, b: 0.88, a: 0.5 });
 		this.una({ x, y, z, dura: 0.09, s: S.brillo, tam: 0.45, r: 1.8, g: 0.9, b: 0.3, suma: 1 });
 	}
+	/** Pelota de pintura en vuelo: dura lo que un cuadro, porque se vuelve a pedir en el siguiente. */
+	pelota(x: number, y: number, z: number, n: number) { const c = [[1.7, 0.5, 0.8], [0.3, 1.4, 1.7], [1.7, 1.3, 0.25], [0.6, 1.5, 0.4]][n % 4]; this.una({ x, y, z, dura: 0.03, s: S.brillo, tam: 0.42, r: c[0], g: c[1], b: c[2], suma: 1 }); }
+	/** Donde pega una pelota: mancha de color y gotas. */
+	salpica(x: number, y: number, z: number, n: number) { const c = [[1, 0.36, 0.55], [0.2, 0.77, 0.9], [1, 0.82, 0.24], [0.49, 0.75, 0.26]][n % 4]; for (let i = this.tantas(7); i > 0; i--) this.una({ x, y, z, vx: this.lado(4), vy: this.z.entre(0.5, 4), vz: this.lado(4), dura: this.z.entre(0.2, 0.45), s: S.cuadro, tam: 0.1, r: c[0], g: c[1], b: c[2] }); this.una({ x, y, z, dura: 0.12, s: S.brillo, tam: 0.8, r: c[0], g: c[1], b: c[2], a: 0.6, suma: 1 }); }
 	polvo(x: number, y: number, z: number, n: number, fuerza = 1) {
 		for (let i = this.tantas(n); i > 0; i--) this.una({ x: x + this.lado(0.25), y: y + 0.08, z: z + this.lado(0.25), vx: this.lado(1.8 * fuerza), vy: this.z.entre(0.2, 0.9), vz: this.lado(1.8 * fuerza), dura: this.z.entre(0.25, 0.5), s: S.humo, tam: 0.13 * fuerza, crece: 0.8, r: 0.86, g: 0.78, b: 0.74, a: 0.4, freno: 4 });
 	}
@@ -140,12 +170,12 @@ export class Chispas {
 	}
 }
 /** Un cuadro acostado sobre una superficie. */
-export function plano(q: Quads, x: number, y: number, z: number, nx: number, ny: number, nz: number, tam: number, gira: number, s: number, r: number, g: number, b: number, a: number) {
+export function plano(q: Quads, x: number, y: number, z: number, nx: number, ny: number, nz: number, tam: number, gira: number, s: number, r: number, g: number, b: number, a: number, casilla?: readonly [number, number, number, number]) {
 	const ax = Math.abs(ny) < 0.9 ? 0 : 1, ay = ax ? 0 : 1;
 	let tx = ay * nz, ty = -ax * nz, tz = ax * ny - ay * nx;
 	const l = Math.hypot(tx, ty, tz);
 	tx /= l; ty /= l; tz /= l;
-	const bx = ny * tz - nz * ty, by = nz * tx - nx * tz, bz = nx * ty - ny * tx, c = Math.cos(gira) * tam, e = Math.sin(gira) * tam, [u0, v0, u1, v1] = uvDe(s);
+	const bx = ny * tz - nz * ty, by = nz * tx - nx * tz, bz = nx * ty - ny * tx, c = Math.cos(gira) * tam, e = Math.sin(gira) * tam, [u0, v0, u1, v1] = casilla ?? uvDe(s);
 	const p = (i: number, j: number, u: number, v: number) => { const m = i * c - j * e, n = i * e + j * c; q.pon(x + tx * m + bx * n, y + ty * m + by * n, z + tz * m + bz * n, u, v, r, g, b, a, 0); };
 	p(-1, -1, u0, v0); p(1, -1, u1, v0); p(1, 1, u1, v1); p(-1, 1, u0, v1);
 }
