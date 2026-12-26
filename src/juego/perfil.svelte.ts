@@ -1,6 +1,6 @@
 // Quién eres y qué has ganado: sin cuenta vive en este navegador; con cuenta, en el servidor.
 import { alDia, diaDe, nivelDe, progresoDe, progresoNuevo, sumar, type Ganancia, type Progreso, type Resumen } from '../nucleo/progreso';
-import { Fallo, Oficina, type Amigos, type Entrada, type Ficha, type Ligas } from '../red/cuenta';
+import { Fallo, Oficina, type Amigos, type Entrada, type Ficha, type Ligas, type Tienda } from '../red/cuenta';
 import type { Ajustes } from './ajustes';
 
 const PROGRESO = 'pumzaka.progreso', SESION = 'pumzaka.sesion';
@@ -14,6 +14,8 @@ export class Perfil {
 	cuenta = $state.raw<Ficha | null>(null);
 	amigos = $state.raw<Amigos | null>(null);
 	ligas = $state.raw<Ligas | null>(null);
+	/** Precios y recibos; `null` mientras no se sepa o si la tienda está cerrada. */
+	tienda = $state.raw<Tienda | null>(null);
 	/** Lo que dejó la última partida. */
 	ganancia = $state.raw<Ganancia | null>(null);
 	/** Con sesión guardada pero sin respuesta todavía. */
@@ -23,14 +25,17 @@ export class Perfil {
 	readonly progreso = $derived(alDia(this.cuenta?.progreso ?? this.suelto, diaDe(Date.now())));
 	readonly nivel = $derived(nivelDe(this.progreso.xp));
 	private oficina: Oficina | null;
+	/** Cuando ya se sabe si la sesión guardada sirve. */
+	lista: Promise<void> = Promise.resolve();
 	private pendiente: ReturnType<typeof setTimeout> | null = null;
 
 	/** `url` vacía: esta página no tiene cuentas. `viste` pone en el juego lo que trae la cuenta. */
 	constructor(url: string, private ajustes: () => Ajustes, private viste: (a: Partial<Ajustes>) => void) {
 		this.oficina = url ? new Oficina(url, lee(SESION) ?? '') : null;
+		void this.verTienda();
 		if (this.oficina?.sesion) {
 			this.buscando = true;
-			this.oficina.yo().then((f) => this.pon(f), (e) => { if (e instanceof Fallo && e.codigo === 401) this.olvida(); }).finally(() => (this.buscando = false));
+			this.lista = this.oficina.yo().then((f) => this.pon(f), (e) => { if (e instanceof Fallo && e.codigo === 401) this.olvida(); }).finally(() => (this.buscando = false));
 		}
 	}
 	get hayCuentas() { return !!this.oficina; }
@@ -87,6 +92,19 @@ export class Perfil {
 	async otraLlave() { const f = await this.haz((o) => o.otraLlave()); if (f) this.cuenta = f; return !!f; }
 	async verse(visible: boolean) { const f = await this.haz((o) => o.cambiar({ visible })); if (f) this.cuenta = f; }
 	async verLigas() { if (!this.cuenta || !this.oficina) return; try { this.ligas = await this.oficina.ligas(); this.error = ''; } catch { this.error = 'No pudimos traer tu liga. Cierra y vuelve a abrir.'; } }
+	async verTienda() { if (!this.oficina) return; try { this.tienda = await this.oficina.tienda(); } catch { /* cerrada */ } }
+	/** Abre la compra y devuelve la página donde se paga. */
+	async comprar(articulo: string, centavos: number) { return (await this.haz((o) => o.comprar(articulo, centavos)))?.url ?? ''; }
+	/** Vuelve de pagar: el aviso de quien cobra puede tardar unos segundos. */
+	async volvio(compra: string) {
+		for (let i = 0; i < 12 && this.oficina?.sesion; i++) {
+			try { const r = await this.oficina.compra(compra); if (r.estado !== 'abierta' || i === 11) { await this.ponerFicha(); return r; } } catch (e) { if (!(e instanceof Fallo) || e.codigo) return null; }
+			await new Promise((r) => setTimeout(r, i < 3 ? 700 : 2000));
+		}
+		return null;
+	}
+	private async ponerFicha() { if (this.oficina) try { this.cuenta = await this.oficina.yo(); } catch { /* se verá al recargar */ } }
+	async devolver(compra: string) { const t = await this.haz((o) => o.devolver(compra)); if (t) { this.tienda = t; await this.ponerFicha(); } return !!t; }
 	async verAmigos() { if (!this.cuenta || !this.oficina) return; try { this.amigos = await this.oficina.amigos(); } catch { /* se intenta otra vez */ } }
 	async amistad(que: 'pedir' | 'quitar' | 'bloquear', codigo: string) { const l = await this.haz((o) => o.amistad(que, codigo)); if (l) this.amigos = l; return !!l; }
 	datos() { return this.haz((o) => o.datos()); }

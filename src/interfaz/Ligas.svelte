@@ -33,7 +33,7 @@
 				<p>Si te vas a mitad de partida, pierdes y esperas para buscar otra.</p>
 				<h3>{nombreTemporada(l.temporada)}</h3>
 				<p>{q.jugadas === 1 ? 'Una partida' : `${q.jugadas} partidas`}, {q.ganadas === 1 ? 'una ganada' : `${q.ganadas} ganadas`}.{#if l.temporada}{' '}Termina el {new Date(l.hasta).toLocaleDateString('es-PA', { day: 'numeric', month: 'long' })}.{/if}</p>
-				{#if q.mejores.length}<h3>Los mejores</h3><ol class="tabla">{#each q.mejores as m, i}<li class={{ mio: m.yo }}><b>{i + 1}</b><Placa r={m.rango} lado={24} /><span>{m.nombre}</span><small>{m.rango.puntos}</small></li>{/each}</ol>{/if}
+				{#if q.mejores.length}<h3>Los mejores</h3><ol class="tabla">{#each q.mejores as m, i}<li class={{ mio: m.yo }}><b>{i + 1}</b><Placa r={m.rango} lado={24} /><span>{m.nombre}</span><small>{nombreRango(m.rango)} · {m.rango.puntos}</small></li>{/each}</ol>{/if}
 			{:else}<p>{p.error || 'Buscando tu liga'}</p>{/if}
 			<h3>De abajo hacia arriba</h3>
 			<ul class="escalera">{#each LIGAS as n, i}<li><Placa r={{ falta: 0, liga: i, parte: 2, puntos: 0, cima: false }} lado={32} /><span>{n}</span></li>{/each}<li class={{ falta: (q?.clasificados ?? 0) < CIMA_CON }}><Placa r={{ falta: 0, liga: 4, parte: 2, puntos: 0, cima: true }} lado={32} /><span>{CIMA}</span></li></ul>
@@ -58,5 +58,5 @@
 	.mio { outline: 2px solid var(--amarillo); outline-offset: -2px; }
 	.escalera { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; } .escalera li { display: grid; justify-items: center; gap: 4px; font-size: 13px; } .falta { opacity: .5; }
 	.alerta { color: #ffb3a8; }
-	@media (max-width: 340px) { .escalera li { font-size: 12px; } }
+	@media (max-width: 380px) { .escalera { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 4px; } .escalera li { font-size: 15px; } }
 </style>

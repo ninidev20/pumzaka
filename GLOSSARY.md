@@ -38,3 +38,4 @@
 - **Cola:** celular o mouse; no se mezclan. **Fila:** quienes esperan rival en una cola. **Mano:** qué tan distinto de ti acepta la fila; se abre con la espera.
 - **Marca:** el nivel y la duda de alguien en una cola. **Colocación:** las cinco primeras partidas de la temporada.
 - **Acta:** lo que la sala entrega al terminar una partida de liga. **Vigía:** lo que mide la puntería.
+- **Vitrina:** lo que se vende. **Artículo:** una pintura con precio. **Cobro:** quien recibe el dinero por fuera. **Aviso:** lo que manda firmado cuando alguien paga o se le devuelve.

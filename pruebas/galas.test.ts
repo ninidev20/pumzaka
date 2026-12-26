@@ -7,7 +7,7 @@ import { Azar } from '../src/nucleo/azar';
 import { Bot, NIVELES } from '../src/nucleo/bot';
 import { Caminos } from '../src/nucleo/caminos';
 import { ARMAS, CUERPO } from '../src/nucleo/datos';
-import { BAILES, dondePintar, EFECTOS, ESPRAIS, ESPRAY, esGente, G, gala, galaDeBot, GENTE, mudas, PINTAS, pintaDe, SENCILLA, TIPOS } from '../src/nucleo/galas';
+import { BAILES, DE_PAGA, dondePintar, EFECTOS, ESPRAIS, ESPRAY, esGente, G, gala, galaDeBot, GENTE, mudas, PINTAS, pintaDe, SENCILLA, TIPOS } from '../src/nucleo/galas';
 import { Mundo } from '../src/nucleo/mapa';
 import { MAPAS } from '../src/nucleo/mapas';
 import { avanzar, crearPartida, meter, TODOS } from '../src/nucleo/partida';
@@ -24,7 +24,7 @@ describe('lo que se lleva puesto', () => {
 	test('los bots se visten siempre igual y con cosas que existen', () => {
 		const usadas = new Set<number>();
 		for (let i = 0; i < 64; i++) { const g = galaDeBot(i); expect(gala(g)).toEqual(g); expect(galaDeBot(i)).toEqual(g); for (const t of TIPOS) usadas.add(pintaDe(g, t)); }
-		expect(usadas.size).toBe(PINTAS.length);
+		expect(usadas.size).toBe(DE_PAGA); expect(Math.max(...usadas)).toBeLessThan(DE_PAGA);
 	});
 	test('cada personaje tiene tres mudas con su misma cabeza', () => {
 		expect(PERSONAJES.length * 3).toBe(GENTE.length);

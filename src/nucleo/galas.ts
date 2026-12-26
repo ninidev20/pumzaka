@@ -4,7 +4,9 @@ import { ARMAS, CUERPO, type TipoArma } from './datos';
 import type { Mundo } from './mapa';
 
 export const TIPOS = Object.keys(ARMAS) as TipoArma[];
-export const PINTAS = ['De fábrica', 'Diablo rojo', 'Raspao', 'Jaguar', 'Selva', 'Circuito', 'Atardecer', 'Historieta', 'Plátano maduro', 'Noche de estrellas'] as const;
+export const PINTAS = ['De fábrica', 'Diablo rojo', 'Raspao', 'Jaguar', 'Selva', 'Circuito', 'Atardecer', 'Historieta', 'Plátano maduro', 'Noche de estrellas', 'Tucán', 'Casete', 'Volcán', 'Arrecife', 'Arcade', 'Neblina de Boquete', 'Neón', 'Mango con sal', 'Dragón de papel', 'Aurora'] as const;
+/** Desde esta pintura en adelante se compran: jugando no se ganan. */
+export const DE_PAGA = 10;
 export const BAILES = ['El Meneo', 'La Culebra', 'La Lancha', 'El Sueñito', 'La Licuadora'] as const;
 export const EFECTOS = ['Confeti', 'Fuegos', 'Hielo raspao', 'Luciérnagas', 'Pixelazo'] as const;
 export const ESPRAIS = ['Pumzaka', 'Rana dorada', 'Raspao', 'Don Lunes', 'Diablo rojo', 'Buen juego', 'Sancocho', 'Te vi'] as const;
@@ -20,7 +22,7 @@ export const SENCILLA: Gala = TOPES.map(() => 0);
 /** Convierte lo que venga de afuera en una gala que existe. */
 export function gala(x: unknown): Gala { const l = Array.isArray(x) ? x : []; return TOPES.map((t, i) => (Number.isInteger(l[i]) && l[i] >= 0 && l[i] < t ? l[i] : 0)); }
 /** Los bots también se arreglan, siempre igual para el mismo puesto. */
-export function galaDeBot(id: number): Gala { return TOPES.map((t, i) => { const h = Math.imul(id * 31 + i * 7 + 5, 2654435761) >>> 0; return i < TIPOS.length && h % 5 < 2 ? 0 : (h >>> 8) % t; }); }
+export function galaDeBot(id: number): Gala { return TOPES.map((t, i) => { const h = Math.imul(id * 31 + i * 7 + 5, 2654435761) >>> 0; return i < TIPOS.length && h % 5 < 2 ? 0 : (h >>> 8) % (t === PINTAS.length ? DE_PAGA : t); }); }
 export const pintaDe = (g: Gala, t: TipoArma) => g[TIPOS.indexOf(t)] ?? 0;
 
 /** La gente: cuatro personajes con tres mudas cada uno. Los números 8 a 11 son de la horda. */

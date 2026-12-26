@@ -7,21 +7,27 @@ import { horarioDe } from '../src/nucleo/ligas';
 import { Api } from './api';
 import { Casa, type Visita } from './casa';
 import { Cuentas } from './cuentas';
+import { CobroEnsayo, Tienda } from './tienda';
 
 const PUERTO = Number(process.env.PUERTO ?? 8787), POR_IP = Number(process.env.POR_IP ?? 12), PERMITE = (process.env.ORIGENES ?? '').split(',').filter(Boolean), REPORTES = process.env.REPORTES ?? '';
 /** Solo si hay un proxy propio delante, para saber de qué dirección viene cada quien. */
 const DETRAS = process.env.DETRAS_DE_PROXY === '1';
 /** Archivo donde viven las cuentas. Sin él se juega sin cuentas. */
-const cuentas = process.env.CUENTAS ? new Cuentas(process.env.CUENTAS, undefined, Date.parse(process.env.TEMPORADA_DESDE ?? '') || 0) : null, api = cuentas && new Api(cuentas, PERMITE);
-export const casa = new Casa({ salas: Number(process.env.SALAS ?? 40) }, undefined, (que, d) => {
-	const l = JSON.stringify({ que, cuando: new Date().toISOString(), ...d });
-	if (REPORTES) void appendFile(REPORTES, l + '\n').catch((e) => console.error('No se guardó el reporte', e)); else console.log(l);
-}, cuentas);
+const cuentas = process.env.CUENTAS ? new Cuentas(process.env.CUENTAS, undefined, Date.parse(process.env.TEMPORADA_DESDE ?? '') || 0) : null, apunta = (que: string, d: object) => { const l = JSON.stringify({ que, cuando: new Date().toISOString(), ...d }); if (REPORTES) void appendFile(REPORTES, l + '\n').catch((e) => console.error('No se guardó el reporte', e)); else console.log(l); };
+/** Quién cobra. Sin esto la tienda está cerrada; `ensayo` hace todo el camino sin mover dinero y regala lo que se «compra». */
+const ensayo = cuentas && process.env.COBRO === 'ensayo' ? new CobroEnsayo(() => process.env.BASE ?? `http://localhost:${PUERTO}`) : null, tienda = cuentas && ensayo && new Tienda(cuentas.db, ensayo, undefined, apunta), api = cuentas && new Api(cuentas, PERMITE, undefined, tienda);
+if (ensayo) console.log('Tienda de ensayo: no cobra nada. No la uses con gente.');
+export const casa = new Casa({ salas: Number(process.env.SALAS ?? 40) }, undefined, apunta, cuentas);
 casa.calentar();
-if (cuentas) { cuentas.horario = horarioDe(process.env.LIGAS_HORARIO ?? ''); cuentas.donde = (c) => casa.donde(c); setInterval(() => cuentas.limpiar(), 600_000); }
+if (cuentas) { cuentas.horario = horarioDe(process.env.LIGAS_HORARIO ?? ''); cuentas.donde = (c) => casa.donde(c); setInterval(() => { cuentas.limpiar(); tienda?.limpiar(); }, 600_000); }
 const pagina = existsSync('dist/index.html') ? readFileSync('dist/index.html', 'utf8').replace('<meta name="pumzaka:servidor" content="">', `<meta name="pumzaka:servidor" content="aqui">${cuentas ? '<meta name="pumzaka:cuentas" content="si">' : ''}`) : '';
 const comprimida = pagina ? Bun.gzipSync(new TextEncoder().encode(pagina), { level: 9 }) : null;
 const CABEZAS = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'SAMEORIGIN' };
+
+/** Lo que manda quien cobra. Si algo falla de este lado se contesta mal, para que lo vuelva a mandar. */
+async function aviso(req: Request, t: Tienda) {
+	try { const c = await req.text(); return new Response(null, { status: c.length < 65536 && (await t.aviso(req.headers, c)) ? 200 : 400 }); } catch (e) { console.error('Falló un aviso de cobro', e instanceof Error ? e.message : e); return new Response(null, { status: 500 }); }
+}
 
 interface Datos { ip: string; v: Visita | null }
 const porIp = new Map<string, number>();
@@ -31,6 +37,8 @@ const servidor = Bun.serve<Datos>({
 	port: PUERTO,
 	fetch(req, s) {
 		const u = new URL(req.url), ip = (DETRAS && req.headers.get('x-forwarded-for')?.split(',').pop()?.trim()) || s.requestIP(req)?.address || '?';
+		if (tienda && u.pathname === '/cobro/aviso' && req.method === 'POST') return aviso(req, tienda);
+		if (tienda && ensayo && u.pathname === '/cobro/ensayo') return ensayo.pagina(req, tienda);
 		if (api && u.pathname.startsWith('/api/')) return api.atender(req, u.pathname.slice(5), ip);
 		if (u.pathname === '/partida') {
 			const origen = req.headers.get('origin');

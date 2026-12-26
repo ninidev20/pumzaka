@@ -5,7 +5,9 @@ import type { TipoArma } from '../nucleo/datos';
 import type { Gala } from '../nucleo/galas';
 import type { Ganancia, Progreso, Resumen } from '../nucleo/progreso';
 
-export interface Ficha { codigo: string; nombre: string; aspecto: number; gala: Gala; armas: TipoArma[]; progreso: Progreso; visible: boolean; llaves: number }
+export interface Ficha { codigo: string; nombre: string; aspecto: number; gala: Gala; armas: TipoArma[]; progreso: Progreso; visible: boolean; llaves: number; /** Artículos de la tienda que son suyos. */ compradas: string[] }
+export interface Recibo { compra: string; articulo: string; nombre: string; centavos: number; cuando: number; estado: 'abierta' | 'pagada' | 'devuelta' | 'revisar'; /** Hasta cuándo se puede devolver; 0 si ya no. */ devolverHasta: number }
+export interface Tienda { /** Quién cobra. */ cobra: string; /** De mentira: no se cobra nada. */ ensayo: boolean; articulos: { id: string; centavos: number }[]; recibos: Recibo[] }
 export interface Amigo { codigo: string; nombre: string; aspecto: number; nivel: number; conectado?: boolean; sala?: string }
 export interface Amigos { amigos: Amigo[]; piden: Amigo[]; pedidos: Amigo[]; bloqueados: Amigo[] }
 export interface EnLiga { rango: Rango; jugadas: number; ganadas: number; clasificados: number; mejores: { nombre: string; aspecto: number; rango: Rango; yo: boolean }[] }
@@ -39,6 +41,10 @@ export class Oficina {
 	amigos() { return this.pide<Amigos>('amigos'); }
 	amistad(que: 'pedir' | 'quitar' | 'bloquear', codigo: string) { return this.pide<Amigos>('amistad', { que, codigo }); }
 	ligas() { return this.pide<Ligas>('ligas'); }
+	tienda() { return this.pide<Tienda>('tienda'); }
+	comprar(articulo: string, centavos: number) { return this.pide<{ compra: string; url: string }>('tienda/comprar', { articulo, centavos }); }
+	compra(compra: string) { return this.pide<Recibo>('tienda/compra', { compra }); }
+	devolver(compra: string) { return this.pide<Tienda>('tienda/devolver', { compra }); }
 	datos() { return this.pide<object>('datos'); }
 	salir() { return this.pide<object>('salir'); }
 	salirDeTodo() { return this.pide<object>('salir/todo'); }

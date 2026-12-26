@@ -1,6 +1,7 @@
 // La puerta de las cuentas por HTTP. Recibe un Request y devuelve un Response: se prueba sin abrir puertos.
 import { esModo } from '../src/nucleo/reglas';
 import { resumenDe } from '../src/nucleo/progreso';
+import type { Tienda } from './tienda';
 import { Malo, type Cuentas, type Sitio } from './cuentas';
 
 const GRANDE = 16 * 1024;
@@ -21,7 +22,7 @@ export class Api {
 	private todo: Balde; private delicado: Balde;
 	/** Cuándo mandó cada cuenta su última partida contra bots. */
 	private sueltas = new Map<string, number>();
-	constructor(private c: Cuentas, private permite: string[], private ahora: () => number = Date.now) { this.todo = new Balde(60, 1.5, ahora); this.delicado = new Balde(12, 1 / 60, ahora); }
+	constructor(private c: Cuentas, private permite: string[], private ahora: () => number = Date.now, private tienda: Tienda | null = null) { this.todo = new Balde(60, 1.5, ahora); this.delicado = new Balde(12, 1 / 60, ahora); }
 
 	/** De qué página viene. Solo se aceptan las de la lista, o la que entrega este mismo servidor. */
 	private sitio(req: Request): Sitio | null {
@@ -62,6 +63,7 @@ export class Api {
 			case 'codigo/usar': return c.usarCodigo(d.codigo);
 		}
 		const id = c.deSesion(sesion);
+		if (!id && que === 'tienda' && this.tienda) return this.tienda.vista();
 		if (!id) throw new Malo(401, 'Vuelve a entrar a tu cuenta.');
 		switch (que) {
 			case 'yo': return c.yo(id);
@@ -82,6 +84,11 @@ export class Api {
 			case 'amigos': return c.amigos(id);
 			case 'amistad': return c.amistad(id, d.que, d.codigo);
 			case 'ligas': return c.ligas(id);
+			case 'tienda': case 'tienda/comprar': case 'tienda/compra': case 'tienda/devolver': {
+				const t = this.tienda;
+				if (!t) throw new Malo(404, 'La tienda está cerrada.');
+				return que === 'tienda' ? t.vista(id) : que === 'tienda/comprar' ? t.comprar(id, d.articulo, d.centavos, s.origen) : que === 'tienda/compra' ? t.mirar(id, d.compra) : t.devolver(id, d.compra);
+			}
 			case 'datos': return c.datos(id);
 			case 'salir': c.salir(sesion); return {};
 			case 'salir/todo': c.salirDeTodo(id, sesion); return {};

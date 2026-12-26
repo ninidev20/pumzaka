@@ -10,7 +10,7 @@ export interface Pinta {
 	brilla?: number;
 	pinta(): Lienzo;
 }
-const PARES = [[0xececec, 0xd0d0d0], [0xd8261c, 0xffe24a], [0xff4f8c, 0x35c4e8], [0xe89a2c, 0x2a2028], [0x1f5a3c, 0x8cc43a], [0x141c38, 0x35e0c0], [0x8a3a8c, 0xffb04a], [0xfff0d0, 0x35c4e8], [0xffd22e, 0x7a4a20], [0x1c1438, 0xff7ad0]];
+const PARES = [[0xececec, 0xd0d0d0], [0xd8261c, 0xffe24a], [0xff4f8c, 0x35c4e8], [0xe89a2c, 0x2a2028], [0x1f5a3c, 0x8cc43a], [0x141c38, 0x35e0c0], [0x8a3a8c, 0xffb04a], [0xfff0d0, 0x35c4e8], [0xffd22e, 0x7a4a20], [0x1c1438, 0xff7ad0], [0x173d2c, 0xffb52e], [0x2a2028, 0xf2e8d0], [0x3a1a1c, 0xff6a1f], [0x0e5f7a, 0xff8fa0], [0x14122c, 0x5cff8a], [0x6f8f86, 0xe6f0ea], [0x1a1030, 0xff3fd0], [0xffa62e, 0xd8261c], [0xb8231c, 0xffd23a], [0x10243c, 0x6affc8]];
 /** Franjas de dos colores, cada pintura con su inclinación. La primera se tiñe con el color del arma. */
 const franjas = (n: number) => { const l = new Lienzo(128, 64, hex(PARES[n][0]), n ? 0 : 255); for (let y = 0; y < 64; y++) for (let x = 0; x < 128; x++) if (((x + y * ((n % 3) + 1)) >> 3) % 4 === 0) l.px(x, y, hex(PARES[n][1]), n ? 0 : 255); return l; };
 export const PINTADO: Pinta[] = PARES.map(([a, b], n) => ({ ...(n ? { colores: [a, 0x2a2e3c, b] as [number, number, number] } : {}), trazo: [1.6, 1.15, 0.5], pinta: () => franjas(n) }));

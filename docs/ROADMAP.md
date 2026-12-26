@@ -16,5 +16,5 @@ Una etapa está **lista** cuando se probó con gente y aparatos de verdad. Si so
 | 10. Aire y territorios | 12 contra 12 en Isla Pumzaka, cinco zonas, helicóptero, avioneta y paraguas | Hecha, falta probarla con gente |
 | 11. Último en pie | Battle royale de 24, solos o en parejas, con botín, aguacero que cierra y pantalla para mirar a los demás | Hecha, falta probarla con gente |
 | 12. Ligas | 4 contra 4 con cuenta y solo personas: divisiones, colocación, temporadas, castigo por irse y colas aparte para celular y mouse | Hecha, falta probarla con gente |
-| 13. Tienda | Venta directa, sin cajas ni moneda inventada | — |
+| 13. Tienda | Vitrina con prueba en 3D, venta directa en dólares, recibo y devolución; sin cajas ni moneda inventada | Armada con cobro de ensayo; falta escoger quién cobra |
 | 14. Ensayo general y apertura | | — |

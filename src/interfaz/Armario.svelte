@@ -4,8 +4,9 @@
 	import { ASPECTOS, PERSONAJES } from '../juego/aspectos';
 	import type { Juego } from '../juego/juego.svelte';
 	import { ARMAS } from '../nucleo/datos';
-	import { BAILES, BOCINAS, EFECTOS, ESPRAIS, G, mudas, PINTAS, TIPOS } from '../nucleo/galas';
+	import { BAILES, BOCINAS, DE_PAGA, EFECTOS, ESPRAIS, G, mudas, PINTAS, TIPOS } from '../nucleo/galas';
 	import { nivelPara, tipoDe, type Tipo } from '../nucleo/progreso';
+	import { articulo } from '../nucleo/tienda';
 	import Arma from './Arma.svelte';
 	import Muestra from './Muestra.svelte';
 	let { j }: { j: Juego } = $props();
@@ -13,7 +14,8 @@
 	const hojas = [['personaje', 'Quién'], ['armas', 'Armas'], ['baile', 'Baile'], ['efecto', 'Efecto'], ['espray', 'Espray'], ['carro', 'Carro']] as const;
 	/** Lo cerrado se puede probar aquí, pero no se lleva puesto. */
 	let falta = $state(0);
-	const pide = (t: Tipo, n: number) => { const q = nivelPara(t, n); return q > nivel ? q : 0; };
+	const mias = $derived((j.perfil.cuenta?.compradas ?? []).map((id) => articulo(id)?.pinta ?? -1));
+	const pide = (t: Tipo, n: number) => { if ((t === 'pinta' || t === 'carro') && n >= DE_PAGA) return 0; const q = nivelPara(t, n); return q > nivel ? q : 0; };
 	const pon = (i: number, n: number) => { const gala = j.ajustes.gala.map((v, k) => (k === i ? n : v)); falta = pide(tipoDe(i), n); if (falta) j.probar({ gala }); else { j.ajustes.gala = gala; j.aplicar(); } };
 	const viste = (n: number) => { falta = pide('gente', n); if (falta) j.probar({ aspecto: n }); else { j.ajustes.aspecto = n; j.aplicar(); } };
 	const va = (k: typeof j.armario) => { j.armario = k; j.prueba = null; falta = 0; };
@@ -35,10 +37,10 @@
 			<div class="tres" role="radiogroup" aria-label="Muda">{#each mudas(quien) as m, i (m)}<button role="radio" aria-checked={a.aspecto === m} aria-label="Muda {i + 1}" onclick={() => viste(m)}><span class="colores">{#each [0, 1, 2, 5] as q}<i style:background={hex(ASPECTOS[m].colores[q])}></i>{/each}</span>{@render cierre(pide('gente', m))}</button>{/each}</div>
 		{:else if j.armario === 'armas'}
 			<div class="tiras" role="radiogroup" aria-label="Arma">{#each TIPOS as t}<button role="radio" aria-checked={j.verArma === t} aria-label={ARMAS[t].nombre} onclick={() => { j.verArma = t; j.prueba = null; falta = 0; }}><Arma n={t} alto={16} /></button>{/each}</div>
-			<div class="pintas" role="radiogroup" aria-label="Pintura de {ARMAS[j.verArma].nombre}">{#each PINTAS as n, i}<button role="radio" aria-checked={puesta === i} onclick={() => pon(TIPOS.indexOf(j.verArma), i)}><Muestra dibujo={PINTADO[i].pinta} ancho={72} alto={30} desde={18} /><span>{n}</span>{@render cierre(pide('pinta', i))}</button>{/each}</div>
+			<div class="pintas" role="radiogroup" aria-label="Pintura de {ARMAS[j.verArma].nombre}">{#each PINTAS as n, i}{#if i < DE_PAGA || mias.includes(i)}<button role="radio" aria-checked={puesta === i} onclick={() => pon(TIPOS.indexOf(j.verArma), i)}><Muestra dibujo={PINTADO[i].pinta} ancho={72} alto={30} desde={18} /><span>{n}</span>{@render cierre(pide('pinta', i))}</button>{/if}{/each}</div>
 		{:else if j.armario === 'carro'}
 			<div class="dos" role="radiogroup" aria-label="Cuál mirar">{#each ['pickup', 'tanque', 'heli', 'avion'] as const as t}<button role="radio" aria-checked={j.verMueble === t} onclick={() => (j.verMueble = t)}>{t === 'heli' ? 'Helicóptero' : t === 'avion' ? 'Avioneta' : t === 'pickup' ? 'Pickup' : 'Tanque'}</button>{/each}</div>
-			<div class="pintas" role="radiogroup" aria-label="Pintura del carro">{#each PINTAS as n, i}<button role="radio" aria-checked={a.gala[G.carro] === i} onclick={() => pon(G.carro, i)}><Muestra dibujo={PINTADO[i].pinta} ancho={72} alto={30} desde={18} /><span>{n}</span>{@render cierre(pide('carro', i))}</button>{/each}</div>
+			<div class="pintas" role="radiogroup" aria-label="Pintura del carro">{#each PINTAS as n, i}{#if i < DE_PAGA || mias.includes(i)}<button role="radio" aria-checked={a.gala[G.carro] === i} onclick={() => pon(G.carro, i)}><Muestra dibujo={PINTADO[i].pinta} ancho={72} alto={30} desde={18} /><span>{n}</span>{@render cierre(pide('carro', i))}</button>{/if}{/each}</div>
 			<h3>Bocina</h3>
 			<div class="dos" role="radiogroup" aria-label="Bocina">{#each BOCINAS as n, i}<button role="radio" aria-checked={a.gala[G.bocina] === i} onclick={() => { pon(G.bocina, i); j.pitar(i); }}>{n}{@render cierre(pide('bocina', i))}</button>{/each}</div>
 			<p>El carro que manejas se pinta con lo tuyo. Pitas con {j.aparato === 'teclado' ? 'la T' : 'el botón Pito'}.</p>

@@ -21,6 +21,7 @@ import { BORDES, Escenario } from './escenario';
 import { callarMotores, despertar, dormir, motor, oir, ponerVolumen, llover, sonar, tamborera } from './sonido';
 import type { ColaDe } from '../nucleo/ligas';
 import { FRASES, type Cambio } from '../red/cable';
+import type { Recibo } from '../red/cuenta';
 import { cuentas, enchufar, servidor } from '../red/enchufe';
 import { Linea } from '../red/linea';
 import { dondePintar, ESPRAY, G, GENTE, TIPOS, type Gala } from '../nucleo/galas';
@@ -293,7 +294,7 @@ export class Juego {
 	/** Cierra el cuaderno y suma lo hecho, aunque te vayas a mitad de partida. */
 	private pagar() { const c = this.cuaderno; this.cuaderno = null; if (c && this.p) void this.perfil.partida(c.cierra(this.p)); }
 	/** Quita de encima lo que tu nivel todavía no abre. */
-	private abotonar() { const q = vestible(this.perfil?.nivel.nivel ?? 1, this.ajustes.aspecto, $state.snapshot(this.ajustes.gala)); this.ajustes.aspecto = q.aspecto; this.ajustes.gala = q.gala; }
+	private abotonar() { const q = vestible(this.perfil?.nivel.nivel ?? 1, this.ajustes.aspecto, $state.snapshot(this.ajustes.gala), this.perfil?.cuenta?.compradas); this.ajustes.aspecto = q.aspecto; this.ajustes.gala = q.gala; }
 	/** Suelta la partida en línea, si hay. */
 	private colgar() { this.pagar(); if (this.linea && this.perfil.sesion) setTimeout(() => { void this.perfil.refresca(); if (this.perfil.ligas) void this.perfil.verLigas(); }, 1200); this.linea?.salir(); this.linea = null; this.red = null; this.verFrases = false; this.controles.soloDedos = false; this.deLiga = null; this.cambio = null; document.title = 'Pumzaka'; }
 	private pinto = -9999;
@@ -309,6 +310,21 @@ export class Juego {
 	/** Qué se está mirando en el armario; vacío es el menú normal. */
 	armario = $state<'' | 'personaje' | 'armas' | 'baile' | 'efecto' | 'espray' | 'carro'>('');
 	verMueble = $state<ClaseCarro>('pickup');
+	verTienda = $state(false);
+	/** La página se armó para enseñar la vitrina, sin servidor y sin vender. */
+	readonly escaparate = (import.meta as { env?: Record<string, string> }).env?.VITE_ESCAPARATE === '1';
+	/** La compra de la que acabas de volver. */
+	recibo = $state.raw<Recibo | null>(null);
+	abrirTienda() { this.armario = 'armas'; this.verTienda = true; }
+	/** El pago te trae de vuelta con el número de la compra en la dirección. */
+	private async alVolver() {
+		const u = new URL(location.href), id = u.searchParams.get('compra');
+		if (!id) return;
+		u.searchParams.delete('compra'); history.replaceState(null, '', u.pathname + u.search + u.hash);
+		this.nota = 'Revisando tu compra'; await this.perfil.lista;
+		this.recibo = await this.perfil.volvio(id); this.nota = this.recibo ? '' : 'No pudimos ver esa compra. Mira en Tienda, Mis compras.';
+		if (this.recibo && this.pantalla === 'menu') this.abrirTienda();
+	}
 	pitar(n: number) { despertar(); sonar('bocina' + n, 0.5); }
 	verArma = $state<TipoArma>('metralleta');
 	/** Algo que todavía no has abierto y te estás probando en el armario: no se lleva a la partida. */
@@ -378,6 +394,7 @@ export class Juego {
 			this.medida.listo = performance.now();
 			performance.mark('pumzaka:listo');
 			this.pantalla = 'menu';
+			void this.alVolver();
 		}
 	}
 

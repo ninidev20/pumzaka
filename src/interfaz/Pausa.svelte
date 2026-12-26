@@ -14,9 +14,8 @@
 	<div class="caja">
 		<h2>{j.red ? 'La partida sigue' : 'Pausa'}</h2>
 		{#if j.deLiga}<p>Partida de liga · {j.red?.ping ?? 0} ms</p>{:else if j.red}<p>Sala {j.red.sala}{j.red.privada ? ', solo con enlace' : ''} · {j.red.ping} ms</p>{/if}
-		<Tabla filas={j.filas} {j} />
+		{#if seguro}<p class="alerta" role="alert">Si te vas, pierdes esta partida, dejas a tu equipo con uno menos y esperas para buscar otra.</p>{:else}<Tabla filas={j.filas} {j} />{/if}
 		<div class="fila"><button class="boton" onclick={() => j.seguir()}>Seguir</button>{#if j.red && !j.deLiga}<button class="boton otro" onclick={invitar}>{copiado ? 'Enlace copiado' : 'Invitar'}</button>{/if}<button class="boton otro" onclick={() => (abierto = true)}>Ajustes</button><button class="boton otro" onclick={() => (j.deLiga && !seguro ? (seguro = true) : j.salir())}>{seguro ? 'Irme y perder' : 'Salir'}</button></div>
-		{#if seguro}<p class="alerta" role="alert">Si te vas, pierdes esta partida, dejas a tu equipo con uno menos y esperas para buscar otra.</p>{/if}
 		{#if j.medida.tiro}<p>Del clic en Jugar al primer tiro: {(j.medida.tiro / 1000).toFixed(1).replace('.', ',')} s</p>{/if}
 	</div>
 </section>
