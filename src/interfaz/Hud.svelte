@@ -61,6 +61,7 @@
 	.marcador strong { font-size: 23px; } .marcador time.poco { color: #ff8f7a; }
 	.feed { position: absolute; top: calc(var(--arriba) + 2px); right: var(--orillad); margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; justify-items: end; font-size: 16px; }
 	.feed li { display: flex; align-items: center; gap: 8px; background: #1a162299; border-radius: 6px; padding: 2px 9px 3px; text-shadow: none; animation: entra .16s ease-out; max-width: 60vw; white-space: nowrap; }
+	.feed li > * { flex: none; margin-left: 0; } .feed li :global(* + *) { margin-left: 2px; }
 	.feed em { font-style: normal; font-size: 13px; color: var(--amarillo); }
 	.feed .mio { background: var(--amarillo); color: var(--tinta); } .feed .mio em { color: #8f2018; } .feed .mio :global(svg) { filter: none; }
 	.feed .mia { background: #a8221c; }

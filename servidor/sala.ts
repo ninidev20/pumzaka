@@ -1,0 +1,186 @@
+// Una partida en línea. No sabe de sockets ni de reloj: recibe paquetes, avanza cuando le dicen y entrega
+// lo que hay que mandar. Por eso se prueba entera sin red.
+import { Bot, NIVELES } from '../src/nucleo/bot';
+import type { Caminos } from '../src/nucleo/caminos';
+import { NOMBRES, TICS } from '../src/nucleo/datos';
+import { avanzar, crearPartida, meter, TODOS, type Entrada, type Evento, type Jugador, type Partida } from '../src/nucleo/partida';
+import { CADA, Escribe, escribirComun, escribirFoto, FRASES, resta16, type DelServidor, type Orden, type Quien } from '../src/red/cable';
+import { apodo } from './filtro';
+
+export type Mandar = (d: string | Uint8Array<ArrayBuffer>) => void;
+export interface Persona {
+	ficha: string; nombre: string; aspecto: number; mandar: Mandar | null;
+	/** Su jugador en esta partida. */
+	id: number;
+	cola: Orden[];
+	/** Cuántas entradas puede gastar: gana una por tic, así nadie corre más rápido que el reloj. */
+	credito: number;
+	llenando: boolean; hambre: number; ack: number;
+	/** Tics desde que se le cayó la red, o -1. */
+	caido: number;
+	frases: number; reportes: Set<number>;
+	/** Tics sin tocar nada. */
+	quieto: number; ultima: string;
+}
+export const PLAZAS = 8;
+/** Tope de espera que se le perdona a la red al disparar: un tercio de segundo. */
+const ATRAS = 20;
+/** Lo que se le guarda el puesto a quien se le cae la red. */
+export const GUARDA = 20 * TICS;
+const QUIETO_MAX = 90 * TICS;
+const DESCANSO = 10 * TICS;
+interface Huella { x: number; y: number; z: number; alto: number }
+
+export class Sala {
+	p!: Partida;
+	readonly personas = new Map<string, Persona>();
+	private bots: Bot[] = [];
+	private huellas: Map<number, Huella>[] = [];
+	private pasado: { t: number; e: Evento }[] = [];
+	private w = new Escribe(4096);
+	private w2 = new Escribe(4096);
+	private descansa = 0;
+	private siguiente: number;
+	/** Tics sin nadie conectado. */
+	sola = 0;
+	jugadas = 0;
+
+	constructor(readonly codigo: string, readonly privada: boolean, readonly mapa: string, private caminos: Caminos, semilla: number, private anota: (que: string, datos: object) => void = () => {}) {
+		this.siguiente = semilla;
+		this.nueva();
+	}
+	get conectadas() { let n = 0; for (const q of this.personas.values()) if (q.mandar) n++; return n; }
+	get cabe() { return this.personas.size < PLAZAS; }
+
+	private nueva() {
+		const p = (this.p = crearPartida(this.caminos.mundo, TODOS, (this.siguiente = (Math.imul(this.siguiente, 1103515245) + 12345) & 0x7fffffff)));
+		this.bots = []; this.huellas = []; this.pasado = []; this.descansa = 0; this.jugadas++;
+		p.donde = (_j, o, visto) => this.donde(o, visto);
+		for (const q of this.personas.values()) { if (!q.mandar) { this.personas.delete(q.ficha); continue; } this.sentar(q); }
+		this.rellenar();
+		for (const q of this.personas.values()) this.saludar(q);
+	}
+	private sentar(q: Persona) {
+		const j = meter(this.p, q.nombre, false, q.aspecto);
+		Object.assign(q, { id: j.id, cola: [], credito: 0, llenando: true, hambre: 0, ack: 0, quieto: 0 });
+		q.reportes.clear();
+		return j;
+	}
+	/** Los bots ocupan los puestos libres y se levantan cuando llega gente. */
+	private rellenar() {
+		while (this.p.jugadores.length < PLAZAS) {
+			const z = this.p.azar, usados = this.p.jugadores.map((j) => j.nombre), libres = NOMBRES.filter((n) => !usados.includes(n)), asp = [0, 1, 2, 3, 4, 5, 6, 7].filter((a) => !this.p.jugadores.some((j) => j.aspecto === a));
+			const j = meter(this.p, z.de(libres.length ? libres : NOMBRES), true, asp.length ? z.de(asp) : z.entero(8));
+			this.bots.push(new Bot(j.id, NIVELES[(['normal', 'suave', 'normal', 'bravo'] as const)[z.entero(4)]], this.siguiente ^ (j.id * 7919)));
+		}
+		while (this.p.jugadores.length > PLAZAS && this.bots.length) {
+			// Se va el que menos cambia la tabla.
+			const b = this.bots.map((q) => this.p.jugadores.find((j) => j.id === q.id)!).sort((a, c) => a.bajas - c.bajas)[0];
+			this.quitar(b.id);
+		}
+	}
+	private quitar(id: number) { this.p.jugadores = this.p.jugadores.filter((j) => j.id !== id); this.bots = this.bots.filter((b) => b.id !== id); }
+	private lista(): Quien[] { return this.p.jugadores.map((j) => ({ id: j.id, nombre: j.nombre, bot: j.bot, aspecto: j.aspecto })); }
+	private saludar(q: Persona) {
+		this.json(q, { que: 'entra', id: q.id, ficha: q.ficha, sala: this.codigo, privada: this.privada, mapa: this.mapa, semilla: this.p.semilla, t: this.p.t, meta: this.p.reglas.meta, gente: this.lista() });
+		if (this.p.fin) this.json(q, { que: 'otra', en: Math.ceil((DESCANSO - this.descansa) / TICS) });
+	}
+	private json(q: Persona, m: DelServidor) { q.mandar?.(JSON.stringify(m)); }
+	private aTodos(m: DelServidor, menos?: Persona) { const s = JSON.stringify(m); for (const q of this.personas.values()) if (q !== menos) q.mandar?.(s); }
+
+	entrar(ficha: string, nombre: unknown, aspecto: unknown, mandar: Mandar): Persona {
+		const n = apodo(nombre, this.p.jugadores.filter((j) => !j.bot).map((j) => j.nombre)), a = Number.isInteger(aspecto) && (aspecto as number) >= 0 && (aspecto as number) < 8 ? (aspecto as number) : 0;
+		const q: Persona = { ficha, nombre: n, aspecto: a, mandar, id: 0, cola: [], credito: 0, llenando: true, hambre: 0, ack: 0, caido: -1, frases: 0, reportes: new Set(), quieto: 0, ultima: '' };
+		this.personas.set(ficha, q);
+		this.sentar(q);
+		this.rellenar();
+		this.sola = 0;
+		this.saludar(q);
+		this.aTodos({ que: 'gente', gente: this.lista() }, q);
+		return q;
+	}
+	/** Se le cayó la red: el puesto se le guarda un rato. */
+	perder(q: Persona) { q.mandar = null; q.caido = 0; q.cola = []; }
+	volver(q: Persona, mandar: Mandar) { q.mandar = mandar; q.caido = -1; Object.assign(q, { cola: [], credito: 0, llenando: true, hambre: 0, ack: 0, quieto: 0 }); this.saludar(q); }
+	salir(q: Persona) {
+		if (!this.personas.delete(q.ficha)) return;
+		this.quitar(q.id);
+		this.rellenar();
+		this.aTodos({ que: 'gente', gente: this.lista() });
+	}
+
+	recibir(q: Persona, l: Orden[]) {
+		for (const o of l) q.cola.push(o);
+		if (q.cola.length > 40) q.cola.splice(0, q.cola.length - 40);
+	}
+	frase(q: Persona, n: number) {
+		if (!Number.isInteger(n) || n < 0 || n >= FRASES.length || q.frases > 2 * TICS * 3) return;
+		q.frases += 2 * TICS;
+		this.aTodos({ que: 'frase', id: q.id, n });
+	}
+	reportar(q: Persona, id: number, motivo: number) {
+		const j = this.p.jugadores.find((o) => o.id === id);
+		if (!j || j.id === q.id || q.reportes.has(id) || q.reportes.size > 7) return;
+		q.reportes.add(id);
+		this.anota('reporte', { sala: this.codigo, partida: this.jugadas, motivo, de: q.nombre, a: j.nombre, bot: j.bot, bajas: j.bajas, muertes: j.muertes, segundos: Math.round(this.p.t / TICS) });
+		this.json(q, { que: 'gracias' });
+	}
+
+	/** Dónde estaba alguien en el momento que se veía en pantalla, con un tope para que nadie abuse. */
+	private donde(o: Jugador, visto: number): Huella | null {
+		const t = Math.max(this.p.t - ATRAS, Math.min(this.p.t - 1, this.p.t + resta16(visto, (this.p.t * 4) & 65535) / 4)), a = Math.floor(t), k = t - a;
+		const x = this.huellas[a % 32]?.get(o.id), y = this.huellas[(a + 1) % 32]?.get(o.id);
+		if (!x) return null;
+		if (!y || a + 1 >= this.p.t || k < 0.01 || Math.hypot(x.x - y.x, x.z - y.z) > 3) return x;
+		return { x: x.x + (y.x - x.x) * k, y: x.y + (y.y - x.y) * k, z: x.z + (y.z - x.z) * k, alto: k < 0.5 ? x.alto : y.alto };
+	}
+
+	/** Las entradas que tocan en este tic. Se guardan un par de reserva para que un brinco de la red no se note. */
+	private tomar(q: Persona): Entrada[] {
+		q.credito = Math.min(ATRAS, q.credito + 1);
+		if (q.llenando) { if (q.cola.length < 2 && ++q.hambre < 6) return []; if (!q.cola.length) return []; q.llenando = false; q.hambre = 0; }
+		if (!q.cola.length) { q.llenando = true; return []; }
+		const l: Entrada[] = [];
+		let n = q.cola.length > 5 ? (q.cola.length > 12 ? 4 : 2) : 1;
+		while (n-- && q.credito >= 1 && q.cola.length) { const o = q.cola.shift()!; q.credito--; q.ack = o.n; o.e.visto = o.visto; l.push(o.e); }
+		return l;
+	}
+
+	tic() {
+		const p = this.p;
+		if (p.fin) {
+			if (++this.descansa >= DESCANSO) this.nueva();
+			else if (this.descansa % 60 === 0) this.aTodos({ que: 'otra', en: Math.ceil((DESCANSO - this.descansa) / TICS) });
+			for (const q of this.personas.values()) { q.cola = []; if (q.caido >= 0) q.caido++; }
+			return;
+		}
+		const m = new Map<number, Entrada | Entrada[]>();
+		for (const b of this.bots) m.set(b.id, b.decidir(p, this.caminos));
+		for (const q of this.personas.values()) {
+			if (q.frases > 0) q.frases--;
+			if (!q.mandar) { if (++q.caido > GUARDA) { this.salir(q); continue; } }
+			const l = this.tomar(q);
+			if (q.mandar) {
+				const u = l[l.length - 1], s = u ? `${u.mx},${u.mz},${u.giro},${u.disparar}` : q.ultima;
+				if (s === q.ultima) { if (++q.quieto > QUIETO_MAX) { this.json(q, { que: 'no', por: 'quieto' }); this.salir(q); continue; } } else { q.quieto = 0; q.ultima = s; }
+			}
+			// A quien se le cayó la red, su cuerpo se queda parado y sigue contando el tiempo.
+			if (q.mandar) m.set(q.id, l);
+		}
+		avanzar(p, m);
+		const h = new Map<number, Huella>();
+		for (const j of p.jugadores) if (j.vivo) h.set(j.id, { x: j.x, y: j.y, z: j.z, alto: j.alto });
+		this.huellas[p.t % 32] = h;
+		for (const e of p.eventos) this.pasado.push({ t: p.t, e });
+		if (p.t % CADA === 0 || p.fin) this.repartir();
+		if (p.fin) this.aTodos({ que: 'otra', en: DESCANSO / TICS });
+	}
+	private repartir() {
+		const p = this.p;
+		if (this.conectadas) {
+			const comun = escribirComun(this.w, p.jugadores, this.pasado, p.t);
+			for (const q of this.personas.values()) if (q.mandar) q.mandar(escribirFoto(this.w2, p.t, p.queda, p.fin, q.ack, p.jugadores.find((j) => j.id === q.id) ?? null, comun));
+		}
+		this.pasado = [];
+	}
+}

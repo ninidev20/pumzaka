@@ -140,7 +140,7 @@ export class Juego {
 		this.controles.atrapar();
 		sonar('aparece', 0.6);
 	}
-	private mirarComo(j: Jugador) { this.controles.giro = j.giro; this.controles.alza = 0; this.empujeA = this.empujeG = this.devuelve = 0; this.ojos = altoOjos(j); }
+	private mirarComo(j: Jugador, giro = j.giro) { this.controles.giro = giro; this.controles.alza = 0; this.empujeA = this.empujeG = this.devuelve = 0; this.ojos = altoOjos(j); }
 	pausar() { if (this.pantalla !== 'jugando') return; this.pantalla = 'pausa'; this.controles.activo = false; this.controles.soltar(); this.controles.soltarTodo(); this.hacerTabla(); }
 	seguir() { this.pantalla = 'jugando'; this.controles.activo = true; this.controles.atrapar(); this.antes = 0; despertar(); }
 	salir() { this.pantalla = 'menu'; this.controles.activo = false; this.controles.soltar(); this.nuevaVitrina(); }
@@ -305,7 +305,7 @@ export class Juego {
 			case 'vacio': if (e.id === yo?.id) sonar('vacio', 0.35); break;
 			case 'salto': case 'barrida': case 'trampolin': sonar(e.tipo, e.id === yo?.id ? 0.24 : 0.5 * lejano, en(e.id)); break;
 			case 'cae': if (e.fuerza > 6) sonar('caida', Math.min(0.5, e.fuerza / 30) * lejano, en(e.id)); break;
-			case 'aparece': if (e.id === yo?.id) { this.mirarComo(yo); this.verdugo = 0; sonar('aparece', 0.4); } break;
+			case 'aparece': if (e.id === yo?.id) { this.mirarComo(yo, e.giro); this.verdugo = 0; sonar('aparece', 0.4); } break;
 			case 'baila': if (e.id === yo?.id) this.tercera = Math.max(this.tercera, 0.01); break;
 		}
 	}
