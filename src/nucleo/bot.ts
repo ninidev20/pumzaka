@@ -1,0 +1,196 @@
+// Un bot juega con las mismas manos que una persona: devuelve una Entrada y no toca el estado.
+// Ve solo lo que tiene delante, tarda en reaccionar y su puntería tiembla según el nivel.
+import { Azar } from './azar';
+import { ARMAS } from './datos';
+import type { Caminos } from './caminos';
+import { altoOjos, armaDe, QUIETO, type Entrada, type Jugador, type Partida } from './partida';
+
+export interface Nivel {
+	/** Segundos en darse cuenta. */
+	reaccion: number;
+	/** Error de puntería en radianes. */
+	tiembla: number;
+	/** Qué tan rápido lleva la mira al blanco. */
+	gira: number;
+	/** Metros a los que ve. */
+	vista: number;
+	/** Descanso entre ráfagas. */
+	pausa: number;
+}
+export const NIVELES: Record<'suave' | 'normal' | 'bravo', Nivel> = {
+	suave: { reaccion: 0.62, tiembla: 0.085, gira: 4.2, vista: 34, pausa: 0.75 },
+	normal: { reaccion: 0.4, tiembla: 0.052, gira: 6.5, vista: 48, pausa: 0.42 },
+	bravo: { reaccion: 0.22, tiembla: 0.026, gira: 10, vista: 70, pausa: 0.2 }
+};
+
+export class Bot {
+	private azar: Azar;
+	private ruta: { n: number; modo: number }[] = [];
+	private meta = -1;
+	private atasco = 0;
+	private antes = { x: 0, z: 0 };
+	private blanco = 0;
+	private visto = 0;
+	private perdido = 0;
+	private donde = { x: 0, y: 0, z: 0 };
+	private errG = 0; private errA = 0;
+	private lado = 1; private cambiaLado = 0;
+	private rafaga = 0; private pausa = 0;
+	private giro = 0; private alza = 0;
+	private estabaVivo = false;
+	private piensa: number;
+	private salta = 0;
+	private bailara = 0;
+
+	constructor(readonly id: number, public nivel: Nivel, semilla: number) {
+		this.azar = new Azar(semilla);
+		this.piensa = id % 10;
+	}
+
+	decidir(p: Partida, c: Caminos): Entrada {
+		const j = p.jugadores.find((q) => q.id === this.id)!, e: Entrada = { ...QUIETO };
+		if (!j.vivo) { this.estabaVivo = false; return e; }
+		const dt = 1 / 60, z = this.azar;
+		if (!this.estabaVivo) {
+			this.estabaVivo = true;
+			this.giro = j.giro; this.alza = 0; this.ruta = []; this.meta = -1; this.blanco = 0; this.bailara = 0;
+			this.antes = { x: j.x, z: j.z };
+		}
+		const ojos = j.y + altoOjos(j);
+		// Mirar alrededor se hace cada tantos tics y repartido: con muchos bots no se juntan en el mismo.
+		if ((p.t + this.piensa) % 8 === 0) this.buscar(p, j, ojos);
+		const o = this.blanco ? p.jugadores.find((q) => q.id === this.blanco && q.vivo) : undefined;
+		if (this.blanco && !o) {
+			// Lo eliminó: a veces lo celebra si no hay nadie más.
+			if (p.caidos.some((k) => k.de === j.id && k.t < 0.1 && Math.hypot(k.x - j.x, k.z - j.z) < 9) && z.n() < 0.25) this.bailara = 1.8;
+			this.blanco = 0;
+		}
+		let ve = false;
+		if (o) {
+			ve = p.mundo.ve(j.x, ojos, j.z, o.x, o.y + o.alto * 0.7, o.z);
+			if (ve) { this.visto += dt; this.perdido = 0; this.donde = { x: o.x, y: o.y, z: o.z }; }
+			else { this.perdido += dt; if (this.perdido > 2.5) this.blanco = 0; }
+		}
+		const d = o ? Math.hypot(o.x - j.x, o.y - j.y, o.z - j.z) : 99;
+
+		// Adónde va.
+		if (this.bailara > 0 && !o) {
+			this.bailara -= dt;
+			e.bailar = j.baile === 0 && j.suelo;
+			e.giro = j.giro;
+			e.alza = 0;
+			return e;
+		}
+		this.andar(p, c, j, e, o, ve, d);
+
+		// Adónde mira.
+		let g: number, a: number;
+		if (o && (ve || this.perdido < 0.8)) {
+			const w = ARMAS[j.armas[j.arma]], t = w.cohete ? d / w.cohete.v : 0;
+			const px = this.donde.x + o.vx * t, py = this.donde.y + (w.cohete ? (o.suelo ? 0.25 : o.alto * 0.5) : o.alto * 0.68), pz = this.donde.z + o.vz * t;
+			if ((p.t + this.piensa) % 14 === 0) {
+				const m = this.nivel.tiembla * (1 + Math.min(1, Math.hypot(o.vx, o.vz) / 8)) * (this.visto < 1 ? 1.7 - this.visto * 0.7 : 1);
+				this.errG = (z.n() + z.n() - 1) * m;
+				this.errA = (z.n() + z.n() - 1) * m * 0.7;
+			}
+			g = Math.atan2(-(px - j.x), -(pz - j.z)) + this.errG;
+			a = Math.atan2(py - ojos, Math.hypot(px - j.x, pz - j.z)) + this.errA;
+		} else if (Math.hypot(j.vx, j.vz) > 1) { g = Math.atan2(-j.vx, -j.vz) + Math.sin(p.t * 0.013 + this.id) * 0.5; a = Math.sin(p.t * 0.02 + this.id * 2) * 0.07; }
+		else { g = this.giro + 0.02; a = 0; }
+		const dg = corto(g - this.giro), v = this.nivel.gira * dt;
+		this.giro += Math.max(-v * 1.6, Math.min(v * 1.6, dg * Math.min(1, v * 2.4)));
+		this.alza += Math.max(-v, Math.min(v, (a - this.alza) * Math.min(1, v * 2.4)));
+		// Caminar se decidió en el mundo; aquí se pasa a lados y adelante según la mirada.
+		const s = Math.sin(this.giro), k = Math.cos(this.giro), wx = e.mx, wz = e.mz;
+		e.mx = wx * k - wz * s;
+		e.mz = -wx * s - wz * k;
+		e.giro = this.giro;
+		e.alza = this.alza;
+
+		// Armas.
+		const w = armaDe(j), tipo = j.armas[j.arma];
+		if (o && ve) {
+			const quiere = d > 26 && j.armas.includes('sniper') ? 'sniper' : d > 6.5 && d < 20 && this.id % 3 === 0 && j.armas.includes('bazuca') ? 'bazuca' : 'metralleta';
+			if (quiere !== tipo && j.enfria <= 0 && this.visto < 0.5 && j.armas.includes(quiere)) e.arma = j.armas.indexOf(quiere);
+			e.apuntar = tipo === 'sniper' || (tipo === 'metralleta' && d > 14);
+			const listo = this.visto > this.nivel.reaccion && Math.abs(corto(g - this.giro)) < 0.05 + 0.5 / d && (tipo !== 'sniper' || j.mira > 0.95);
+			this.pausa -= dt;
+			if (listo && this.pausa <= 0) {
+				if (tipo === 'bazuca' && d < 4) e.arma = 0;
+				else e.disparar = true;
+				this.rafaga += dt;
+				if (this.rafaga > (tipo === 'metralleta' ? 0.55 + this.azar.n() * 0.02 : 0.1)) { this.rafaga = 0; this.pausa = this.nivel.pausa * (0.6 + z.n() * 0.8); }
+			}
+		} else {
+			this.rafaga = 0;
+			if (j.balas[j.arma] < w.cargador * 0.5) e.recargar = true;
+			else if (tipo !== 'metralleta' && p.t % 90 === this.piensa && j.armas.includes('metralleta')) e.arma = j.armas.indexOf('metralleta');
+		}
+		return e;
+	}
+
+	private buscar(p: Partida, j: Jugador, ojos: number) {
+		let mejor = 0, nota = 0;
+		for (const o of p.jugadores) {
+			if (o === j || !o.vivo || !enemigos(j, o)) continue;
+			const dx = o.x - j.x, dy = o.y - j.y, dz = o.z - j.z, d = Math.hypot(dx, dy, dz);
+			if (d > this.nivel.vista) continue;
+			const cara = (-Math.sin(this.giro) * dx - Math.cos(this.giro) * dz) / (Math.hypot(dx, dz) || 1);
+			const leDio = j.ultimo === o.id && j.sano < 1.2;
+			if (cara < 0.35 && !leDio && !(d < 5)) continue;
+			if (!p.mundo.ve(j.x, ojos, j.z, o.x, o.y + o.alto * 0.75, o.z)) continue;
+			const n = 1 / (d + 4) + (o.id === this.blanco ? 0.04 : 0) + (leDio ? 0.08 : 0);
+			if (n > nota) { nota = n; mejor = o.id; }
+		}
+		if (mejor && mejor !== this.blanco && (!this.blanco || this.perdido > 0.3 || nota > 0.12)) { this.blanco = mejor; this.visto = 0; this.perdido = 0; }
+	}
+
+	private andar(p: Partida, c: Caminos, j: Jugador, e: Entrada, o: Jugador | undefined, ve: boolean, d: number) {
+		const z = this.azar, dt = 1 / 60;
+		if (Math.hypot(j.x - this.antes.x, j.z - this.antes.z) > 0.6) { this.antes = { x: j.x, z: j.z }; this.atasco = 0; }
+		else this.atasco += dt;
+		if (this.ruta.length === 0 || this.atasco > 1.1) {
+			if (this.atasco > 1.1) { this.atasco = 0; this.salta = 0.2; }
+			const aqui = c.cercano(j.x, j.y, j.z);
+			this.meta = this.elegir(p, c, j, o);
+			this.ruta = c.ruta(aqui, this.meta);
+			if (!this.ruta.length) this.ruta = [{ n: aqui, modo: 0 }];
+		}
+		let wx = 0, wz = 0;
+		const s = this.ruta[0];
+		if (s) {
+			const n = c.nodos[s.n], dx = n.x - j.x, dz = n.z - j.z, l = Math.hypot(dx, dz);
+			if (l < (s.modo === 1 ? 0.35 : 0.6) && Math.abs(n.y - j.y) < 1) this.ruta.shift();
+			else if (l > 7 && s.modo !== 3) this.ruta = [];
+			else if (s.modo === 3 && !j.suelo) { /* va volando */ }
+			else { wx = dx / (l || 1); wz = dz / (l || 1); }
+			if (s.modo === 1 && j.suelo && l < 1.9) e.saltar = p.t % 6 < 3;
+		}
+		if (o && ve) {
+			this.cambiaLado -= dt;
+			if (this.cambiaLado <= 0) { this.lado = z.n() < 0.5 ? -1 : 1; this.cambiaLado = 0.35 + z.n() * 0.9; if (z.n() < 0.16) this.salta = 0.1; }
+			const dx = (o.x - j.x) / (d || 1), dz = (o.z - j.z) / (d || 1), sniper = j.armas[j.arma] === 'sniper';
+			const tira = sniper ? 0 : d > 15 ? 0.7 : d < 6 ? -0.6 : 0.1;
+			const lx = -dz * this.lado + dx * tira, lz = dx * this.lado + dz * tira;
+			// Solo pelea de lado si ahí hay piso; si no, sigue su camino.
+			const h = p.mundo.piso(j.x + lx * 1.2, j.y + 0.6, j.z + lz * 1.2);
+			if (h > j.y - 1.2) { wx = lx; wz = lz; if (sniper && j.mira > 0.5) { wx *= 0.3; wz *= 0.3; } }
+			else this.lado *= -1;
+		} else if (j.suelo && this.ruta.length > 5 && z.n() < 0.006) e.agachar = true;
+		if (j.barre > 0) e.agachar = true;
+		if (this.salta > 0) { this.salta -= dt; e.saltar = true; }
+		e.mx = wx;
+		e.mz = wz;
+	}
+
+	/** A la bulla: donde suena o donde lo vio por última vez; si no, a cualquier parte. */
+	private elegir(p: Partida, c: Caminos, j: Jugador, o?: Jugador): number {
+		const z = this.azar;
+		if (o || this.perdido > 0) if (Math.hypot(this.donde.x - j.x, this.donde.z - j.z) > 3) return c.cercano(this.donde.x, this.donde.y, this.donde.z);
+		const vivos = p.jugadores.filter((q) => q !== j && q.vivo && enemigos(j, q));
+		if (vivos.length && z.n() < 0.55) { const q = z.de(vivos); return c.cercano(q.x + z.entre(-6, 6), q.y, q.z + z.entre(-6, 6)); }
+		return z.entero(c.nodos.length);
+	}
+}
+export const enemigos = (a: Jugador, b: Jugador) => a !== b;
+const corto = (a: number) => { a = (a + Math.PI) % (Math.PI * 2); return (a < 0 ? a + Math.PI * 2 : a) - Math.PI; };
