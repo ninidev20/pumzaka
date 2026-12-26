@@ -427,9 +427,9 @@ export class Juego {
 		if (this.linea && this.red && this.cuadro % 30 === 0) { this.red.ping = Math.round(this.linea.ping); this.red.otra = this.linea.otra; }
 		const l = this.pantalla === 'entrando' ? null : this.linea;
 		if (yo) {
-			this.ayudar(yo, dt);
+			if (!this.estreno) this.ayudar(yo, dt);
 			e = c.leer(dt, yo.arma, yo.armas.length);
-			if (this.aparato === 'tactil' && this.ajustes.solo && this.hud.objetivo && yo.vivo && !guardado(this.p, yo) && yo.armas[yo.arma] !== 'bazuca' && (yo.armas[yo.arma] !== 'sniper' || yo.mira > 0.96)) e.disparar = true;
+			if (this.aparato === 'tactil' && !this.estreno && this.ajustes.solo && this.hud.objetivo && yo.vivo && !guardado(this.p, yo) && yo.armas[yo.arma] !== 'bazuca' && (yo.armas[yo.arma] !== 'sniper' || yo.mira > 0.96)) e.disparar = true;
 			this.alVolante(yo, e, dt);
 			if (this.estreno) this.esperarte(yo, e);
 			if (this.hud.lugar && this.pantalla === 'jugando') { if (e.disparar && !this.gatillo) this.verOtro(); this.gatillo = e.disparar; if (e.usar && !this.red?.privada && !this.deLiga) { this.otra(); return; } }
