@@ -31,7 +31,7 @@
 	</div>
 	{#if j.mapita}<div class={['mapa', { baja: h.zonas.length }]}><Mapita {j} /></div>{/if}
 	{#if h.mojado}<div class="mojado"></div>{/if}
-	{#if j.pistas && !h.muerto && !h.carro && !(h.horda && h.nuestros) && !(h.grupo && (h.mojado || j.avisos.length))}<div class={['lema', { horda: h.horda, baja: h.zonas.length }]}>{h.lema}</div>{/if}
+	{#if j.pistas && !j.estreno && !h.muerto && !h.carro && !(h.horda && h.nuestros) && !(h.grupo && (h.mojado || j.avisos.length))}<div class={['lema', { horda: h.horda, baja: h.zonas.length }]}>{h.lema}</div>{/if}
 	{#each j.marcas as m (m.k)}<div class={['marca', m.tipo, { mio: m.mio, borde: m.borde, libre: m.libre }]} style:left="{m.x}%" style:top="{m.y}%">{#if m.tipo === 'aliado'}{m.texto}{:else}<i></i><span>{m.texto} <small>{m.lejos} m</small></span>{/if}</div>{/each}
 	<ul class="avisos" aria-live="polite">{#each j.avisos as q (q.k)}<li class={{ bueno: q.bueno }}>{q.texto}</li>{/each}</ul>
 	<ul class="feed">
@@ -70,7 +70,7 @@
 		<div class={["caido fuera", { tapado: j.verTabla }]}><b>{h.lugar ? `Quedaste de ${h.lugar}.º` : 'Quedaste fuera'}</b><span>{#if h.verdugo}<Arma n={h.con} alto={16} /> {h.verdugo}{:else}{h.con === 'aguacero' ? 'Te agarró el aguacero' : h.con === 'agua' ? 'Al agua, pato' : 'Esa fue tuya'}{/if}</span></div>
 		{#if h.viendo}<div class="viendo"><span>Viendo a <b>{h.viendo}</b></span>{#if !tacto}<span><kbd>{j.aparato === 'control' ? 'Gatillo' : 'Clic'}</kbd> ver a otro</span>{#if !j.red?.privada}<span><kbd>{j.aparato === 'control' ? 'X' : 'F'}</kbd> otra partida</span>{/if}{/if}</div>{/if}
 	{:else if h.muerto}
-		<div class="caido"><b>{h.verdugo ? `Te eliminó ${h.verdugo}` : h.con === 'agua' ? 'Al agua, pato' : 'Esa fue tuya'}</b><span>{#if h.verdugo && h.con !== 'agua'}<Arma n={h.con} alto={16} />{/if} Vuelves en {h.vuelve.toFixed(1).replace('.', ',')}</span>
+		<div class="caido"><b>{h.verdugo ? `Te eliminó ${h.verdugo}` : h.con === 'agua' ? 'Al agua, pato' : 'Esa fue tuya'}</b><span>{#if h.verdugo && h.con !== 'agua'}<Arma n={h.con} alto={16} />{/if} Vuelves en {h.vuelve.toFixed(1)}</span>
 			{#if h.zonas.length && !tacto}<div class={['sitio', { oculto: j.verTabla }]}><Salidas {j} /></div>{/if}
 		</div>
 	{:else if h.baile}

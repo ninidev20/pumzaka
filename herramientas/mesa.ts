@@ -49,7 +49,7 @@ export async function abrir(w: number, h: number, tactil = false, pagina = 'dist
 		raton(dx: number, dy: number) { const e = new win.MouseEvent('mousemove', { bubbles: true }); Object.defineProperties(e, { movementX: { value: dx }, movementY: { value: dy } }); win.dispatchEvent(e); },
 		clic(b: number, abajo = true) { win.document.querySelector('canvas').dispatchEvent(new win.MouseEvent(abajo ? 'mousedown' : 'mouseup', { button: b, bubbles: true })); },
 		boton(t: string) { const b = [...win.document.querySelectorAll('button')].find((q: any) => q.textContent.trim() === t || q.getAttribute('aria-label') === t) as any; if (!b) throw new Error('No hay botón ' + t); b.click(); },
-		texto: () => win.document.body.textContent.replace(/\s+/g, ' '),
+		texto: () => win.document.getElementById('app').textContent.replace(/\s+/g, ' '),
 		async foto(ruta: string) { const d = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, d); for (let i = 3; i < d.length; i += 4) d[i] = 255; await sharp(d, { raw: { width: w, height: h, channels: 4 } }).flip().png().toFile(ruta); }
 	};
 	return mesa;

@@ -39,3 +39,4 @@
 - **Marca:** el nivel y la duda de alguien en una cola. **Colocación:** las cinco primeras partidas de la temporada.
 - **Acta:** lo que la sala entrega al terminar una partida de liga. **Vigía:** lo que mide la puntería.
 - **Vitrina:** lo que se vende. **Artículo:** una pintura con precio. **Cobro:** quien recibe el dinero por fuera. **Aviso:** lo que manda firmado cuando alguien paga o se le devuelve.
+- **Estreno:** la primera partida de alguien, que lo espera sin que nadie lo toque. **Guardia:** lo que vigila el servidor desde otra máquina.

@@ -200,8 +200,8 @@ function sitio(p: Partida, j: Jugador): Punto {
 	const base = j.equipo >= 0 ? p.mundo.datos.lugares.bases : undefined, mia = base?.[j.equipo], suya = base?.[1 - j.equipo];
 	for (const s of p.mundo.datos.aparecer) {
 		let n = p.azar.n() * 6;
-		// Por equipos se sale del lado propio.
-		if (mia && suya) n += Math.max(-12, Math.min(12, (Math.hypot(s.x - suya.x, s.z - suya.z) - Math.hypot(s.x - mia.x, s.z - mia.z)) * 0.55));
+		// Por equipos se sale del lado propio. Con la bola, solo al empezar: ella se mueve, y un lado mejor que el otro sería ventaja.
+		if (mia && suya && (p.reglas.cosa !== 'bola' || p.t < 60)) n += Math.max(-12, Math.min(12, (Math.hypot(s.x - suya.x, s.z - suya.z) - Math.hypot(s.x - mia.x, s.z - mia.z)) * 0.55));
 		for (const o of p.jugadores) {
 			if (o === j || !o.vivo) continue;
 			const d = Math.hypot(o.x - s.x, o.z - s.z);
