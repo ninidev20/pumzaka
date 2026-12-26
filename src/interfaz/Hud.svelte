@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { MODOS, type Modo } from '../nucleo/reglas';
 	import { ARMAS } from '../nucleo/datos';
 	import type { Juego } from '../juego/juego.svelte';
 	import Arma from './Arma.svelte';
@@ -31,7 +32,7 @@
 	</div>
 	{#if j.mapita}<div class={['mapa', { baja: h.zonas.length }]}><Mapita {j} /></div>{/if}
 	{#if h.mojado}<div class="mojado"></div>{/if}
-	{#if j.pistas && !j.estreno && !h.muerto && !h.carro && !(h.horda && h.nuestros) && !(h.grupo && (h.mojado || j.avisos.length))}<div class={['lema', { horda: h.horda, baja: h.zonas.length }]}>{h.lema}</div>{/if}
+	{#if j.pistas && j.pantalla === 'jugando' && !j.estreno && !h.muerto && !h.carro && !(h.horda && h.nuestros) && !(h.grupo && (h.mojado || j.avisos.length))}<div class={['lema', { horda: h.horda, baja: h.zonas.length }]}><b>{MODOS[h.modo as Modo].nombre}</b> <span>{h.lema}</span></div>{/if}
 	{#each j.marcas as m (m.k)}<div class={['marca', m.tipo, { mio: m.mio, borde: m.borde, libre: m.libre }]} style:left="{m.x}%" style:top="{m.y}%">{#if m.tipo === 'aliado'}{m.texto}{:else}<i></i><span>{m.texto} <small>{m.lejos} m</small></span>{/if}</div>{/each}
 	<ul class="avisos" aria-live="polite">{#each j.avisos as q (q.k)}<li class={{ bueno: q.bueno }}>{q.texto}</li>{/each}</ul>
 	<ul class="feed">
@@ -124,6 +125,7 @@
 	.altura { margin-left: 10px; }
 	.marca.zona i { background: #ff5a44; } .marca.zona.mio i { background: #4f9bff; } .marca.zona.libre i { background: #e9e4d8; } .marca.zona { font-size: 14px; }
 	.lema.baja { top: calc(var(--arriba) + 80px); }
+	.lema b { display: block; font: 400 clamp(20px, 5.4vw, 30px)/1.1 var(--letrero); color: var(--amarillo); -webkit-text-stroke: 6px var(--tinta); paint-order: stroke fill; }
 	.lema { position: absolute; left: 0; right: 0; top: calc(var(--arriba) + 50px); text-align: center; font-size: 18px; padding: 0 var(--orilla); }
 	.marca { position: absolute; transform: translate(-50%, -100%); display: grid; justify-items: center; font-size: 15px; white-space: nowrap; } .marca.aliado { color: #9cc8ff; font-size: 14px; opacity: .85; }
 	.marca i { width: 17px; height: 17px; transform: rotate(45deg); background: #ff5a44; border: 3px solid #1a1622; } .marca.mio i { background: #4f9bff; } .marca.bola i { border-radius: 50%; background: var(--amarillo); } .marca.base i { background: #4f9bff; border-radius: 4px; } .marca.borde { transform: translate(-50%, -50%); } .marca.borde span { display: none; }

@@ -9,6 +9,7 @@ import { cargaDe, enCasa } from '../nucleo/objetivos';
 import { dentro, enTierra, segura } from '../nucleo/zonas';
 import { AFUERA } from '../nucleo/vuelo';
 import { MODOS } from '../nucleo/reglas';
+import { Sorteo } from './sorteo';
 import { altoOjos, apertura, armaDe, avanzar, contraCuerpo, crearPartida, enemigos, enMira, meter, rumbo, tabla, TODOS, type Entrada, type Jugador, type Partida } from '../nucleo/partida';
 import { giroCorto, hacia, mezclar, topar } from '../motor/mates';
 import { ADORNOS } from '../motor/adornos';
@@ -162,7 +163,7 @@ export class Juego {
 		requestAnimationFrame((t) => this.vuelta(t));
 	}
 
-	private mapa = '';
+	mapa = '';
 	private mundos = new Map<string, Mundo>();
 	private rutas = new Map<string, Caminos>();
 	private ponerMapa(id: string) {
@@ -206,20 +207,23 @@ export class Juego {
 		this.bots.push(new Bot(j.id, NIVELES[orden[n]], this.semilla * 31 + i));
 	}
 
-	jugar() {
+	private sorteo = new Sorteo();
+	/** `fijo`: se juega lo escogido aunque esté puesto «lo que sea». */
+	jugar(fijo = false) {
 		despertar();
 		this.colgar();
 		this.inicioJugar = performance.now();
 		this.medida.tiro = 0;
+		const azar = this.ajustes.azar && !fijo; if (azar) this.ajustes.modo = this.sorteo.modo();
 		const modo = this.ajustes.modo, l = mapasDe(modo);
-		this.ponerMapa(l.includes(this.ajustes.mapa) ? this.ajustes.mapa : l[this.semilla % l.length]);
+		this.ponerMapa(azar ? this.sorteo.mapa(l) : l.includes(this.ajustes.mapa) ? this.ajustes.mapa : l[this.semilla % l.length]);
 		this.manada = new Manada();
 		if (MODOS[modo].carros) void this.caminos.carros;
 		this.p = crearPartida(this.caminos.mundo, modo === 'zombis' ? { ...MODOS.zombis, dureza: { suave: 0.72, normal: 1, bravo: 1.35 }[this.ajustes.dificultad] } : MODOS[modo], this.semilla++);
 		this.esc.limpiar();
 		this.esc.vitrina = null;
 		this.bots = [];
-		this.yo = meter(this.p, this.ajustes.nombre.trim() || 'Tú', false, this.ajustes.aspecto, this.ajustes.armas);
+		this.yo = meter(this.p, this.ajustes.nombre.trim() || 'Tú', false, this.ajustes.aspecto, azar ? this.sorteo.armas() : this.ajustes.armas);
 		this.yo.gala = $state.snapshot(this.ajustes.gala);
 		this.cuaderno = new Cuaderno(this.p, this.yo.id);
 		for (let i = 0; i < (modo === 'zombis' ? this.ajustes.compas : MODOS[modo].plazas - 1); i++) this.meterBot(i + 1, this.ajustes.dificultad);
@@ -247,6 +251,7 @@ export class Juego {
 	/** Entra a una partida en línea: la de un enlace, una propia para invitar o la primera con puesto. */
 	entrarEnLinea(como: { sala?: string; crear?: boolean; liga?: ColaDe } = {}) {
 		despertar();
+		if (this.ajustes.azar && !como.sala && !como.liga) this.ajustes.modo = this.sorteo.modo();
 		this.colgar();
 		this.nota = '';
 		this.inicioJugar = performance.now();
@@ -297,7 +302,7 @@ export class Juego {
 	private seguirSolo(l: Linea, avisado: boolean) {
 		const v = l.p!, yo = l.yo, { modo, mapa } = this.ajustes, pausado = this.pantalla === 'pausa', mira = { giro: this.controles.giro, alza: this.controles.alza };
 		this.ajustes.modo = v.reglas.id; this.ajustes.mapa = v.mundo.datos.id;
-		try { this.jugar(); } finally { this.ajustes.modo = modo; this.ajustes.mapa = mapa; }
+		try { this.jugar(true); } finally { this.ajustes.modo = modo; this.ajustes.mapa = mapa; }
 		const p = this.p, nuevo = this.yo!;
 		if (yo && yo.equipo >= 0 && yo.equipo !== nuevo.equipo) p.puntos = [v.puntos[1], v.puntos[0]] as typeof p.puntos; else if (!p.horda) p.puntos = [...v.puntos] as typeof p.puntos;
 		if (yo && !p.ultimo && !p.horda) { Object.assign(nuevo, { bajas: yo.bajas, muertes: yo.muertes }); p.queda = Math.max(60, v.queda); if (yo.vivo && !yo.en) { Object.assign(nuevo, { x: yo.x, y: yo.y, z: yo.z, giro: yo.giro }); Object.assign(this.controles, mira); } }
@@ -393,7 +398,7 @@ export class Juego {
 	/** Primera vez en este navegador y sin enlace a ninguna parte: en vez del menú, ya estás jugando. */
 	private readonly nueva = (() => { try { return localStorage.getItem('pumzaka.ajustes') === null && (!location.hash || location.hash === '#prueba-nueva') && !new URLSearchParams(location.search).has('compra'); } catch { return false; } })();
 	estreno = $state(false);
-	private estrenar() { this.jugar(); this.estreno = true; this.giroEstreno = this.controles.giro; this.cuaderno = null; }
+	private estrenar() { this.jugar(true); this.estreno = true; this.giroEstreno = this.controles.giro; this.cuaderno = null; }
 	/** Mientras no se toque nada, nadie te hace daño y el reloj espera. */
 	private esperarte(yo: Jugador, e: Entrada) {
 		if (e.mx || e.mz || e.disparar || e.saltar || e.lanzar || e.recargar || e.apuntar || Math.abs(this.controles.giro - this.giroEstreno) > 0.12) { this.estreno = false; this.cuaderno = new Cuaderno(this.p, yo.id); yo.protegido = 2; return; }
