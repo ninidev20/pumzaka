@@ -27,6 +27,8 @@ export interface Ajustes {
 	idioma: '' | 'es' | 'en';
 	armas: TipoArma[];
 	modo: Modo;
+	/** «Lo que sea»: cada partida trae otro modo, otro mapa y otras armas. */
+	azar: boolean;
 	/** Mapa contra bots; vacío es uno distinto cada vez. */
 	mapa: string;
 	/** Bots que te acompañan contra los zombis. */
@@ -34,7 +36,7 @@ export interface Ajustes {
 	/** Pinturas de armas, baile, efecto y espray. */
 	gala: Gala;
 }
-export const NORMAL: Ajustes = { nombre: '', idioma: '', aspecto: 0, dificultad: 'normal', sensibilidad: 1, apuntando: 0.8, tactil: 1, campo: 95, volumen: 0.7, musica: 0.5, invertir: false, solo: true, calidad: 'auto', calma: false, enemigo: 'rojo', verNumeros: true, armas: ARMAS_BASE, modo: 'todos', mapa: 'patio', compas: 1, gala: SENCILLA };
+export const NORMAL: Ajustes = { nombre: '', idioma: '', aspecto: 0, dificultad: 'normal', sensibilidad: 1, apuntando: 0.8, tactil: 1, campo: 95, volumen: 0.7, musica: 0.5, invertir: false, solo: true, calidad: 'auto', calma: false, enemigo: 'rojo', verNumeros: true, armas: ARMAS_BASE, modo: 'todos', azar: false, mapa: 'patio', compas: 1, gala: SENCILLA };
 const CLAVE = 'pumzaka.ajustes';
 
 export function leer(crudo: string | null): Ajustes {

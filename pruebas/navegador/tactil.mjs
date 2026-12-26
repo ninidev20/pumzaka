@@ -30,7 +30,7 @@ async function sueltos(f, w, donde) {
 async function zombis(p, f, foto, w, tactil) {
 	await f.evaluate(() => { const j = window.pumzaka; clearInterval(window.__inmortal); if (j.pantalla !== 'menu') j.salir(); j.ajustes.mapa = 'casco'; j.ajustes.modo = 'zombis'; j.ajustes.compas = 1; });
 	await p.waitForTimeout(300);
-	await f.click('.cual'); await p.waitForTimeout(400); await foto(`zombis-escoger-${w}`);
+	await f.click('#modos'); await p.waitForTimeout(400); await foto(`zombis-escoger-${w}`);
 	await f.evaluate(() => {
 		const j = window.pumzaka; j.jugar();
 		window.__planta = (que) => { clearInterval(window.__p); window.__p = setInterval(() => { const y = j.yo, z = j.p; if (!y) return;
@@ -64,7 +64,7 @@ async function zombis(p, f, foto, w, tactil) {
 /** Choques: subirse, manejar, el turbo, el tanque con su cañón y bajarse. */
 async function carros(p, f, foto, w, tactil) {
 	await f.evaluate(() => { const j = window.pumzaka; if (j.pantalla !== 'menu') j.salir(); j.ajustes.modo = 'choques'; j.ajustes.mapa = ''; });
-	await p.waitForTimeout(300); await f.click('.cual'); await p.waitForTimeout(400); await foto(`choques-escoger-${w}`);
+	await p.waitForTimeout(300); await f.click('#modos'); await p.waitForTimeout(400); await foto(`choques-escoger-${w}`);
 	await f.evaluate(() => {
 		const j = window.pumzaka; j.jugar(); j.bots = [];
 		setInterval(() => { const y = j.yo; if (!y) return; y.vida = 100; y.protegido = 1; const c = j.p.carros.find((q) => q.id === y.en); if (c) c.vida = Math.max(c.vida, 300); }, 8);
@@ -93,7 +93,7 @@ async function carros(p, f, foto, w, tactil) {
 /** Territorios: volar las dos naves con los botones, tirarse, ver las zonas y escoger dónde volver. */
 async function naves(p, f, foto, w, tactil) {
 	await f.evaluate(() => { const j = window.pumzaka; if (j.pantalla !== 'menu') j.salir(); j.ajustes.modo = 'territorios'; j.ajustes.mapa = ''; });
-	await p.waitForTimeout(300); await f.click('.cual'); await p.waitForTimeout(400); await foto(`territorios-escoger-${w}`);
+	await p.waitForTimeout(300); await f.click('#modos'); await p.waitForTimeout(400); await foto(`territorios-escoger-${w}`);
 	await f.evaluate(() => {
 		const j = window.pumzaka; j.jugar(); j.bots = [];
 		window.__sano = setInterval(() => { const y = j.yo; if (!y) return; y.vida = 100; y.protegido = 1; const c = j.p.carros.find((q) => q.id === y.en); if (c) c.vida = Math.max(c.vida, 220); }, 8);
@@ -132,7 +132,7 @@ async function naves(p, f, foto, w, tactil) {
 async function ultimo(p, f, foto, w, tactil) {
 	const espera = (g, a) => f.waitForFunction(g, a, { timeout: 20000 }).then(() => true, () => false);
 	await f.evaluate(() => { const j = window.pumzaka; if (j.pantalla !== 'menu') j.salir(); j.ajustes.modo = 'ultimo'; j.ajustes.mapa = ''; });
-	await p.waitForTimeout(300); await f.click('.cual'); await p.waitForTimeout(400); await foto(`ultimo-escoger-${w}`);
+	await p.waitForTimeout(300); await f.click('#modos'); await p.waitForTimeout(400); await foto(`ultimo-escoger-${w}`);
 	const corta = await f.evaluate(() => [...document.querySelectorAll('.modos button')].filter((q) => q.scrollWidth > q.clientWidth + 1).map((q) => q.textContent).join(', ')); prueba('los nombres de los modos caben', !corta, corta);
 	await f.evaluate(() => { window.pumzaka.jugar(); }); await p.waitForTimeout(1200);
 	prueba('hay mapita y dice cuántos quedan', await espera(() => document.querySelectorAll('.mapa canvas').length === 1 && /2\d/.test(document.querySelector('.marcador')?.textContent ?? '')), await f.locator('.marcador').innerText().catch(() => ''));
@@ -200,7 +200,7 @@ for (const [nombre, w, h, ruta] of [['parado', 360, 780, '/'], ['acostado', 780,
 	const J = (g) => f.evaluate(g), cdp = await c.newCDPSession(p);
 	console.log(`\n${nombre} ${w}×${h}: abrió en ${Math.round(await J(() => window.pumzaka.medida.listo))} ms, aparato ${await J(() => window.pumzaka.aparato)}`);
 	const foto = async (n) => { if (process.env.FOTOS_EN_REGISTRO) console.log(`FOTO ${n} ${(await p.screenshot({ type: 'jpeg', quality: 45, scale: 'css' })).toString('base64')}`); };
-	if (nombre !== 'en marco') { await p.waitForTimeout(600); await foto(`menu-${w}`); await f.tap('.cual'); await p.waitForTimeout(400); await foto(`escoger-${w}`); await p.reload(); await f.waitForFunction(() => window.pumzaka?.pantalla === 'menu'); }
+	if (nombre !== 'en marco') { await p.waitForTimeout(600); await foto(`menu-${w}`); await f.tap('#modos'); await p.waitForTimeout(400); await foto(`escoger-${w}`); await p.reload(); await f.waitForFunction(() => window.pumzaka?.pantalla === 'menu'); }
 	await f.tap('#jugar');
 	await f.waitForFunction(() => window.pumzaka.pantalla === 'jugando');
 	await J(() => { const j = window.pumzaka; j.yoP = () => j.p.jugadores[0]; window.__inmortal = setInterval(() => { const y = j.yoP(); y.vida = 100; y.protegido = 1; for (const q of j.p.jugadores.slice(1)) { q.vivo = false; q.vuelve = 9; } }, 8); });
@@ -391,7 +391,7 @@ if (toca('entrada')) {
 		const foto = async (n) => { if (process.env.FOTOS_EN_REGISTRO) console.log(`FOTO ${n}-${w} ${(await p.screenshot({ type: 'jpeg', quality: 45, scale: 'css' })).toString('base64')}`); };
 		const cabe = async (n) => { const l = await p.evaluate(() => [...document.querySelectorAll('button, .caja p, .armario p, .titulo span')].filter((q) => { const r = q.getBoundingClientRect(); return r.width && (q.scrollWidth > q.clientWidth + 1 || (q.tagName === 'BUTTON' && q.scrollHeight > q.clientHeight + 3) || r.left < -1 || r.right > innerWidth + 1); }).map((q) => q.textContent.trim().slice(0, 24))); prueba(`en inglés cabe ${n} a ${w}`, l.length === 0, l.join(', ')); };
 		await p.goto('http://localhost:8123/#prueba'); await p.waitForFunction(() => window.pumzaka?.pantalla === 'menu' && /Play/.test(document.querySelector('#jugar')?.textContent ?? '')); await foto('en-menu'); await cabe('el menú');
-		await p.click('.cual'); await p.waitForTimeout(200); await foto('en-escoger'); await cabe('escoger'); await p.evaluate(() => [...document.querySelectorAll('button')].filter((q) => q.textContent.trim() === 'Done').at(-1).click());
+		await p.click('#modos'); await p.waitForTimeout(200); await foto('en-escoger'); await cabe('escoger'); await p.evaluate(() => [...document.querySelectorAll('button')].filter((q) => q.textContent.trim() === 'Done').at(-1).click());
 		await p.click('text=Wardrobe'); await p.waitForTimeout(200); await cabe('el armario'); await p.evaluate(() => (window.pumzaka.armario = 'carro')); await p.waitForTimeout(200); await cabe('los carros'); await p.evaluate(() => (window.pumzaka.armario = ''));
 		await p.click('text=Settings'); await p.waitForTimeout(200); await foto('en-ajustes'); await cabe('los ajustes'); await p.evaluate(() => [...document.querySelectorAll('button')].filter((q) => q.textContent.trim() === 'Done').at(-1).click());
 		await p.evaluate(() => { const j = window.pumzaka; j.ajustes.modo = 'territorios'; j.jugar(); }); await p.waitForTimeout(1500); await foto('en-juego'); await sueltos(p, w, 'en inglés');
