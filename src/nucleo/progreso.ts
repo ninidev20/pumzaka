@@ -1,12 +1,12 @@
 // Niveles, premios y retos. Lo usan igual el navegador (para quien juega sin cuenta) y el servidor (para quien
 // tiene), así nadie ve un número y recibe otro. Nada de aquí toca la partida: solo la mira.
 import type { TipoArma } from './datos';
-import { BAILES, EFECTOS, ESPRAIS, G, GENTE, PINTAS, TIPOS, type Gala } from './galas';
+import { BAILES, BOCINAS, EFECTOS, ESPRAIS, G, GENTE, PINTAS, TIPOS, type Gala } from './galas';
 import { tabla, type Partida } from './partida';
 import type { Modo } from './reglas';
 
 /** Lo que alguien hizo en una partida. */
-export interface Resumen { modo: Modo; bajas: number; cabezas: number; lejos: number; con: Partial<Record<TipoArma | 'granada', number>>; capturas: number; oleadas: number; jefes: number; baila: number; segundos: number; termina: boolean; gana: boolean; puesto: number }
+export interface Resumen { modo: Modo; bajas: number; cabezas: number; lejos: number; con: Partial<Record<TipoArma | 'granada' | 'canon' | 'atropello', number>>; capturas: number; oleadas: number; jefes: number; baila: number; segundos: number; termina: boolean; gana: boolean; puesto: number }
 export const resumenVacio = (modo: Modo): Resumen => ({ modo, bajas: 0, cabezas: 0, lejos: 0, con: {}, capturas: 0, oleadas: 0, jefes: 0, baila: 0, segundos: 0, termina: false, gana: false, puesto: 0 });
 
 /** Va anotando lo que hace un jugador. Hay que darle a leer los eventos de cada tic. */
@@ -58,26 +58,29 @@ export function nivelDe(xp: number): { nivel: number; lleva: number; pide: numbe
 	return { nivel, lleva: xp, pide: costo(nivel) };
 }
 
-export type Tipo = 'gente' | 'pinta' | 'baile' | 'efecto' | 'espray';
+export type Tipo = 'gente' | 'pinta' | 'baile' | 'efecto' | 'espray' | 'carro' | 'bocina';
+/** Qué clase de cosa va en cada puesto de una gala. */
+export const tipoDe = (i: number): Tipo => (i < TIPOS.length ? 'pinta' : i === G.baile ? 'baile' : i === G.efecto ? 'efecto' : i === G.espray ? 'espray' : i === G.carro ? 'carro' : 'bocina');
 export interface Cosa { tipo: Tipo; n: number }
 const c = (tipo: Tipo, n: number): Cosa => ({ tipo, n });
 /** Con lo que arranca todo el mundo. */
-const DE_SALIDA: Cosa[] = [c('gente', 0), c('gente', 1), c('gente', 2), c('gente', 3), c('pinta', 0), c('baile', 0), c('baile', 1), c('efecto', 0), c('espray', 0), c('espray', 5)];
+const DE_SALIDA: Cosa[] = [c('gente', 0), c('gente', 1), c('gente', 2), c('gente', 3), c('pinta', 0), c('baile', 0), c('baile', 1), c('efecto', 0), c('espray', 0), c('espray', 5), c('carro', 0), c('carro', 1), c('carro', 2), c('bocina', 0), c('bocina', 1)];
 /** Un premio por nivel, desde el 2. Se agrega al final: mover uno le quitaría algo a alguien. */
 export const PREMIOS: Cosa[] = [
 	c('pinta', 1), c('espray', 1), c('gente', 4), c('efecto', 1), c('pinta', 2), c('baile', 2), c('espray', 2), c('gente', 5), c('pinta', 3), c('espray', 7),
 	c('gente', 6), c('efecto', 2), c('pinta', 4), c('baile', 3), c('gente', 7), c('espray', 3), c('pinta', 5), c('gente', 12), c('efecto', 3), c('espray', 6),
-	c('pinta', 6), c('gente', 13), c('baile', 4), c('pinta', 7), c('espray', 4), c('gente', 14), c('pinta', 8), c('efecto', 4), c('gente', 15), c('pinta', 9)
+	c('pinta', 6), c('gente', 13), c('baile', 4), c('pinta', 7), c('espray', 4), c('gente', 14), c('pinta', 8), c('efecto', 4), c('gente', 15), c('pinta', 9),
+	c('carro', 3), c('bocina', 2), c('carro', 4), c('carro', 5), c('bocina', 3), c('carro', 6), c('carro', 7), c('bocina', 4), c('carro', 8), c('carro', 9)
 ];
 /** En qué nivel se abre algo: 1 si viene de salida, 0 si no se gana jugando. */
 export function nivelPara(tipo: Tipo, n: number): number { if (DE_SALIDA.some((q) => q.tipo === tipo && q.n === n)) return 1; const i = PREMIOS.findIndex((q) => q.tipo === tipo && q.n === n); return i < 0 ? 0 : i + 2; }
 export const abierta = (nivel: number, tipo: Tipo, n: number) => { const q = nivelPara(tipo, n); return q > 0 && nivel >= q; };
 /** Cambia por lo de salida todo lo que ese nivel todavía no abre. */
 export function vestible(nivel: number, aspecto: number, g: Gala): { aspecto: number; gala: Gala } {
-	return { aspecto: abierta(nivel, 'gente', aspecto) ? aspecto : aspecto % 4, gala: g.map((v, i) => (abierta(nivel, i < TIPOS.length ? 'pinta' : i === G.baile ? 'baile' : i === G.efecto ? 'efecto' : 'espray', v) ? v : 0)) };
+	return { aspecto: abierta(nivel, 'gente', aspecto) ? aspecto : aspecto % 4, gala: g.map((v, i) => (abierta(nivel, tipoDe(i), v) ? v : 0)) };
 }
 /** Todo lo que existe, para revisar que nada quede sin manera de ganarse. */
-export const TODO: Cosa[] = [...GENTE.map((n) => c('gente', n)), ...PINTAS.map((_, n) => c('pinta', n)), ...BAILES.map((_, n) => c('baile', n)), ...EFECTOS.map((_, n) => c('efecto', n)), ...ESPRAIS.map((_, n) => c('espray', n))];
+export const TODO: Cosa[] = [...GENTE.map((n) => c('gente', n)), ...PINTAS.map((_, n) => c('pinta', n)), ...BAILES.map((_, n) => c('baile', n)), ...EFECTOS.map((_, n) => c('efecto', n)), ...ESPRAIS.map((_, n) => c('espray', n)), ...PINTAS.map((_, n) => c('carro', n)), ...BOCINAS.map((_, n) => c('bocina', n))];
 
 export interface Reto { texto: string; meta: number; xp: number; cuenta: (r: Resumen) => number }
 const RETOS: Reto[] = [
@@ -92,7 +95,9 @@ const RETOS: Reto[] = [
 	{ texto: 'Tumba a 8 con el rifle', meta: 8, xp: 120, cuenta: (r) => (r.modo === 'zombis' ? 0 : (r.con.rifle ?? 0)) },
 	{ texto: 'Tumba a 5 con la escopeta', meta: 5, xp: 130, cuenta: (r) => (r.modo === 'zombis' ? 0 : (r.con.escopeta ?? 0)) },
 	{ texto: 'Tumba a 3 desde bien lejos', meta: 3, xp: 130, cuenta: (r) => r.lejos },
-	{ texto: 'Celebra bailando 2 veces', meta: 2, xp: 100, cuenta: (r) => r.baila }
+	{ texto: 'Celebra bailando 2 veces', meta: 2, xp: 100, cuenta: (r) => r.baila },
+	{ texto: 'Atropella a 4 en Choques', meta: 4, xp: 130, cuenta: (r) => r.con.atropello ?? 0 },
+	{ texto: 'Tumba a 4 con el cañón del tanque', meta: 4, xp: 130, cuenta: (r) => r.con.canon ?? 0 }
 ];
 /** Los retos cambian a medianoche de Panamá, para todo el mundo a la vez. */
 export const diaDe = (ms: number) => Math.floor((ms - 5 * 3600e3) / 86400e3);
@@ -138,5 +143,5 @@ export function juntar(a: Progreso, b: Progreso): Progreso {
 /** Un resumen que llega de afuera, recortado a lo que cabe en una partida de verdad. */
 export function resumenDe(x: unknown, modo: Modo): Resumen {
 	const q = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>, n = (k: string, m: number) => Math.min(m, entero(q[k])), z = modo === 'zombis', con = (q.con && typeof q.con === 'object' ? q.con : {}) as Record<string, unknown>, bajas = n('bajas', z ? 1500 : 60);
-	return { modo, bajas, cabezas: Math.min(bajas, n('cabezas', 1500)), lejos: Math.min(bajas, n('lejos', 60)), con: Object.fromEntries([...TIPOS, 'granada'].map((t) => [t, Math.min(bajas, entero(con[t]))])), capturas: n('capturas', 5), oleadas: z ? n('oleadas', 40) : 0, jefes: z ? n('jefes', 8) : 0, baila: n('baila', 20), segundos: n('segundos', 5400), termina: q.termina === true, gana: q.gana === true && q.termina === true && !z, puesto: Math.max(1, n('puesto', 8)) };
+	return { modo, bajas, cabezas: Math.min(bajas, n('cabezas', 1500)), lejos: Math.min(bajas, n('lejos', 60)), con: Object.fromEntries([...TIPOS, 'granada', 'canon', 'atropello'].map((t) => [t, Math.min(bajas, entero(con[t]))])), capturas: n('capturas', 5), oleadas: z ? n('oleadas', 40) : 0, jefes: z ? n('jefes', 8) : 0, baila: n('baila', 20), segundos: n('segundos', 5400), termina: q.termina === true, gana: q.gana === true && q.termina === true && !z, puesto: Math.max(1, n('puesto', 8)) };
 }

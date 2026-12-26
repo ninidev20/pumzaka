@@ -61,12 +61,16 @@ export const ARMAS: Record<TipoArma, Arma> = {
 		abre: { base: 0.009, tiro: 0.007, tope: 0.04, corre: 0.006, mira: 0.35 }, patada: { sube: 0.017, lado: 0.006 }, aumento: 1.25, paso: 1.06
 	}
 };
+/** El cañón del tanque: segundos entre tiros con artillero y manejando solo, y hasta dónde sube y baja. */
+export const CANON = { dano: 150, radio: 5.2, empuje: 15, propio: 0.2, v: 62, cadencia: 1.7, solo: 2.7, sube: 0.5, baja: -0.16 };
 export const GRANADA = { dano: 115, radio: 5, empuje: 13, propio: 0.6, v: 17, mecha: 1.9, cada: 0.7 };
 
 /** Tres armas distintas, vengan de donde vengan: del menú, de lo guardado o de la red. */
-export function mochila(l: unknown): TipoArma[] {
+export function mochila(l: unknown, con?: TipoArma): TipoArma[] {
 	const r = Array.isArray(l) ? [...new Set(l)].filter((a): a is TipoArma => typeof a === 'string' && Object.hasOwn(ARMAS, a)).slice(0, 3) : [];
 	for (const a of ARMAS_BASE) if (r.length < 3 && !r.includes(a)) r.push(a);
+	// Hay modos donde nadie sale sin cierta arma.
+	if (con && !r.includes(con)) r[1] = con;
 	return r;
 }
 

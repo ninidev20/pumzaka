@@ -3,7 +3,7 @@ import { Bot, NIVELES } from '../src/nucleo/bot';
 import { Caminos } from '../src/nucleo/caminos';
 import { Manada } from '../src/nucleo/manada';
 import { Mundo } from '../src/nucleo/mapa';
-import { MAPAS } from '../src/nucleo/mapas';
+import { MAPAS, mapasDe } from '../src/nucleo/mapas';
 import { avanzar, contraCuerpo, crearPartida, meter, QUIETO, type Entrada, type Jugador, type Partida } from '../src/nucleo/partida';
 import { MODOS } from '../src/nucleo/reglas';
 import { cuantos, enPie, gente, puestoCerca, TUMBADO, VENTAS, vidaDe, VIVOS } from '../src/nucleo/zombis';
@@ -14,7 +14,7 @@ const pasar = (p: Partida, tics: number, e: (j: Jugador) => Partial<Entrada> = (
 const parar = (p: Partida) => { p.horda!.descanso = 1e9; };
 
 describe('zombis', () => {
-	for (const id of Object.keys(MAPAS)) test(`en ${id} la horda llega a donde esté la gente y la partida se acaba`, () => {
+	for (const id of mapasDe('zombis')) test(`en ${id} la horda llega a donde esté la gente y la partida se acaba`, () => {
 		for (const n of [1, 4]) {
 			const c = caminos(id), p = crearPartida(c.mundo, MODOS.zombis, 11 + n), m = new Manada(), bots = Array.from({ length: n }, (_, i) => new Bot(meter(p, 'b' + i, true, i).id, NIVELES.normal, 7 + i));
 			let tope = 0;
@@ -27,7 +27,7 @@ describe('zombis', () => {
 	}, 60000);
 
 	test('los puestos de cada mapa se alcanzan y venden todo', () => {
-		for (const id of Object.keys(MAPAS)) {
+		for (const id of mapasDe('zombis')) {
 			const c = caminos(id), l = c.mundo.datos.lugares.puestos!, a = c.mundo.datos.aparecer[0], s = c.alcanza(c.cercano(a.x, a.y, a.z));
 			expect(new Set(l.map((q) => q.vende)).size).toBe(8);
 			for (const q of l) {

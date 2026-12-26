@@ -22,7 +22,7 @@ describe('niveles', () => {
 	});
 	test('lo que no se ha abierto no se puede llevar', () => {
 		const g = SENCILLA.map(() => 1);
-		expect(vestible(1, 15, g)).toEqual({ aspecto: 3, gala: [0, 0, 0, 0, 0, 0, 1, 0, 0] });
+		expect(vestible(1, 15, g)).toEqual({ aspecto: 3, gala: [0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 1] });
 		expect(vestible(99, 15, g)).toEqual({ aspecto: 15, gala: g });
 		expect(abierta(1, 'pinta', 99)).toBe(false);
 	});
@@ -38,7 +38,7 @@ describe('retos', () => {
 	test('salen tres distintos cada día, iguales para todos, y todos llegan a salir', () => {
 		const vistos = new Set<string>();
 		for (let d = 20800; d < 20900; d++) { const l = retosDe(d).map((r) => r.texto); expect(new Set(l).size).toBe(3); expect(retosDe(d).map((r) => r.texto)).toEqual(l); l.forEach((t) => vistos.add(t)); }
-		expect(vistos.size).toBe(12);
+		expect(vistos.size).toBe(14);
 	});
 	test('el día cambia a medianoche de Panamá', () => { expect(diaDe(Date.UTC(2026, 11, 26, 4, 59))).toBe(diaDe(Date.UTC(2026, 11, 25, 12))); expect(diaDe(Date.UTC(2026, 11, 26, 5, 0))).toBe(diaDe(Date.UTC(2026, 11, 25, 12)) + 1); });
 	test('un reto paga una sola vez y al otro día empieza de cero', () => {

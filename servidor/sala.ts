@@ -3,6 +3,7 @@
 import type { Azar } from '../src/nucleo/azar';
 import { Bot, NIVELES } from '../src/nucleo/bot';
 import type { Caminos } from '../src/nucleo/caminos';
+import { carroDe, type Carro, type ClaseCarro } from '../src/nucleo/carros';
 import { mochila, NOMBRES, TICS, type TipoArma } from '../src/nucleo/datos';
 import { MODOS, type Modo } from '../src/nucleo/reglas';
 import { avanzar, crearPartida, meter, type Entrada, type Evento, type Jugador, type Partida } from '../src/nucleo/partida';
@@ -38,6 +39,7 @@ const QUIETO_MAX = 90 * TICS;
 const DESCANSO = 10 * TICS;
 /** Los bots también escogen: siempre una para el medio y algo más. */
 export const armasDeBot = (z: Azar): TipoArma[] => mochila([z.de(['metralleta', 'metralleta', 'rifle', 'escopeta'] as const), z.de(['sniper', 'bazuca', 'escopeta'] as const), 'pistola']);
+interface Rodada { clase: ClaseCarro; x: number; y: number; z: number; giro: number }
 interface Huella { x: number; y: number; z: number; alto: number }
 
 export class Sala {
@@ -46,6 +48,7 @@ export class Sala {
 	private bots: Bot[] = [];
 	private manada = new Manada();
 	private huellas: Map<number, Huella>[] = [];
+	private rodadas: Map<number, Rodada>[] = [];
 	private pasado: { t: number; e: Evento }[] = [];
 	private w = new Escribe(4096);
 	private w2 = new Escribe(4096);
@@ -69,8 +72,9 @@ export class Sala {
 	private nueva() {
 		if (this.jugadas) { this.mapa = this.mapas[(this.mapas.indexOf(this.mapa) + 1) % this.mapas.length]; this.caminos = this.caminosDe(this.mapa); }
 		const p = (this.p = crearPartida(this.caminos.mundo, MODOS[this.modo], (this.siguiente = (Math.imul(this.siguiente, 1103515245) + 12345) & 0x7fffffff)));
-		this.bots = []; this.manada = new Manada(); this.huellas = []; this.pasado = []; this.descansa = 0; this.jugadas++;
+		this.bots = []; this.manada = new Manada(); this.huellas = []; this.rodadas = []; this.pasado = []; this.descansa = 0; this.jugadas++;
 		p.donde = (_j, o, visto) => this.donde(o, visto);
+		p.dondeCarro = (c, visto) => this.dondeCarro(c, visto);
 		for (const q of this.personas.values()) { if (!q.mandar) { this.personas.delete(q.ficha); continue; } this.sentar(q); }
 		this.rellenar();
 		for (const q of this.personas.values()) this.saludar(q);
@@ -165,6 +169,13 @@ export class Sala {
 		return { x: x.x + (y.x - x.x) * k, y: x.y + (y.y - x.y) * k, z: x.z + (y.z - x.z) * k, alto: k < 0.5 ? x.alto : y.alto };
 	}
 
+	private dondeCarro(c: Carro, visto: number): Rodada | null {
+		const t = Math.max(this.p.t - ATRAS, Math.min(this.p.t - 1, this.p.t + resta16(visto, (this.p.t * 4) & 65535) / 4)), a = Math.floor(t), k = t - a;
+		const x = this.rodadas[a % 32]?.get(c.id), y = this.rodadas[(a + 1) % 32]?.get(c.id);
+		if (!x || !y || a + 1 >= this.p.t || Math.hypot(x.x - y.x, x.z - y.z) > 3) return x ?? null;
+		return { ...x, x: x.x + (y.x - x.x) * k, y: x.y + (y.y - x.y) * k, z: x.z + (y.z - x.z) * k, giro: k < 0.5 ? x.giro : y.giro };
+	}
+
 	/** Las entradas que tocan en este tic. Se guardan un par de reserva para que un brinco de la red no se note. */
 	private tomar(q: Persona): Entrada[] {
 		q.credito = Math.min(ATRAS, q.credito + 1);
@@ -202,6 +213,7 @@ export class Sala {
 		const h = new Map<number, Huella>();
 		for (const j of p.jugadores) if (j.vivo) h.set(j.id, { x: j.x, y: j.y, z: j.z, alto: j.alto });
 		this.huellas[p.t % 32] = h;
+		if (p.carros.length) this.rodadas[p.t % 32] = new Map(p.carros.filter((c) => c.vuelve <= 0).map((c) => [c.id, { clase: c.clase, x: c.x, y: c.y, z: c.z, giro: c.giro }]));
 		for (const e of p.eventos) this.pasado.push({ t: p.t, e });
 		for (const q of this.personas.values()) q.cuaderno?.lee(p);
 		if (p.t % CADA === 0 || p.fin) this.repartir();
@@ -219,7 +231,7 @@ export class Sala {
 		const p = this.p;
 		if (this.conectadas) {
 			const comun = escribirComun(this.w, p, this.pasado);
-			for (const q of this.personas.values()) if (q.mandar) q.mandar(escribirFoto(this.w2, p.t, p.queda, p.fin, q.ack, p.jugadores.find((j) => j.id === q.id) ?? null, comun));
+			for (const q of this.personas.values()) if (q.mandar) { const j = p.jugadores.find((o) => o.id === q.id) ?? null; q.mandar(escribirFoto(this.w2, p.t, p.queda, p.fin, q.ack, j, comun, j ? carroDe(p, j) : undefined)); }
 		}
 		this.pasado = [];
 	}

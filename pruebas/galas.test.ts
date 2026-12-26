@@ -17,7 +17,7 @@ describe('lo que se lleva puesto', () => {
 	test('lo que venga de afuera se convierte en algo que existe', () => {
 		expect(gala(undefined)).toEqual(SENCILLA);
 		expect(gala('hola')).toEqual(SENCILLA);
-		expect(gala([1, -1, 99, 1.5, '3', null, 2, 4, 7, 8, 8])).toEqual([1, 0, 0, 0, 0, 0, 2, 4, 7]);
+		expect(gala([1, -1, 99, 1.5, '3', null, 2, 4, 7, 8, 8, 8])).toEqual([1, 0, 0, 0, 0, 0, 2, 4, 7, 8, 0]);
 		expect(SENCILLA.length).toBe(TIPOS.length + 3);
 		expect(TIPOS).toEqual(Object.keys(ARMAS) as typeof TIPOS);
 	});

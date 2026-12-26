@@ -3,6 +3,7 @@
 // todavía no ha visto. A los demás se les ve un pelo atrás, siempre entre dos fotos, para que anden parejo.
 import { giroCorto } from '../motor/mates';
 import { ARMAS, CUERPO, DT, GRANADA, type TipoArma } from '../nucleo/datos';
+import { artillero, carroDe, sentar } from '../nucleo/carros';
 import type { Mundo } from '../nucleo/mapa';
 import { MODOS, type Modo } from '../nucleo/reglas';
 import { actuar, crearPartida, empujar, jugadorNuevo, QUIETO, volar, type Entrada, type Evento, type Jugador, type Partida } from '../nucleo/partida';
@@ -96,7 +97,7 @@ export class Linea {
 			const r = new Lee(d);
 			this.cuenta.llega += r.queda;
 			const t = r.u8();
-			if (t === TIPO.foto) { if (this.p) this.foto(leerFoto(r)); }
+			if (t === TIPO.foto) { if (this.p) this.foto(leerFoto(r, (id) => this.p.carros.find((c) => c.id === id))); }
 			else if (t === TIPO.eco) { const ms = (Math.floor(performance.now()) - r.u32()) >>> 0; if (ms < 60000) this.ping = this.ping ? this.ping * 0.7 + ms * 0.3 : ms; }
 			return;
 		}
@@ -164,7 +165,17 @@ export class Linea {
 
 		while (this.pend.length && resta16(this.pend[0].n, f.ack) <= 0) this.pend.shift();
 		const ax = yo.x, ay = yo.y, az = yo.z, vivia = yo.vivo, ev = p.eventos, co = p.cohetes;
+		const iba = yo.en;
 		f.propio(yo);
+		// El carro que manejas arranca de donde va en el servidor; si solo apuntas el cañón, nada más la torre.
+		const mio = f.rueda && carroDe(p, yo);
+		if (f.rueda && mio) {
+			const q = f.rueda.piezas;
+			mio.vuelve = 0;
+			if (yo.puesto === 0) Object.assign(mio, q); else if (artillero(mio) === yo.puesto) { mio.torre = q.torre; mio.torreA = q.torreA; mio.enfria = q.enfria; }
+			const g = f.carros.find((c) => c.id === mio.id)?.gente; if (g) mio.gente = [...g];
+			mio.gente[yo.puesto] = yo.id;
+		}
 		p.eventos = this.sobra;
 		p.cohetes = [];
 		const guarda = p.empujon;
@@ -174,11 +185,12 @@ export class Linea {
 			if (yo.vivo) actuar(p, yo, c.e);
 			for (const i of this.impulsos.values()) if (yo.vivo && i.n === c.n) empujar(yo, i.vx, i.vy, i.vz);
 		}
+		if (mio && yo.puesto > 0) sentar(mio, yo);
 		p.empujon = guarda;
 		p.eventos = ev;
 		p.cohetes = co;
 		this.sobra.length = 0;
-		if (!vivia || !yo.vivo) { this.desvio.x = this.desvio.y = this.desvio.z = 0; return; }
+		if (!vivia || !yo.vivo || iba !== yo.en) { this.desvio.x = this.desvio.y = this.desvio.z = 0; return; }
 		const dx = ax - yo.x, dy = ay - yo.y, dz = az - yo.z, d = Math.hypot(dx, dy, dz);
 		if (d < 1e-4) return;
 		if (d > 0.02) { this.cuenta.correcciones++; this.cuenta.peor = Math.max(this.cuenta.peor, d); }
@@ -199,6 +211,7 @@ export class Linea {
 			return;
 		}
 		if ((e.tipo === 'golpe' || e.tipo === 'baja') && (e.de === yo || e.a === yo)) { if (e.tipo === 'baja' && e.a !== yo) this.muertos.set(e.a, q.t); this.ya.push(e); return; }
+		if (e.tipo === 'carro' && (e.id === yo || (this.yo?.en && e.carro === this.yo.en))) { this.ya.push(e); return; }
 		if (e.tipo === 'aparece' && e.id === yo) { this.ya.push(e); return; }
 		if (e.tipo === 'fin') { this.ya.push(e); return; }
 		this.espera.push(q);
@@ -250,7 +263,7 @@ export class Linea {
 		}
 		this.interpolar();
 		for (const q of p.eventos) {
-			if (q.tipo === 'cohete' && q.de !== yo?.id) p.cohetes.push({ id: q.id, de: q.de, x: q.x, y: q.y, z: q.z, vx: q.vx, vy: q.vy, vz: q.vz, vida: q.granada ? GRANADA.mecha : 4, granada: q.granada });
+			if (q.tipo === 'cohete' && q.de !== yo?.id) p.cohetes.push({ id: q.id, de: q.de, x: q.x, y: q.y, z: q.z, vx: q.vx, vy: q.vy, vz: q.vz, vida: q.granada ? GRANADA.mecha : 4, granada: q.granada, canon: q.canon });
 			if (q.tipo === 'explosion') p.cohetes = p.cohetes.filter((c) => c.id !== q.cohete);
 			if (q.tipo === 'baja' && q.arma !== 'agua') { const a = p.jugadores.find((j) => j.id === q.a); if (a) p.caidos.push({ id: a.id, x: a.x, y: Math.max(a.y - 6, p.mundo.piso(a.x, a.y + 0.1, a.z)), z: a.z, de: q.de, t: 0 }); }
 			if (q.tipo === 'fin') { p.fin = true; this.avisos.termina(); }
@@ -258,6 +271,27 @@ export class Linea {
 	}
 	private mandar(d: Uint8Array<ArrayBuffer>) { this.cuenta.sale += d.length; this.enchufe?.enviar(d); }
 
+	/** Los carros, entre las mismas dos fotos, y cada quien en su puesto. El que manejas ya va adelantado. */
+	private rodar(a: Foto, b: Foto, k: number) {
+		const p = this.p, yo = this.yo;
+		if (!p.carros.length) return;
+		for (const j of p.jugadores) if (j !== yo) { j.en = 0; j.puesto = 0; }
+		for (const q of a.carros) {
+			const c = p.carros.find((o) => o.id === q.id), s = b.carros.find((o) => o.id === q.id) ?? q, mio = !!yo?.vivo && yo.en === q.id;
+			if (!c) continue;
+			if (!(mio && yo!.puesto === 0)) {
+				const brinca = q.vuelve !== s.vuelve || Math.hypot(s.x - q.x, s.y - q.y, s.z - q.z) > 5, h = k > 0.5 ? s : q, r = brinca ? (k >= 1 ? 1 : 0) : k, g = Math.min(1, r), da = (u: number, v: number) => u + giroCorto(v - u) * g;
+				c.vuelve = (brinca && k < 1 ? q : h).vuelve;
+				c.x = q.x + (s.x - q.x) * r; c.y = q.y + (s.y - q.y) * r; c.z = q.z + (s.z - q.z) * r; c.vx = h.vx; c.vz = h.vz;
+				c.giro = da(q.giro, s.giro); c.cabeceo = q.cabeceo + (s.cabeceo - q.cabeceo) * g; c.ladea = q.ladea + (s.ladea - q.ladea) * g;
+				if (!mio || artillero(c) !== yo!.puesto) { c.torre = da(q.torre, s.torre); c.torreA = q.torreA + (s.torreA - q.torreA) * g; }
+				c.soplando = h.soplando; c.derrapa = h.derrapa; c.suelo = h.suelo;
+			} else if (c.gente[1]) { c.torre = q.torre + giroCorto(s.torre - q.torre) * Math.min(1, k); c.torreA = s.torreA; }
+			c.vida = s.vida; c.pinta = s.pinta; c.bocina = s.bocina;
+			c.gente = mio ? s.gente.map((id, i) => (i === yo!.puesto ? yo!.id : id === yo!.id ? 0 : id)) : s.gente.map((id) => (id === yo?.id ? 0 : id));
+			if (c.vuelve <= 0) c.gente.forEach((id, i) => { const j = id ? p.jugadores.find((o) => o.id === id) : undefined; if (j && j.vivo) { if (j !== yo) { j.en = c.id; j.puesto = i; sentar(c, j); } else if (i > 0) sentar(c, j); } });
+		}
+	}
 	/** Pone a los demás donde estaban en el momento `visto`. */
 	private interpolar() {
 		const l = this.fotos, t = this.visto;
@@ -294,5 +328,6 @@ export class Linea {
 			// El baile va corrido de este lado: por la red solo llega si sigue bailando.
 			j.baile = h.baile > 0 ? (j.baile > 0 ? j.baile + DT : h.baile) : 0;
 		}
+		this.rodar(a, b, k);
 	}
 }

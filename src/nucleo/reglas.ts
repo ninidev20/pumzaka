@@ -1,7 +1,7 @@
 // Los modos. Todos corren con las mismas reglas de movimiento y disparo; aquí solo cambia qué se busca.
 import type { TipoArma } from './datos';
 
-export type Modo = 'todos' | 'equipos' | 'bandera' | 'bola' | 'swat' | 'zombis';
+export type Modo = 'todos' | 'equipos' | 'bandera' | 'bola' | 'swat' | 'zombis' | 'choques';
 export interface Reglas {
 	id: Modo;
 	nombre: string;
@@ -17,6 +17,10 @@ export interface Reglas {
 	cabezaMata?: boolean;
 	/** Armas fijas, en vez de las que escogió cada quien. */
 	armas?: TipoArma[];
+	/** Arma que nadie deja en casa. */
+	con?: TipoArma;
+	/** Hay pickups y tanques en el mapa. */
+	carros?: boolean;
 	granadas: number;
 	/** Gente contra una horda, en el mismo equipo. */
 	zombis?: boolean;
@@ -32,6 +36,7 @@ export const MODOS: Record<Modo, Reglas> = {
 	bandera: { id: 'bandera', nombre: 'Captura la bandera', lema: 'Róbate la de ellos y llévala a tu base. A tres.', equipos: true, meta: 3, segundos: 480, cuenta: 'capturas', cosa: 'bandera', granadas: 2, reaparece: 4, plazas: 8 },
 	bola: { id: 'bola', nombre: 'Agarra la bola', lema: 'Un punto por segundo con la bola en la mano. Dispara para pasarla.', equipos: true, meta: 100, segundos: 420, cuenta: 'puntos', cosa: 'bola', granadas: 1, reaparece: 3, plazas: 8 },
 	swat: { id: 'swat', nombre: 'SWAT', lema: 'Rifle y pistola. Un tiro en la cabeza y afuera.', equipos: true, meta: 40, segundos: 360, cuenta: 'bajas', cabezaMata: true, armas: ['rifle', 'pistola'], granadas: 0, reaparece: 3, plazas: 8 },
+	choques: { id: 'choques', nombre: 'Choques', lema: 'Súbete a un carro y atropella, o revienta los de ellos. A 40.', equipos: true, meta: 40, segundos: 420, cuenta: 'bajas', con: 'bazuca', carros: true, granadas: 2, reaparece: 3, plazas: 10 },
 	zombis: { id: 'zombis', nombre: 'Zombis', lema: 'Aguanta oleadas, junta puntos y compra mejores armas.', equipos: true, meta: Infinity, segundos: 5400, cuenta: 'oleadas', armas: ['pistola'], granadas: 2, reaparece: 9999, plazas: 4, zombis: true }
 };
 export const esModo = (m: unknown): m is Modo => typeof m === 'string' && Object.hasOwn(MODOS, m);

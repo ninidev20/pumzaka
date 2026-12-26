@@ -9,10 +9,13 @@ export const BAILES = ['El Meneo', 'La Culebra', 'La Lancha', 'El Sueñito', 'La
 export const EFECTOS = ['Confeti', 'Fuegos', 'Hielo raspao', 'Luciérnagas', 'Pixelazo'] as const;
 export const ESPRAIS = ['Pumzaka', 'Rana dorada', 'Raspao', 'Don Lunes', 'Diablo rojo', 'Buen juego', 'Sancocho', 'Te vi'] as const;
 
-/** Una pintura por arma, en el orden de `TIPOS`, y luego baile, efecto y espray. */
+export const BOCINAS = ['Pito', 'Corneta de bus', 'Tamborera', 'Pajarito', 'Desafinada'] as const;
+
+/** Una pintura por arma, en el orden de `TIPOS`, y luego baile, efecto, espray, pintura del carro y bocina.
+ * Lo nuevo va al final: las cuentas guardan estos números en orden. */
 export type Gala = number[];
-const TOPES = [...TIPOS.map(() => PINTAS.length), BAILES.length, EFECTOS.length, ESPRAIS.length];
-export const G = { baile: TIPOS.length, efecto: TIPOS.length + 1, espray: TIPOS.length + 2 } as const;
+const TOPES = [...TIPOS.map(() => PINTAS.length), BAILES.length, EFECTOS.length, ESPRAIS.length, PINTAS.length, BOCINAS.length];
+export const G = { baile: TIPOS.length, efecto: TIPOS.length + 1, espray: TIPOS.length + 2, carro: TIPOS.length + 3, bocina: TIPOS.length + 4 } as const;
 export const SENCILLA: Gala = TOPES.map(() => 0);
 /** Convierte lo que venga de afuera en una gala que existe. */
 export function gala(x: unknown): Gala { const l = Array.isArray(x) ? x : []; return TOPES.map((t, i) => (Number.isInteger(l[i]) && l[i] >= 0 && l[i] < t ? l[i] : 0)); }

@@ -80,7 +80,7 @@ describe('la cuenta', () => {
 		const { pide, crear } = armar(), a = await crear('Ana', { aspecto: 15, gala: SENCILLA.map(() => 4) });
 		expect([a.yo.aspecto, a.yo.gala]).toEqual([3, SENCILLA]);
 		const r = (await pide('yo/cambiar', { nombre: 'puta', aspecto: 2, gala: [9, 9, 9, 9, 9, 9, 1, 4, 5], visible: false }, a.sesion)).d as Ficha;
-		expect(r).toMatchObject({ nombre: 'Invitado', aspecto: 2, gala: [0, 0, 0, 0, 0, 0, 1, 0, 5], visible: false });
+		expect(r).toMatchObject({ nombre: 'Invitado', aspecto: 2, gala: [0, 0, 0, 0, 0, 0, 1, 0, 5, 0, 0], visible: false });
 	});
 	test('lo jugado contra bots cuenta con tope diario y sin viajar en el tiempo', async () => {
 		const { pide, crear, reloj } = armar(), a = await crear('Ana'), r = { ...resumenVacio('todos'), bajas: 25, cabezas: 9, segundos: 300, termina: true, gana: true, puesto: 1 };

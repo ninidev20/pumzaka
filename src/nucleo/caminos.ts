@@ -19,8 +19,12 @@ export class Caminos {
 	private visto: Int32Array;
 	private vuelta = 0;
 
-	constructor(readonly mundo: Mundo, readonly paso = 1) {
-		const [x0, z0, x1, z1] = mundo.datos.limites, R = CUERPO.radio;
+	private rodados: Caminos | null = null;
+	/** Los mismos caminos para algo ancho que no salta: se sacan la primera vez que alguien maneja. */
+	get carros() { return (this.rodados ??= new Caminos(this.mundo, 2, true)); }
+
+	constructor(readonly mundo: Mundo, readonly paso = 1, private ancho = false) {
+		const [x0, z0, x1, z1] = mundo.datos.limites, R = ancho ? 1.3 : CUERPO.radio, bajo = ancho ? 0.95 : 0.5;
 		const llave = (i: number, k: number) => k * 4096 + i;
 		const ni = Math.floor((x1 - x0) / paso), nk = Math.floor((z1 - z0) / paso);
 		for (let k = 0; k < nk; k++) for (let i = 0; i < ni; i++) {
@@ -28,7 +32,7 @@ export class Caminos {
 			const altos = new Set<number>();
 			for (const b of mundo.cerca(x, z, x, z)) if (b.mat !== 'invisible' && x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1) altos.add(b.rampa ? altoRampa(b, x, z) : b.y1);
 			const l: number[] = [];
-			for (const y of altos) if (y > mundo.datos.fondo + 0.5 && y < 14 && !mundo.ocupado(x, y + 0.5, z, R, CUERPO.alto - 0.5)) { l.push(this.nodos.length); this.nodos.push({ x, y, z }); }
+			for (const y of altos) if (y > mundo.datos.fondo + 0.5 && y < 14 && !mundo.ocupado(x, y + bajo, z, R, CUERPO.alto - 0.5) && (!ancho || [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => Math.abs(mundo.piso(x + a, y + 0.8, z + b) - y) < 0.75))) { l.push(this.nodos.length); this.nodos.push({ x, y, z }); }
 			if (l.length) this.celda.set(llave(i, k), l);
 		}
 		this.sale = this.nodos.map(() => []);
@@ -37,20 +41,20 @@ export class Caminos {
 			for (const [di, dk] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) {
 				const brinco = Math.abs(di) + Math.abs(dk) === 2 && di * dk === 0;
 				const otra = this.celda.get(llave(i + di, k + dk));
-				if (!otra) continue;
+				if (!otra || (ancho && brinco)) continue;
 				for (const a of lista) for (const b of otra) {
 					const p = this.nodos[a], q = this.nodos[b], dy = q.y - p.y, d = Math.hypot(di, dk) * paso;
-					if (dy > 1.4 || dy < -8) continue;
+					if (dy > 1.4 || dy < -8 || (ancho && !this.rueda(mundo, p, q))) continue;
 					const diagonal = di !== 0 && dk !== 0;
-					if (diagonal && Math.abs(dy) > 0.6) continue;
+					if (diagonal && Math.abs(dy) > 0.6 && !ancho) continue;
 					if (brinco && (dy < -3 || this.pisable(mundo, (p.x + q.x) / 2, (p.z + q.z) / 2, Math.max(p.y, q.y)))) continue;
 					const alto = Math.max(p.y, q.y) + 0.02;
-					const libre = (x: number, z: number) => !mundo.ocupado(x, alto + (Math.abs(dy) < 0.6 && !brinco ? 0.5 : 0), z, R, CUERPO.alto - 0.5);
+					const libre = (x: number, z: number) => !mundo.ocupado(x, alto + (ancho ? bajo : Math.abs(dy) < 0.6 && !brinco ? 0.5 : 0), z, R, CUERPO.alto - 0.5);
 					if (!libre((p.x + q.x) / 2, (p.z + q.z) / 2) || !libre(p.x, p.z) || !libre(q.x, q.z)) continue;
 					if (diagonal && (!libre(p.x, q.z) || !libre(q.x, p.z))) continue;
-					const modo: Modo = brinco || dy > CUERPO.escalon ? 1 : dy < -1 ? 2 : 0;
+					const modo: Modo = ancho ? 0 : brinco || dy > CUERPO.escalon ? 1 : dy < -1 ? 2 : 0;
 					// Para saltar hay que caber arriba antes de avanzar: debajo de un techo no se puede.
-					if (dy > CUERPO.escalon && mundo.ocupado(p.x, q.y + 0.12, p.z, R, CUERPO.alto)) continue;
+					if (!ancho && dy > CUERPO.escalon && mundo.ocupado(p.x, q.y + 0.12, p.z, R, CUERPO.alto)) continue;
 					// Una rampa sube menos de un escalón por metro; un escalón alto pide salto.
 					this.sale[a].push({ a: b, costo: d + (modo === 1 ? 1.2 : modo === 2 ? 0.6 : Math.abs(dy) * 0.5), modo });
 				}
@@ -68,6 +72,12 @@ export class Caminos {
 		this.visto = new Int32Array(n);
 	}
 
+	/** Entre dos puntos el piso va parejo o en rampa, sin escalones que un carro no suba. */
+	private rueda(m: Mundo, p: Nodo, q: Nodo) {
+		if (Math.abs(q.y - p.y) > 1.3) return false;
+		for (const k of [0.25, 0.5, 0.75]) if (Math.abs(m.piso(p.x + (q.x - p.x) * k, Math.max(p.y, q.y) + 0.5, p.z + (q.z - p.z) * k) - (p.y + (q.y - p.y) * k)) > 0.4) return false;
+		return true;
+	}
 	/** Si en medio hay piso a una altura parecida: entonces no hace falta brincar. */
 	private pisable(m: Mundo, x: number, z: number, y: number) { return y - m.piso(x, y + 0.6, z) < 0.6; }
 
