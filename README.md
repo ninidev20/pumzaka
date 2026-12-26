@@ -3,7 +3,7 @@
 Shooter frenético, gratis y en el navegador: abres el enlace y ya estás disparando. Es de la comunidad
 [NiniDev20](https://github.com/ninidev20). Licencia AGPL-3.0-or-later.
 
-- **Carga al instante.** Todo el juego (tres mapas, armas, personajes, sonido y música) pesa unos 190 KB comprimido.
+- **Carga al instante.** Todo el juego (tres mapas, armas, personajes, sonido y música) pesa unos 200 KB comprimido.
 - **Primera persona.** La tercera persona sale en el menú, al bailar, al celebrar y, más adelante, al manejar.
 - **Solo se paga lo estético.** Nada que se compre cambia el daño, la vida, la velocidad ni lo que se ve del rival.
 

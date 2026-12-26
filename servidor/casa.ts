@@ -50,12 +50,13 @@ export class Visita {
 				if (!s.cabe) { this.no('llena'); return; }
 			} else { s = this.casa.buscar(modo); if (!s) { this.no('lleno'); return; } }
 			this.sala = s;
-			this.persona = s.entrar(this.casa.nuevaFicha(s), m.nombre, m.aspecto, m.armas, this.mandar);
+			this.persona = s.entrar(this.casa.nuevaFicha(s), m.nombre, m.aspecto, m.armas, this.mandar, m.gala);
 			this.casa.visitas.set(this.persona, this);
 			return;
 		}
 		if (!this.sala || !this.persona) return;
 		if (m.que === 'frase') this.sala.frase(this.persona, m.n);
+		else if (m.que === 'espray') this.sala.espray(this.persona);
 		else if (m.que === 'reporta') this.sala.reportar(this.persona, m.id, Number.isInteger(m.motivo) ? m.motivo : -1);
 		else if (m.que === 'chao') { const s = this.sala, q = this.persona; this.sala = null; this.persona = null; s.salir(q); this.casa.fichas.delete(q.ficha); this.casa.visitas.delete(q); }
 	}

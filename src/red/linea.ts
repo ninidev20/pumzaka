@@ -6,6 +6,7 @@ import { ARMAS, CUERPO, DT, GRANADA, type TipoArma } from '../nucleo/datos';
 import type { Mundo } from '../nucleo/mapa';
 import { MODOS, type Modo } from '../nucleo/reglas';
 import { actuar, crearPartida, empujar, jugadorNuevo, QUIETO, volar, type Entrada, type Evento, type Jugador, type Partida } from '../nucleo/partida';
+import { gala, type Gala, type Pegado } from '../nucleo/galas';
 import { ZOMBIS } from '../nucleo/zombis';
 import { CADA, Escribe, escribirEntradas, Lee, leerFoto, redondear, resta16, TIPO, VERSION, type Ajeno, type DelNavegador, type DelServidor, type Foto, type Orden, type Quien } from './cable';
 
@@ -18,6 +19,7 @@ export interface Avisos {
 	termina(): void;
 	estado(e: Linea['estado'], por?: string): void;
 	frase(id: number, n: number): void;
+	espray?(id: number, n: number, p: Pegado): void;
 	gente(): void;
 	/** Tu cuerpo se corrigió: hay que mover igual lo que se dibuja entre tics. */
 	corrige(dx: number, dy: number, dz: number): void;
@@ -60,7 +62,7 @@ export class Linea {
 	private w = new Escribe(600);
 	private intento = 0;
 
-	constructor(private conectar: Conectar, private saludo: { nombre: string; aspecto: number; armas?: TipoArma[]; modo?: Modo; sala?: string; crear?: boolean }, private mundoDe: (mapa: string) => Mundo, private avisos: Avisos, private luego: (f: () => void, ms: number) => void = (f, ms) => void setTimeout(f, ms)) {
+	constructor(private conectar: Conectar, private saludo: { nombre: string; aspecto: number; gala?: Gala; armas?: TipoArma[]; modo?: Modo; sala?: string; crear?: boolean }, private mundoDe: (mapa: string) => Mundo, private avisos: Avisos, private luego: (f: () => void, ms: number) => void = (f, ms) => void setTimeout(f, ms)) {
 		this.marcar();
 	}
 	private marcar() {
@@ -81,6 +83,7 @@ export class Linea {
 	private poner(e: Linea['estado']) { if (this.estado !== e) { this.estado = e; this.avisos.estado(e); } }
 	private decir(m: DelNavegador) { this.enchufe?.enviar(JSON.stringify(m)); }
 	frase(n: number) { this.decir({ que: 'frase', n }); }
+	espray() { this.decir({ que: 'espray' }); }
 	reportar(id: number, motivo: number) { this.decir({ que: 'reporta', id, motivo }); }
 	salir() { if (this.estado === 'cerrada') return; this.decir({ que: 'chao' }); this.estado = 'cerrada'; const e = this.enchufe; this.enchufe = null; e?.cerrar(); }
 
@@ -100,6 +103,7 @@ export class Linea {
 			case 'gente': this.ponerGente(m.gente); break;
 			case 'otra': this.otra = m.en; this.poner('fin'); break;
 			case 'frase': this.avisos.frase(m.id, m.n); break;
+			case 'espray': this.avisos.espray?.(m.id, m.n, m.p); break;
 			case 'no': this.cerrarse(m.por); break;
 		}
 	}
@@ -132,6 +136,7 @@ export class Linea {
 			const j = this.p.jugadores.find((o) => o.id === q.id) ?? Object.assign(jugadorNuevo(q.id, q.nombre, q.bot, q.aspecto, q.equipo), { y: -50, zombi: q.zombi ? 1 : 0 });
 			if (!q.zombi) j.nombre = q.nombre;
 			j.equipo = q.equipo;
+			j.gala = gala(q.gala);
 			return j;
 		});
 		this.avisos.gente();

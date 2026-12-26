@@ -6,13 +6,14 @@ import type { Caminos } from '../src/nucleo/caminos';
 import { mochila, NOMBRES, TICS, type TipoArma } from '../src/nucleo/datos';
 import { MODOS, type Modo } from '../src/nucleo/reglas';
 import { avanzar, crearPartida, meter, type Entrada, type Evento, type Jugador, type Partida } from '../src/nucleo/partida';
+import { dondePintar, ESPRAY, esGente, G, gala, type Gala } from '../src/nucleo/galas';
 import { CADA, Escribe, escribirComun, escribirFoto, FRASES, resta16, type DelServidor, type Orden, type Quien } from '../src/red/cable';
 import { Manada } from '../src/nucleo/manada';
 import { apodo } from './filtro';
 
 export type Mandar = (d: string | Uint8Array<ArrayBuffer>) => void;
 export interface Persona {
-	ficha: string; nombre: string; aspecto: number; armas: TipoArma[]; mandar: Mandar | null;
+	ficha: string; nombre: string; aspecto: number; gala: Gala; pinto: number; armas: TipoArma[]; mandar: Mandar | null;
 	/** Su jugador en esta partida, y su equipo. */
 	id: number; equipo: number;
 	cola: Orden[];
@@ -72,7 +73,8 @@ export class Sala {
 	}
 	private sentar(q: Persona) {
 		const j = meter(this.p, q.nombre, false, q.aspecto, q.armas, this.lado());
-		Object.assign(q, { id: j.id, equipo: j.equipo, cola: [], credito: 0, llenando: true, hambre: 0, ack: 0, quieto: 0 });
+		j.gala = q.gala;
+		Object.assign(q, { id: j.id, equipo: j.equipo, pinto: 0, cola: [], credito: 0, llenando: true, hambre: 0, ack: 0, quieto: 0 });
 		q.reportes.clear();
 		return j;
 	}
@@ -93,7 +95,7 @@ export class Sala {
 		}
 	}
 	private quitar(id: number) { this.p.jugadores = this.p.jugadores.filter((j) => j.id !== id); this.bots = this.bots.filter((b) => b.id !== id); }
-	private lista(): Quien[] { return this.p.jugadores.map((j) => ({ id: j.id, nombre: j.nombre, bot: j.bot, aspecto: j.aspecto, equipo: j.equipo, ...(j.zombi ? { zombi: true } : {}) })); }
+	private lista(): Quien[] { return this.p.jugadores.map((j) => ({ id: j.id, nombre: j.nombre, bot: j.bot, aspecto: j.aspecto, equipo: j.equipo, ...(j.zombi ? { zombi: true } : { gala: j.gala }) })); }
 	private saludar(q: Persona) {
 		this.json(q, { que: 'entra', id: q.id, ficha: q.ficha, sala: this.codigo, privada: this.privada, mapa: this.mapa, modo: this.modo, semilla: this.p.semilla, t: this.p.t, gente: this.lista() });
 		if (this.p.fin) this.json(q, { que: 'otra', en: Math.ceil((DESCANSO - this.descansa) / TICS) });
@@ -101,9 +103,9 @@ export class Sala {
 	private json(q: Persona, m: DelServidor) { q.mandar?.(JSON.stringify(m)); }
 	private aTodos(m: DelServidor, menos?: Persona) { const s = JSON.stringify(m); for (const q of this.personas.values()) if (q !== menos) q.mandar?.(s); }
 
-	entrar(ficha: string, nombre: unknown, aspecto: unknown, armas: unknown, mandar: Mandar): Persona {
-		const n = apodo(nombre, this.p.jugadores.filter((j) => !j.bot).map((j) => j.nombre)), a = Number.isInteger(aspecto) && (aspecto as number) >= 0 && (aspecto as number) < 8 ? (aspecto as number) : 0;
-		const q: Persona = { ficha, nombre: n, aspecto: a, armas: mochila(armas), mandar, id: 0, equipo: -1, cola: [], credito: 0, llenando: true, hambre: 0, ack: 0, caido: -1, frases: 0, reportes: new Set(), quieto: 0, ultima: '' };
+	entrar(ficha: string, nombre: unknown, aspecto: unknown, armas: unknown, mandar: Mandar, ropa?: unknown): Persona {
+		const n = apodo(nombre, this.p.jugadores.filter((j) => !j.bot).map((j) => j.nombre)), a = esGente(aspecto) ? aspecto : 0;
+		const q: Persona = { ficha, nombre: n, aspecto: a, gala: gala(ropa), pinto: 0, armas: mochila(armas), mandar, id: 0, equipo: -1, cola: [], credito: 0, llenando: true, hambre: 0, ack: 0, caido: -1, frases: 0, reportes: new Set(), quieto: 0, ultima: '' };
 		this.personas.set(ficha, q);
 		this.sentar(q);
 		this.rellenar();
@@ -130,6 +132,15 @@ export class Sala {
 		if (!Number.isInteger(n) || n < 0 || n >= FRASES.length || q.frases > 2 * TICS * 3) return;
 		q.frases += 2 * TICS;
 		this.aTodos({ que: 'frase', id: q.id, n });
+	}
+	/** El servidor mira la pared por su cuenta: nadie pinta donde no está. */
+	espray(q: Persona) {
+		const j = this.p.jugadores.find((o) => o.id === q.id);
+		if (!j?.vivo || this.p.fin || (q.pinto && this.p.t - q.pinto < ESPRAY.cada * TICS)) return;
+		const p = dondePintar(this.p.mundo, j);
+		if (!p) return;
+		q.pinto = this.p.t;
+		this.aTodos({ que: 'espray', id: q.id, n: q.gala[G.espray], p });
 	}
 	reportar(q: Persona, id: number, motivo: number) {
 		const j = this.p.jugadores.find((o) => o.id === id);

@@ -12,6 +12,7 @@
 		if (b === 'apuntar') { apunta = !apunta; d.apuntar = apunta; }
 		else if (b === 'recargar' || b === 'bailar' || b === 'lanzar' || b === 'usar') d[b] = true;
 		else if (b === 'pausa') j.pausar();
+		else if (b === 'pinta') j.pintar();
 		else if (b === 'habla') j.verFrases = !j.verFrases;
 		else if (b.startsWith('arma')) d.arma = +b.slice(4);
 	}
@@ -31,6 +32,7 @@
 	<div class="armas">{#each h.armas as a, i (a)}<button class={{ puesta: i === h.arma }} aria-label={a} data-b="arma{i}"><Arma n={a} alto={15} /></button>{/each}</div>
 	<button class="pausa" aria-label="Pausa" data-b="pausa">II</button>
 	<button class="baila" aria-label="Bailar" data-b="bailar">Bailar</button>
+	<button class="baila pinta" aria-label="Pintar" data-b="pinta">Pintar</button>
 	{#if h.granadas}<button class="bomba" aria-label="Tirar granada" data-b="lanzar"><Arma n="granada" alto={20} /><small>{h.granadas}</small></button>{/if}
 	{#if h.compra}<button class={['compra', { no: h.compra.no }]} data-b="usar"><b>{h.compra.nombre}</b><small>{h.compra.no || `Comprar por ${h.compra.precio}`}</small></button>{/if}
 	{#if j.red}<button class="habla" aria-label="Decir algo" data-b="habla">Decir</button>{/if}
@@ -58,5 +60,6 @@
 	@media (max-aspect-ratio: 1/1) { .compra { bottom: calc(var(--abajo) + 232px); left: 34%; } }
 	.habla { right: var(--orillad); top: 27%; width: auto; padding: 0 12px; height: 44px; border-radius: 10px; font-size: 15px; font-weight: 700; }
 	.baila { left: calc(var(--orilla) + 52px); top: calc(var(--arriba) + 44px); width: auto; padding: 0 12px; height: 44px; border-radius: 10px; font-size: 15px; font-weight: 700; }
+	.pinta { left: calc(var(--orilla) + 126px); }
 	@media (max-aspect-ratio: 1/1) { .recarga { right: calc(var(--orillad) + 148px); width: 50px; height: 50px; } .bomba { right: calc(var(--orillad) + 148px); width: 46px; height: 46px; } .recarga small { font-size: 11px; } .quieta { left: var(--orilla); margin: 0; } .quieta { width: 98px; height: 98px; } .quieta i { left: 25px; top: 25px; } }
 </style>

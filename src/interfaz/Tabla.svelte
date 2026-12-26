@@ -6,7 +6,7 @@
 	let { filas, j }: { filas: Fila[]; j?: Juego } = $props();
 	let abierta = $state(0);
 	const mio = $derived(filas.find((f) => f.yo)?.equipo ?? -1);
-	const color = (n: number) => '#' + ASPECTOS[n % 8].colores[0].toString(16).padStart(6, '0');
+	const color = (n: number) => '#' + ASPECTOS[n % ASPECTOS.length].colores[0].toString(16).padStart(6, '0');
 </script>
 
 <table>

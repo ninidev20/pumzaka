@@ -52,6 +52,7 @@ const RECETAS: Record<string, [number, () => Onda]> = {
 	pisoton: [1, () => junta((t) => baja(t, 120, 30, 12) * ex(t, 5) * 1.5, ruido((t) => 300 + 2200 * ex(t, 16), (t) => ex(t, 6) * 1.5))],
 	compra: [0.6, () => junta(clic(1319, 14, 0.4), tras(0.08, clic(1760, 9, 0.45)), tras(0.08, clic(3520, 14, 0.15)))],
 	oleada: [1.5, () => junta(...[196, 233, 196, 311].map((f, i) => tras(i * 0.2, junta((t) => Math.sin(T * f * t) * ex(t, 5) * 0.4, (t) => Math.sin(T * f * 2.01 * t) * ex(t, 7) * 0.2))))],
+	espray: [0.7, () => junta(ruido((t) => 5200 + 1800 * Math.sin(t * 40), (t) => Math.min(1, t * 30) * (t < 0.45 ? 0.8 : 0.8 * ex(t - 0.45, 18))), clic(2600, 90, 0.2), tras(0.06, clic(2200, 90, 0.2)))],
 	boton: [0.07, () => clic(720, 60, 0.35)],
 	racha: [0.7, () => junta(...[523, 659, 784, 1047].map((f, i) => tras(i * 0.07, junta(clic(f, 9, 0.3), clic(f * 2, 14, 0.1)))))],
 	fin: [1.4, () => junta(...[392, 523, 659, 784, 1047].map((f, i) => tras(i * 0.11, junta(clic(f, 4, 0.24), clic(f * 1.5, 6, 0.1)))))],

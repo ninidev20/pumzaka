@@ -57,7 +57,7 @@
 		<ol>{#each h.armas as a, i (a)}<li class={{ puesta: i === h.arma }}>{#if !tacto}<small>{i + 1}</small>{/if}<Arma n={a} alto={15} />{#if i === h.arma && !tacto}<span>{ARMAS[a].nombre}{h.mejorada ? ' doble' : ''}</span>{/if}</li>{/each}</ol>
 	</div>
 	{#if j.pistas && !tacto && !h.muerto}
-		<div class={['pistas', { horda: h.horda }]}>{#if j.aparato === 'control'}<span>Gatillo derecho dispara</span><span>Gatillo izquierdo apunta</span><span>B se barre</span><span>Y cambia de arma</span><span>LB tira granada</span>{:else}<span><kbd>WASD</kbd> corre</span><span><kbd>Mayús</kbd> se barre</span><span><kbd>Clic der.</kbd> apunta</span><span><kbd>1 2 3</kbd> cambia de arma</span><span><kbd>G</kbd> tira granada</span><span><kbd>T</kbd> baila</span>{#if j.red}<span><kbd>V</kbd> dice algo</span>{/if}{/if}</div>
+		<div class={['pistas', { horda: h.horda }]}>{#if j.aparato === 'control'}<span>Gatillo derecho dispara</span><span>Gatillo izquierdo apunta</span><span>B se barre</span><span>Y cambia de arma</span><span>LB tira granada</span>{:else}<span><kbd>WASD</kbd> corre</span><span><kbd>Mayús</kbd> se barre</span><span><kbd>Clic der.</kbd> apunta</span><span><kbd>1 2 3</kbd> cambia de arma</span><span><kbd>G</kbd> tira granada</span><span><kbd>T</kbd> baila</span><span><kbd>X</kbd> pinta la pared</span>{#if j.red}<span><kbd>V</kbd> dice algo</span>{/if}{/if}</div>
 	{/if}
 	{#if j.red}
 		{#if j.red.estado === 'volviendo'}<div class="red">Se cayó la red. Volviendo a tu partida…</div>{:else if j.red.ping > 220}<div class="red">Red lenta: {j.red.ping} ms</div>{/if}

@@ -4,10 +4,11 @@ import { ARMAS, CUERPO, type TipoArma } from '../nucleo/datos';
 import type { Cosa } from '../nucleo/objetivos';
 import { type Causa, type Entrada, type Evento, type Jugador, type Partida } from '../nucleo/partida';
 import type { Modo } from '../nucleo/reglas';
+import type { Gala, Pegado } from '../nucleo/galas';
 import type { Clase } from '../nucleo/zombis';
 
 /** Sube cada vez que cambia lo que viaja: una página vieja se entera y pide recargar. */
-export const VERSION = 4;
+export const VERSION = 5;
 /** Cada cuántos tics sale una foto de la partida. */
 export const CADA = 2;
 export const TIPO = { entradas: 1, foto: 2, eco: 3 } as const;
@@ -200,10 +201,11 @@ export function leerFoto(r: Lee): Foto {
 }
 
 // ── Avisos en JSON ────────────────────────────────────────────────────────────────────────────────
-export interface Quien { id: number; nombre: string; bot: boolean; aspecto: number; equipo: number; zombi?: boolean }
+export interface Quien { id: number; nombre: string; bot: boolean; aspecto: number; gala?: Gala; equipo: number; zombi?: boolean }
 export type DelNavegador =
-	| { que: 'hola'; v: number; nombre: string; aspecto: number; armas?: TipoArma[]; modo?: Modo; sala?: string; crear?: boolean; ficha?: string }
+	| { que: 'hola'; v: number; nombre: string; aspecto: number; gala?: Gala; armas?: TipoArma[]; modo?: Modo; sala?: string; crear?: boolean; ficha?: string }
 	| { que: 'frase'; n: number }
+	| { que: 'espray' }
 	| { que: 'reporta'; id: number; motivo: number }
 	| { que: 'chao' };
 export type DelServidor =
@@ -211,6 +213,7 @@ export type DelServidor =
 	| { que: 'gente'; gente: Quien[] }
 	| { que: 'otra'; en: number }
 	| { que: 'frase'; id: number; n: number }
+	| { que: 'espray'; id: number; n: number; p: Pegado }
 	| { que: 'gracias' }
 	| { que: 'no'; por: 'version' | 'llena' | 'no-existe' | 'lleno' | 'mal' | 'quieto' };
 

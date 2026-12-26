@@ -8,12 +8,15 @@ import { calcomanias, pintar, type Lienzo, type NombreTextura } from './pixeles'
 import { cuadritos } from './chispas';
 
 export interface Malla { v: WebGLBuffer; i: WebGLBuffer; n: number }
+export interface Dibujo { clave: string; /** Píxeles por metro. */ densidad: number; /** Cuánto alumbran los tonos claros. */ brilla?: number; pinta(): Lienzo }
 export interface Figura {
 	malla: Malla;
 	/** Matrices de los huesos, una tras otra. */
 	huesos: Float32Array;
 	/** Ocho colores: el primero es blanco. */
 	paleta: Float32Array;
+	/** Pixel art que cubre las partes pintadas; `clave` lo reconoce para no pintarlo dos veces. */
+	dibujo?: Dibujo;
 	/** Cuánto sol y cuánto cielo le llega, de 0 a 1. */
 	sol: number;
 	cielo: number;
@@ -25,6 +28,7 @@ export interface Figura {
 export interface Camara { x: number; y: number; z: number; giro: number; alza: number; ladeo: number; fov: number }
 export interface Luz { x: number; y: number; z: number; r: number; g: number; b: number; radio: number }
 export interface Escena {
+	esprais?: Quads;
 	camara: Camara;
 	t: number;
 	figuras: Figura[];
@@ -80,18 +84,30 @@ void main(){
 	vec3 l=texture2D(uLuz,vL).rgb;l=l*l*${TOPE_LUZ.toFixed(1)};
 	gl_FragColor=vec4(sale(a*(l+puntual(vP,vN)),vP),1.);
 }`;
-const VS_COSA = (n: number) => `attribute vec3 aP,aN;attribute vec4 aC;attribute vec2 aH;uniform mat4 uVP,uB[${n}];uniform vec3 uPal[8];varying vec3 vP,vN,vC,vO;varying float vE;
-void main(){mat4 m=uB[int(aH.x+.5)];vec4 p=m*vec4(aP,1.);vP=p.xyz;vO=aP;vN=(m*vec4(aN,0.)).xyz;vC=pow(aC.rgb*uPal[int(aC.a*255.+.5)],vec3(2.2));vE=aH.y/255.;gl_Position=uVP*p;}`;
-const FS_COSA = `${COMUN}
-uniform vec4 uA;uniform vec3 uBorde;uniform float uFijo;varying vec3 vP,vN,vC,vO;varying float vE;
+const VS_COSA = (n: number) => `attribute vec3 aP,aN;attribute vec4 aC;attribute vec2 aH;uniform mat4 uVP,uB[${n}];uniform vec3 uPal[8];varying vec3 vP,vN,vC;varying vec4 vO,vM;varying float vE;
+void main(){mat4 m=uB[int(aH.x+.5)];vec4 p=m*vec4(aP,1.);vP=p.xyz;vO=vec4(aP,aC.r*1.417);vM=vec4(aN,step(abs(aC.a*255.-1.),.5));vN=(m*vec4(aN,0.)).xyz;vC=pow(aC.rgb*uPal[int(aC.a*255.+.5)],vec3(2.2));vE=aH.y/255.;gl_Position=uVP*p;}`;
+const FS_COSA = `#extension GL_OES_standard_derivatives : enable
+${COMUN}
+uniform vec4 uA;uniform vec3 uBorde,uPi;uniform float uFijo,uDen;uniform vec2 uTam;uniform sampler2D uPx;varying vec3 vP,vN,vC;varying vec4 vO,vM;varying float vE;
 void main(){
+	// El dibujo se proyecta desde el costado, desde arriba o desde el frente, según hacia dónde mira la cara.
+	vec3 co=vC;float lu=0.;
+	if(uDen>.5){
+		vec3 an=abs(vM.xyz);vec2 q=an.x>=an.y&&an.x>=an.z?vec2(-vO.z*sign(vM.x),vO.y):an.y>an.z?vec2(-vO.z,vO.x):vec2(-vO.x*sign(vM.z),vO.y);
+		q=q*uDen+uTam*vec2(.5,.3);
+#ifdef GL_OES_standard_derivatives
+		vec2 z=floor(q+.5);q=z+clamp((q-z)/max(fwidth(q),1e-4),-.5,.5);
+#endif
+		vec4 t=texture2D(uPx,q/uTam);vec3 a=mix(t.rgb,t.rgb*uPi,t.a);
+		co=mix(vC,pow(a*vO.w,vec3(2.2)),vM.w);lu=vM.w*uA.w*smoothstep(.45,.95,max(t.r,max(t.g,t.b)))*(1.-t.a);
+	}
 	vec3 n=normalize(vN),v=normalize(uFijo>.5?-vP:uOjo-vP);
 	float d=max(0.,dot(n,uSol)),h=n.y*.5+.5,f=pow(1.-max(0.,dot(n,v)),4.);
 	vec3 amb=mix(uAire[7],uAire[8],h)*(.4+.6*uA.y);
 	vec3 l=uAire[4]*.74*d*uA.x+amb;
 	float s=pow(max(0.,dot(n,normalize(uSol+v))),36.)*uA.x;
-	vec3 c=vC*(l+(uFijo>.5?vec3(0.):puntual(vP,n))+(uFijo>.5?uLc[0]*.5:vec3(0.)))+vec3(1.,.8,.55)*s*.12+uBorde*f*(.35+.65*uA.y);
-	c=mix(c,vC*3.2,vE);c=mix(c,vec3(3.),uA.z);
+	vec3 c=co*(l+(uFijo>.5?vec3(0.):puntual(vP,n))+(uFijo>.5?uLc[0]*.5:vec3(0.)))+vec3(1.,.8,.55)*s*.12+uBorde*f*(.35+.65*uA.y);
+	c=mix(c,vC*3.2,vE);c=mix(c,co*2.6,lu);c=mix(c,vec3(3.),uA.z);
 	gl_FragColor=vec4(sale(c,uFijo>.5?uOjo:vP),1.);
 }`;
 const VS_CIELO = `attribute vec2 aP;uniform mat4 uI;varying vec3 vD;void main(){vD=(uI*vec4(aP,-1.,0.)).xyz;gl_Position=vec4(aP,1.,1.);}`;
@@ -135,6 +151,8 @@ export class Pintor {
 	fondo: Malla | null = null;
 	extra: Malla | null = null;
 	ancho = 1; alto = 1;
+	/** Los espráis se dibujan la primera vez que alguien pone uno. */
+	lamina: (() => Lienzo) | null = null;
 	private unaCaja = uno();
 	private blanca = new Float32Array(24).fill(1);
 
@@ -281,7 +299,10 @@ export class Pintor {
 			gl.vertexAttribPointer(p.a.aH, 2, U, false, 24, 20);
 			gl.uniformMatrix4fv(p.u.uB, false, f.huesos);
 			gl.uniform3fv(p.u.uPal, f.paleta);
-			gl.uniform4f(p.u.uA, f.sol, f.cielo, f.golpe ?? 0, 0);
+			const d = f.dibujo;
+			gl.uniform4f(p.u.uA, f.sol, f.cielo, f.golpe ?? 0, d?.brilla ?? 0);
+			gl.uniform1f(p.u.uDen, d?.densidad ?? 0);
+			if (d) { if (!this.tex.has(d.clave)) this.tex.set(d.clave, this.textura(d.pinta())); this.pega(p.u.uPx, d.clave, 0); gl.uniform2fv(p.u.uTam, this.tam.get(this.tex.get(d.clave)!)!); gl.uniform3f(p.u.uPi, f.paleta[3] / 1.416, f.paleta[4] / 1.416, f.paleta[5] / 1.416); }
 			gl.uniform3fv(p.u.uBorde, f.borde ?? [0.2, 0.17, 0.2]);
 			gl.drawElements(gl.TRIANGLES, f.malla.n, gl.UNSIGNED_SHORT, 0);
 		}
@@ -366,6 +387,7 @@ export class Pintor {
 		gl.enable(gl.POLYGON_OFFSET_FILL);
 		gl.polygonOffset(-2, -2);
 		this.quads(vp, e.manchas, 'chispas');
+		if (e.esprais?.n) { if (!this.tex.has('esprais')) this.tex.set('esprais', this.textura(this.lamina!(), false)); this.quads(vp, e.esprais, 'esprais'); }
 		gl.disable(gl.POLYGON_OFFSET_FILL);
 		this.quads(vp, e.chispas, 'chispas');
 		gl.enable(gl.CULL_FACE);

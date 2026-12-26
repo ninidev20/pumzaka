@@ -50,6 +50,25 @@ async function zombis(p, f, foto, w, tactil) {
 	prueba('la partida de zombis termina', true);
 }
 
+/** El armario: cada hoja se abre, cabe en la pantalla, no corta palabras y cambia lo que llevas. */
+async function armario(p, f, foto, w) {
+	await f.evaluate(() => { const j = window.pumzaka; if (j.pantalla !== 'menu') j.salir(); });
+	await p.waitForTimeout(300); await foto(`menu-${w}`);
+	await f.click('.ropa'); await p.waitForTimeout(500);
+	const malos = [];
+	for (const [hoja, boton] of [['Quién', ''], ['Armas', 'Atardecer'], ['Baile', 'La Lancha'], ['Efecto', 'Pixelazo'], ['Espray', 'Rana dorada']]) {
+		await f.click(`.hojas button:text-is("${hoja}")`);
+		await f.click(boton ? `.dentro button:has-text("${boton}")` : '.dentro .cuatro button:nth-child(4)');
+		await p.waitForTimeout(700); await foto(`armario-${hoja.normalize('NFD').replace(/[^A-Za-z]/g, '').toLowerCase()}-${w}`);
+		malos.push(...await f.evaluate((n) => [...document.querySelectorAll('.armario button, .armario p, .armario footer span, .dentro')].filter((q) => { const r = q.getBoundingClientRect(); return q.scrollWidth > q.clientWidth + 1 || r.left < -1 || r.right > innerWidth + 1; }).map((q) => `${n}: ${q.textContent.trim().slice(0, 20) || q.className}`), hoja));
+	}
+	prueba('el armario cabe y no corta palabras', malos.length === 0, malos.join(', '));
+	prueba('queda puesto lo que escoges', await f.evaluate(() => { const a = window.pumzaka.ajustes; return a.aspecto % 4 === 3 && a.gala[0] === 6 && a.gala[6] === 2 && a.gala[7] === 4 && a.gala[8] === 1; }));
+	const r = await f.locator('.armario footer .boton').boundingBox(); prueba('el botón Listo se ve', !!r && r.y >= 0 && r.y + r.height <= p.viewportSize().height + 1);
+	await f.click('.armario footer .boton');
+	prueba('el armario se cierra', await f.locator('.armario').count() === 0);
+}
+
 for (const [nombre, w, h, ruta] of [['parado', 360, 780, '/'], ['acostado', 780, 360, '/'], ['en marco', 360, 780, '/marco'], ['dice que tiene mouse', 390, 844, '/']]) {
 	const c = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: UA }), p = await c.newPage(), errores = [];
 	if (nombre.startsWith('dice')) await p.addInitScript(() => { const m = window.matchMedia.bind(window); window.matchMedia = (q) => (q.includes('any-pointer: fine') ? { matches: true, addEventListener() {} } : m(q)); });
@@ -145,7 +164,7 @@ for (const [nombre, w, h, ruta] of [['parado', 360, 780, '/'], ['acostado', 780,
 		prueba(`abre ${m}`, await J(() => window.pumzaka.pantalla === 'jugando' && window.pumzaka.p.mundo.datos.id) === m);
 		await foto(m);
 	}
-	if (nombre === 'parado' || nombre === 'acostado') await zombis(p, f, foto, w, true);
+	if (nombre === 'parado' || nombre === 'acostado') { await zombis(p, f, foto, w, true); await armario(p, f, foto, w); }
 	await c.close();
 }
 
@@ -156,7 +175,9 @@ for (const [w, h, tactil] of [[320, 568, true], [390, 844, true], [1280, 720, fa
 	await p.goto('http://localhost:8123/#prueba');
 	await p.waitForFunction(() => window.pumzaka?.pantalla === 'menu');
 	console.log(`\nzombis ${w}×${h}`);
-	await zombis(p, p, async (n) => { if (process.env.FOTOS_EN_REGISTRO) console.log(`FOTO ${n} ${(await p.screenshot({ type: 'jpeg', quality: 45, scale: 'css' })).toString('base64')}`); }, w, tactil);
+	const foto = async (n) => { if (process.env.FOTOS_EN_REGISTRO) console.log(`FOTO ${n} ${(await p.screenshot({ type: 'jpeg', quality: 45, scale: 'css' })).toString('base64')}`); };
+	await zombis(p, p, foto, w, tactil);
+	await armario(p, p, foto, w);
 	prueba('sin errores', errores.length === 0, errores.slice(0, 3).join(' | '));
 	await c.close();
 }

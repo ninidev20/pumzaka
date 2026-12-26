@@ -3,19 +3,23 @@
 	import Ajustes from './Ajustes.svelte';
 	import { NOMBRE_MAPA } from '../nucleo/mapas';
 	import { MODOS } from '../nucleo/reglas';
+	import { GENTE } from '../nucleo/galas';
+	import Armario from './Armario.svelte';
 	import Escoger from './Escoger.svelte';
 	import Logo from './Logo.svelte';
 	let { j }: { j: Juego } = $props();
 	let abierto = $state(false), escoge = $state(false);
-	const cambia = (d: number) => { j.ajustes.aspecto = (j.ajustes.aspecto + d + 8) % 8; j.aplicar(); };
+	const cambia = (d: number) => { j.ajustes.aspecto = GENTE[(GENTE.indexOf(j.ajustes.aspecto) + d + GENTE.length) % GENTE.length]; j.aplicar(); };
 	const niveles = [['suave', 'Suave'], ['normal', 'Normal'], ['bravo', 'Bravo']] as const;
 </script>
 
+{#if j.armario}<Armario {j} />{:else}
 <main>
 	<div class="titulo"><Logo />{#if j.invitado}<p>Te invitaron a una partida</p>{:else}<button class="cual" onclick={() => (escoge = true)}><b>{MODOS[j.ajustes.modo].nombre}</b> <span>{j.hayServidor ? 'Modo y armas' : (NOMBRE_MAPA[j.ajustes.mapa] ?? 'Mapa al azar')}</span></button>{/if}</div>
 	<div class="quien">
 		<button aria-label="Personaje anterior" onclick={() => cambia(-1)}>‹</button>
 		<button class="baila" onclick={() => j.saludar()}>Bailar</button>
+		<button class="baila ropa" onclick={() => (j.armario = 'personaje')}>Armario</button>
 		<button aria-label="Personaje siguiente" onclick={() => cambia(1)}>›</button>
 	</div>
 	<div class="mando">
@@ -37,6 +41,7 @@
 		</div>{/if}
 	</div>
 </main>
+{/if}
 {#if escoge}<Escoger {j} cierra={() => (escoge = false)} />{/if}
 {#if abierto}<Ajustes {j} cierra={() => (abierto = false)} />{/if}
 
@@ -53,6 +58,8 @@
 	.quien > * { pointer-events: auto; }
 	.quien button { width: 48px; height: 48px; border-radius: 50%; border: 3px solid var(--tinta); background: var(--crema); color: var(--tinta); font: 400 26px/1 var(--letrero); padding: 0 0 4px; }
 	.quien .baila { width: auto; border-radius: 24px; padding: 0 18px; font-size: 15px; background: var(--rosa); color: var(--tinta); }
+	.quien .ropa { background: var(--amarillo); }
+	@media (max-width: 340px) { .quien { gap: 5px; } .quien .baila { padding: 0 11px; font-size: 14px; } }
 	.mando { grid-area: 4 / 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 	.fila .otro { padding-left: 6px; padding-right: 6px; }
 	.fila { display: grid; grid-template-columns: minmax(0, 1fr) 122px; gap: 10px; }

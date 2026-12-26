@@ -18,6 +18,7 @@ import { despertar, dormir, oir, ponerVolumen, sonar, tamborera } from './sonido
 import { FRASES } from '../red/cable';
 import { enchufar, servidor } from '../red/enchufe';
 import { Linea } from '../red/linea';
+import { dondePintar, ESPRAY, G, GENTE, TIPOS } from '../nucleo/galas';
 import { Manada } from '../nucleo/manada';
 import { gente, noCompra, puestoCerca, VENTAS, type Venta } from '../nucleo/zombis';
 import luzCasco from '../arte/luz-casco.webp';
@@ -103,6 +104,7 @@ export class Juego {
 		this.controles = new Controles(lienzo, () => this.ajustes, {
 			suelta: () => { if (this.pantalla === 'jugando') this.pausar(); },
 			pausa: () => (this.pantalla === 'jugando' ? this.pausar() : this.pantalla === 'pausa' ? this.seguir() : undefined),
+			espray: () => this.pintar(),
 			frases: () => { if (this.red && this.pantalla === 'jugando') this.verFrases = !this.verFrases; },
 			numero: (n) => { if (!this.verFrases) return false; if (n < FRASES.length) this.decir(n); this.verFrases = false; return true; },
 			tabla: (v) => { this.verTabla = v; if (v) this.hacerTabla(); },
@@ -149,15 +151,16 @@ export class Juego {
 		this.esc.limpiar();
 		this.bots = [];
 		for (let i = 0; i < 6; i++) this.meterBot(i + 1);
+		this.armario = '';
 		const v = meter(this.p, '', false, this.ajustes.aspecto);
 		this.p.jugadores.pop();
-		Object.assign(v, { x: 1.3, y: 0, z: 2.5, giro: Math.PI + 0.3, alza: 0, vivo: true, protegido: 0, suelo: true });
+		Object.assign(v, { gala: $state.snapshot(this.ajustes.gala), x: 1.3, y: 0, z: 2.5, giro: Math.PI + 0.3, alza: 0, vivo: true, protegido: 0, suelo: true });
 		this.esc.vitrina = v;
 		this.yo = null;
 	}
 	private meterBot(i: number, dif: Ajustes['dificultad'] = 'normal') {
 		const usados = this.p.jugadores.map((j) => j.nombre), z = this.p.azar;
-		const j = meter(this.p, z.de(NOMBRES.filter((n) => !usados.includes(n))), true, i % 8, mochila([z.de(['metralleta', 'metralleta', 'rifle', 'escopeta'] as const), z.de(['sniper', 'bazuca', 'escopeta'] as const), 'pistola']));
+		const j = meter(this.p, z.de(NOMBRES.filter((n) => !usados.includes(n))), true, GENTE[(i * 5 + (this.semilla % 3)) % 12], mochila([z.de(['metralleta', 'metralleta', 'rifle', 'escopeta'] as const), z.de(['sniper', 'bazuca', 'escopeta'] as const), 'pistola']));
 		// Mezcla: casi todos del nivel escogido y alguno distinto, para que no se sientan clones.
 		const orden = ['suave', 'normal', 'bravo'] as const, n = topar(orden.indexOf(dif) + (i % 4 === 3 ? -1 : 0), 0, 2);
 		this.bots.push(new Bot(j.id, NIVELES[orden[n]], this.semilla * 31 + i));
@@ -176,7 +179,8 @@ export class Juego {
 		this.esc.vitrina = null;
 		this.bots = [];
 		this.yo = meter(this.p, this.ajustes.nombre.trim() || 'Tú', false, this.ajustes.aspecto, this.ajustes.armas);
-		for (let i = 0; i < (modo === 'zombis' ? this.ajustes.compas : 7); i++) this.meterBot((this.ajustes.aspecto + 1 + i) % 8 === this.ajustes.aspecto ? i + 2 : this.ajustes.aspecto + 1 + i, this.ajustes.dificultad);
+		this.yo.gala = $state.snapshot(this.ajustes.gala);
+		for (let i = 0; i < (modo === 'zombis' ? this.ajustes.compas : 7); i++) this.meterBot(i + 1, this.ajustes.dificultad);
 		this.arrancar();
 	}
 	/** Pantalla limpia y manos a la obra: igual contra bots que en línea. */
@@ -185,7 +189,7 @@ export class Juego {
 		this.feed = []; this.golpes = []; this.numeros = []; this.heridas = []; this.cartel = null; this.origenes = [];
 		this.avisos = []; this.marcas = []; this.pistas = true;
 		Object.assign(this.hud, { equipos: this.p.reglas.equipos, lema: this.p.reglas.lema, cuenta: this.p.reglas.cuenta, modo: this.p.reglas.id, horda: !!this.p.horda, compra: null, tumbado: 0, jefe: 0 });
-		this.serie = 0; this.verdugo = 0; this.verTabla = false; this.tercera = 0;
+		this.serie = 0; this.verdugo = 0; this.pinto = -9999; this.verTabla = false; this.tercera = 0;
 		this.mirarComo(yo);
 		this.acumulado = 0;
 		this.pantalla = 'jugando';
@@ -206,7 +210,7 @@ export class Juego {
 		this.callados = []; this.reportados = []; this.dichos = [];
 		// El mouse se pide aquí porque el navegador solo lo presta justo después de un clic.
 		this.controles.atrapar();
-		const l: Linea = new Linea(enchufar(this.hayServidor), { nombre: this.ajustes.nombre.trim(), aspecto: this.ajustes.aspecto, armas: $state.snapshot(this.ajustes.armas) as TipoArma[], modo: this.ajustes.modo, ...como }, (mapa) => this.caminosDe(mapa).mundo, {
+		const l: Linea = new Linea(enchufar(this.hayServidor), { nombre: this.ajustes.nombre.trim(), aspecto: this.ajustes.aspecto, gala: $state.snapshot(this.ajustes.gala), armas: $state.snapshot(this.ajustes.armas) as TipoArma[], modo: this.ajustes.modo, ...como }, (mapa) => this.caminosDe(mapa).mundo, {
 			empieza: () => {
 				if (this.linea !== l) return;
 				this.p = l.p; this.yo = l.yo; this.bots = [];
@@ -224,6 +228,7 @@ export class Juego {
 				if (e === 'cerrada') { this.nota = POR_QUE[por ?? 'red'] ?? POR_QUE.red; if (por === 'no-existe' || por === 'llena') this.invitado = ''; this.salir(); }
 			},
 			frase: (id, n) => { if (this.callados.includes(id) || !FRASES[n]) return; const j = l.gente.find((q) => q.id === id), k = this.k0++; if (!j) return; this.dichos = [...this.dichos.slice(-3), { k, de: id === l.yo?.id ? 'Tú' : j.nombre, que: FRASES[n] }]; setTimeout(() => (this.dichos = this.dichos.filter((d) => d.k !== k)), 5000); },
+			espray: (id, n, p) => { if (this.linea !== l || this.callados.includes(id)) return; this.esc.pegar(id, n, p); sonar('espray', 0.5, p); },
 			gente: () => { if (this.linea === l && this.pantalla !== 'fin') this.p = l.p; },
 			corrige: (x, y, z) => { if (l.yo) { const v = this.esc.vista(l.yo); v.ax += x; v.ay += y; v.az += z; } }
 		});
@@ -231,6 +236,26 @@ export class Juego {
 	}
 	/** Suelta la partida en línea, si hay. */
 	private colgar() { this.linea?.salir(); this.linea = null; this.red = null; this.verFrases = false; }
+	private pinto = -9999;
+	/** Deja tu espray en la pared de enfrente. En línea lo decide el servidor. */
+	pintar() {
+		const yo = this.yo;
+		if (!yo?.vivo || this.pantalla !== 'jugando' || this.p.t - this.pinto < ESPRAY.cada * 60) return;
+		const q = dondePintar(this.p.mundo, { x: yo.x, y: yo.y, z: yo.z, alto: yo.alto, giro: this.controles.giro, alza: this.controles.alza });
+		if (!q) { this.avisar('Acércate a una pared para pintar', false); return; }
+		this.pinto = this.p.t;
+		if (this.linea) this.linea.espray(); else { this.esc.pegar(yo.id, yo.gala[G.espray], q); sonar('espray', 0.5); }
+	}
+	/** Qué se está mirando en el armario; vacío es el menú normal. */
+	armario = $state<'' | 'personaje' | 'armas' | 'baile' | 'efecto' | 'espray'>('');
+	verArma = $state<TipoArma>('metralleta');
+	private lucir() {
+		const v = this.esc.vitrina, a = this.ajustes, q = this.armario;
+		if (!v) return;
+		v.giro = Math.PI + (q && this.lienzo.clientWidth > this.lienzo.clientHeight ? -0.34 : 0.3);
+		this.esc.muestra = q === 'armas' ? { arma: this.verArma, pinta: a.gala[TIPOS.indexOf(this.verArma)] } : q === 'espray' ? { espray: a.gala[G.espray] } : null;
+		if (q === 'baile') { if (v.baile <= 0) v.baile = 0.01; } else if (q) v.baile = 0;
+	}
 	decir(n: number) { this.linea?.frase(n); this.verFrases = false; }
 	callar(id: number) { this.callados = this.callados.includes(id) ? this.callados.filter((q) => q !== id) : [...this.callados, id]; }
 	reportar(id: number, motivo: number) { this.linea?.reportar(id, motivo); this.reportados = [...this.reportados, id]; }
@@ -247,9 +272,12 @@ export class Juego {
 		if (!this.esc) return;
 		this.esc.borde = BORDES[a.enemigo];
 		this.esc.calma = a.calma;
-		if (this.esc.vitrina && this.esc.vitrina.aspecto !== a.aspecto) this.esc.vitrina.aspecto = a.aspecto;
+		if (this.esc.vitrina) { if (this.esc.vitrina.gala[G.baile] !== a.gala[G.baile] && this.esc.vitrina.baile > 0) this.esc.vitrina.baile = 0.01; this.esc.vitrina.aspecto = a.aspecto; this.esc.vitrina.gala = $state.snapshot(a.gala); }
+		this.muestraEfecto = 0;
 		this.ajuste = new Ajuste();
 	}
+	private avisar(texto: string, bueno: boolean) { const k = this.k0++; this.avisos = [...this.avisos.slice(-1), { k, texto, bueno }]; setTimeout(() => (this.avisos = this.avisos.filter((q) => q.k !== k)), 2400); }
+	private muestraEfecto = 0;
 	saludar() { const v = this.esc.vitrina; if (v) { v.baile = v.baile > 0 ? 0 : 0.01; despertar(); } }
 
 	private medidas() {
@@ -316,7 +344,11 @@ export class Juego {
 		if (yo && this.p.horda && this.pantalla === 'jugando' && this.p.t > this.gime) { this.gime = this.p.t + 50 + Math.random() * 110; const l = this.p.jugadores.filter((j) => j.zombi && j.vivo && Math.hypot(j.x - yo.x, j.z - yo.z) < 24); if (l.length) { const q = l[Math.floor(Math.random() * l.length)]; sonar('gemido', 0.55, { x: q.x, y: q.y + 1.4, z: q.z }, 0.8 + (q.id % 7) * 0.07); } }
 		if (this.pantalla === 'menu' || this.pantalla === 'fin') tamborera(this.pantalla === 'fin' ? 1 : 0.7);
 		const v = this.esc.vitrina;
-		if (v) { this.tiempoMenu += dt; if (v.baile > 0) v.baile += dt; }
+		if (v) {
+			this.tiempoMenu += dt; if (v.baile > 0) v.baile += dt;
+			this.lucir();
+			if (this.armario === 'efecto' && (this.muestraEfecto -= dt) <= 0) { this.muestraEfecto = 1.7; this.esc.probarEfecto(v); }
+		} else this.esc.muestra = null;
 	}
 
 	/** Dedos y control: la mirada se frena sobre un enemigo y lo sigue un poquito. */
@@ -492,7 +524,12 @@ export class Juego {
 		} else if (!yo) {
 			// Menú: tú al frente; el nombre y los botones quedan a la izquierda, o arriba y abajo en vertical.
 			const g = Math.sin(this.tiempoMenu * 0.22) * 0.05;
-			if (retrato) Object.assign(c, { x: 1.3 + g * 3, y: 1.35, z: 6.9, giro: g, alza: -0.05, ladeo: 0, fov: 0.82 });
+			const asp = this.lienzo.clientWidth / Math.max(1, this.lienzo.clientHeight);
+			// Las armas y los espráis, contra el cielo; la persona, a un lado de la hoja.
+			if (this.armario === 'armas' || this.armario === 'espray') Object.assign(c, { x: 1.3, y: 1.5, z: 9, giro: Math.PI + g * 0.6, alza: 0.32, ladeo: 0, fov: 0.72 });
+			else if (this.armario && retrato) Object.assign(c, { x: 1.3 + g * 3, y: 1.15, z: 6.6, giro: g, alza: -0.21, ladeo: 0, fov: 0.82 });
+			else if (this.armario) Object.assign(c, { x: 1.3 - 0.376 * asp * 3.9 * 0.5 + g * 2, y: 1.25, z: 6.4, giro: g, alza: -0.07, ladeo: 0, fov: 0.72 });
+			else if (retrato) Object.assign(c, { x: 1.3 + g * 3, y: 1.35, z: 6.9, giro: g, alza: -0.05, ladeo: 0, fov: 0.82 });
 			else Object.assign(c, { x: 0.15 + g * 3, y: 1.3, z: 6, giro: 0.06 + g, alza: -0.03, ladeo: 0, fov: 0.72 });
 		} else {
 			const v = this.esc.vista(yo), a = this.ajustes, h = this.hud;

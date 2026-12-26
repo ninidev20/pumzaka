@@ -7,9 +7,11 @@ import { enemigos, type Jugador, type Partida } from '../nucleo/partida';
 import type { Venta } from '../nucleo/zombis';
 import { huesosNuevos, posar, posarManos, type Manos } from '../motor/animar';
 import { Chispas, plano, S } from '../motor/chispas';
-import { giroCorto, giroXYZ, hacia, mezclar, topar } from '../motor/mates';
+import { giroCorto, giroXYZ, hacia, mezclar, por, topar } from '../motor/mates';
 import { arma, bandera, bola, brazoPropio, cargador, cohete, engranaje, granada, olla, personaje, puesto, PINTA, PUNTOS } from '../motor/modelos';
-import { Quads, type Camara, type Escena, type Figura, type Luz, type Malla, type Pintor } from '../motor/pintor';
+import { Quads, type Dibujo, type Camara, type Escena, type Figura, type Luz, type Malla, type Pintor } from '../motor/pintor';
+import { lamina, PINTADO, TELAS } from '../arte/pintas';
+import { ESPRAY, G, pintaDe, type Pegado } from '../nucleo/galas';
 import { ASPECTOS, paletaDe } from './aspectos';
 
 interface Vista {
@@ -46,6 +48,22 @@ export class Escenario {
 	private giroFogon = 0;
 	private mm = [0, 0, 0, 0].map(() => new Float32Array(16));
 	sacude = 0;
+	/** Paleta y dibujo de un arma con su pintura, guardados para no armarlos en cada cuadro. */
+	private vestidas = new Map<string, { paleta: Float32Array; dibujo: Dibujo; trazo: readonly number[] }>();
+	private vestir(t: TipoArma, n: number) {
+		const k = t + n;
+		let r = this.vestidas.get(k);
+		if (!r) { const q = PINTADO[n]; this.vestidas.set(k, (r = { paleta: paletaDe(q.colores ?? PINTA[t]), dibujo: { clave: 'pinta' + n, densidad: 170, brilla: q.brilla, pinta: q.pinta }, trazo: q.trazo })); }
+		return r;
+	}
+	private telas = TELAS.map((pinta, i): Dibujo => ({ clave: 'tela' + i, densidad: 118, pinta }));
+	private tela(j: { aspecto: number }) { const n = ASPECTOS[j.aspecto % ASPECTOS.length].tela; return n === undefined ? undefined : this.telas[n]; }
+	/** El último espray de cada quien. */
+	private pegados = new Map<number, Pegado & { n: number; t: number }>();
+	private esprais = new Quads(40);
+	pegar(id: number, n: number, p: Pegado) { this.pegados.delete(id); this.pegados.set(id, { ...p, n, t: 0 }); if (this.pegados.size > 32) this.pegados.delete(this.pegados.keys().next().value!); for (let i = 0; i < 3; i++) this.chispas.polvo(p.x + p.nx * 0.1, p.y + p.ny * 0.1 - 0.1, p.z + p.nz * 0.1, 2, 0.6); }
+	/** En el armario: el arma o el espray que se está escogiendo, en vez de la persona. */
+	muestra: { arma?: TipoArma; pinta?: number; espray?: number } | null = null;
 	t = 0;
 	borde = BORDES.rojo;
 	calma = false;
@@ -65,8 +83,9 @@ export class Escenario {
 		this.puesto = pintor.malla(puesto());
 		this.olla = pintor.malla(olla());
 		this.engranaje = pintor.malla(engranaje());
+		pintor.lamina = lamina;
 	}
-	limpiar() { this.vistas.clear(); this.chispas.limpiar(); this.cohetes.clear(); this.luces = []; }
+	limpiar() { this.pegados.clear(); this.vistas.clear(); this.chispas.limpiar(); this.cohetes.clear(); this.luces = []; }
 
 	vista(j: { id: number; aspecto: number; x: number; y: number; z: number; giro: number; alza: number }): Vista {
 		let v = this.vistas.get(j.id);
@@ -97,7 +116,7 @@ export class Escenario {
 				else b = [e.x, e.y, e.z];
 				this.luz(b[0], b[1], b[2], 5, 2.6, 0.9, e.arma === 'metralleta' ? 5 : 8, 0.05);
 				if (e.eco && mia) this.fogon = 0.05;
-				if (e.arma !== 'bazuca') { if (!mia || l > 3) c.trazo(b[0], b[1], b[2], e.hx, e.hy, e.hz, e.arma === 'sniper'); if (e.toca === 'mapa') c.choque(e.hx, e.hy, e.hz, e.nx, e.ny, e.nz, e.mat, e.arma === 'sniper'); }
+				if (e.arma !== 'bazuca') { if (!mia || l > 3) { const de = p.jugadores.find((q) => q.id === e.id), n = de ? pintaDe(de.gala, e.arma) : 0; c.trazo(b[0], b[1], b[2], e.hx, e.hy, e.hz, e.arma === 'sniper', n ? PINTADO[n].trazo : e.arma === 'sniper' ? [0.5, 1.5, 1.7] : undefined); } if (e.toca === 'mapa') c.choque(e.hx, e.hy, e.hz, e.nx, e.ny, e.nz, e.mat, e.arma === 'sniper'); }
 				break;
 			}
 			case 'golpe': {
@@ -112,12 +131,13 @@ export class Escenario {
 				v.donde = [a.x, Math.max(a.y - 6, p.mundo.piso(a.x, a.y + 0.1, a.z)), a.z, a.giro];
 				if (e.arma === 'agua') v.donde[1] = -20;
 				if (de && de !== a) v.caeA = -Math.sin(a.giro) * (de.x - a.x) - Math.cos(a.giro) * (de.z - a.z) > 0 ? 1 : -1;
-				c.pum(a.x, a.y + 1, a.z, v.colores);
+				c.pum(a.x, a.y + 1, a.z, v.colores, de && de !== a && !de.zombi ? de.gala[G.efecto] : 0);
 				break;
 			}
 			case 'explosion': {
 				const piso = p.mundo.piso(e.x, e.y + 0.3, e.z), d = Math.hypot(e.x - cam.x, e.y - cam.y, e.z - cam.z);
-				c.explosion(e.x, e.y, e.z, piso);
+				const de = p.jugadores.find((j) => j.id === e.de), n = de ? pintaDe(de.gala, 'bazuca') : 0;
+				c.explosion(e.x, e.y, e.z, piso, n ? PINTADO[n].trazo : undefined);
 				this.luz(e.x, e.y + 0.4, e.z, 16, 8, 3, 13, 0.24);
 				this.sacude = Math.min(1.2, this.sacude + topar(1.25 - d / 16, 0, 1));
 				break;
@@ -221,8 +241,10 @@ export class Escenario {
 	escena(p: Partida, k: number, cam: Camara, yo: Jugador | undefined, propia: boolean, gris = 0): Escena {
 		this.fovMundo = cam.fov;
 		const f: Figura[] = [], mq = this.manchas, sombras: [number, number, number, number][] = [];
-		mq.n = this.quads.n = this.destellos.n = 0;
+		mq.n = this.quads.n = this.destellos.n = this.esprais.n = 0;
+		if (this.muestra) this.mostrar(f, cam);
 		for (const j of this.todos(p)) {
+			if (this.muestra && j === this.vitrina) continue;
 			const v = this.vista(j), muerto = !j.vivo;
 			if (muerto && (v.caido < 0 || v.caido > 6)) continue;
 			if (!muerto) sombras.push([v.x, v.y, v.z, 0.5 * j.talla]);
@@ -233,13 +255,14 @@ export class Escenario {
 			const s = Math.sin(v.giro), q = Math.cos(v.giro), t = j.armas[j.arma], a = ARMAS[t];
 			posar({
 				x: muerto ? v.donde[0] : v.x, y: muerto ? v.donde[1] : v.y, z: muerto ? v.donde[2] : v.z, giro: muerto ? v.donde[3] : v.giro, alza: v.alza, lado: j.vx * q - j.vz * s, frente: -j.vx * s - j.vz * q,
-				fase: v.fase * (j.zombi ? 1.25 / j.talla : 1), baja: v.baja * (1 - v.tumbado), zombi: j.zombi > 0, zarpa: v.zarpa, tumbado: v.tumbado, barre: v.barre, aire: v.aire * (1 - v.barre), arma: t, recarga: j.recarga > 0 ? 1 - j.recarga / a.recarga : 0, tiro: v.tiro, baile: j.vivo ? j.baile : 0, cualBaile: j.id % 2, caido: muerto ? v.caido : -1, caeA: v.caeA, t: this.t + j.id
+				fase: v.fase * (j.zombi ? 1.25 / j.talla : 1), baja: v.baja * (1 - v.tumbado), zombi: j.zombi > 0, zarpa: v.zarpa, tumbado: v.tumbado, barre: v.barre, aire: v.aire * (1 - v.barre), arma: t, recarga: j.recarga > 0 ? 1 - j.recarga / a.recarga : 0, tiro: v.tiro, baile: j.vivo ? j.baile : 0, cualBaile: j.gala[G.baile], caido: muerto ? v.caido : -1, caeA: v.caeA, t: this.t + j.id
 			}, v.huesos, v.arma);
 			if (j.zombi) { v.arma.fill(0); this.crecer(v.huesos, muerto ? v.donde[0] : v.x, muerto ? v.donde[1] : v.y, muerto ? v.donde[2] : v.z, j.talla, muerto ? 0 : -1.75 * (v.nace / NACE) ** 1.6 * j.talla); }
 			const lleva = p.cosas.length ? cargaDe(p, j) : undefined, borde = j === yo || !yo ? undefined : enemigos(yo, j) ? this.borde : this.aliado, luz = { sol: v.sol, cielo: v.cielo, golpe: Math.max(v.golpe * (j.zombi === 4 ? 0.22 : j.zombi ? 0.5 : 0.75), j.protegido > 0 ? 0.25 + Math.sin(this.t * 24) * 0.2 : 0), borde };
-			f.push({ malla: this.cuerpos[ASPECTOS[j.aspecto % ASPECTOS.length].cabeza], huesos: v.huesos, paleta: v.paleta, ...luz });
+			const ves = this.vestir(t, pintaDe(j.gala, t));
+			f.push({ malla: this.cuerpos[ASPECTOS[j.aspecto % ASPECTOS.length].cabeza], huesos: v.huesos, paleta: v.paleta, dibujo: this.tela(j), ...luz });
 			if (lleva?.clase === 'bola' && !muerto) { const m = new Float32Array(16); if (v.arma[15]) { m.set(v.arma); m[13] += 0.06; f.push({ malla: this.bola, huesos: m, paleta: this.pintas.bazuca, sol: v.sol, cielo: v.cielo }); } }
-			else if (v.arma[15]) { f.push({ malla: this.armas[t], huesos: v.arma, paleta: this.pintas[t], ...luz }); this.enCargador(v.arma, v.carga, t); if (!(t === 'bazuca' && j.balas[j.arma] === 0)) f.push({ malla: this.cargas[t], huesos: v.carga, paleta: this.pintas[t], ...luz }); }
+			else if (v.arma[15]) { f.push({ malla: this.armas[t], huesos: v.arma, paleta: ves.paleta, dibujo: ves.dibujo, ...luz }); this.enCargador(v.arma, v.carga, t); if (!(t === 'bazuca' && j.balas[j.arma] === 0)) f.push({ malla: this.cargas[t], huesos: v.carga, paleta: ves.paleta, dibujo: ves.dibujo, ...luz }); }
 		}
 		this.ponerCosas(p, f, mq, yo, cam);
 		if (p.horda) this.ponerPuestos(p, f, mq);
@@ -260,6 +283,13 @@ export class Escenario {
 		const cg = Math.cos(cam.giro), sg = Math.sin(cam.giro), ca = Math.cos(cam.alza), sa = Math.sin(cam.alza);
 		this.chispas.armar(this.quads, mq, [cg, 0, -sg], [sg * sa, ca, cg * sa], cam);
 
+		if (!this.muestra?.espray && this.muestra?.espray !== 0) this.pegados.delete(-1);
+		for (const [id, q] of this.pegados) {
+			// Sale con un golpe de tamaño. Recibe algo de sombra para que no parezca encendido.
+			const k = id < 0 ? 1 : Math.min(1, (q.t += 0.016) * 6), l = id < 0 ? 1 : 0.62 + 0.3 * (p.mundo.rayo(q.x + q.nx * 0.1, q.y + q.ny * 0.1, q.z + q.nz * 0.1, ...(this.pintor.sol as [number, number, number]), 40) ? 0 : 1), u = (q.n % 4) / 4, w = q.n >> 2 ? 0.5 : 0;
+			plano(this.esprais, q.x + q.nx * 0.015, q.y + q.ny * 0.015, q.z + q.nz * 0.015, q.nx, q.ny, q.nz, ESPRAY.medio * (1.25 - k * 0.25), q.gira, 0, l, l, l, k, [u, w, u + 0.25, w + 0.5]);
+		}
+
 		const manos: Figura[] = [], m = this.manos;
 		if (propia && yo?.vivo && !(m.arma === 'sniper' && m.mira > 0.82)) {
 			const [A, C, I, D] = this.mm, v = this.vista(yo), luz = { sol: v.sol * 0.9, cielo: v.cielo };
@@ -267,9 +297,10 @@ export class Escenario {
 			if (cargaDe(p, yo)?.clase === 'bola') {
 				manos.push({ malla: this.bola, huesos: giroXYZ(0.03 + m.rezaX, -0.36 + m.rezaY + Math.sin(m.fase * 2) * 0.012 * m.corre, -0.62, 0.35, 0.15, 0.05), paleta: this.pintas.bazuca, ...luz });
 			} else {
-			manos.push({ malla: this.armas[m.arma], huesos: A, paleta: this.pintas[m.arma], ...luz });
-			if (!(m.arma === 'bazuca' && yo.balas[yo.arma] === 0 && m.recarga < 0.3)) manos.push({ malla: this.cargas[m.arma], huesos: C, paleta: this.pintas[m.arma], ...luz });
-			manos.push({ malla: this.brazos[0], huesos: I, paleta: v.paleta, ...luz }, { malla: this.brazos[1], huesos: D, paleta: v.paleta, ...luz });
+			const ves = this.vestir(m.arma, pintaDe(yo.gala, m.arma)), dibujo = this.tela(yo);
+			manos.push({ malla: this.armas[m.arma], huesos: A, paleta: ves.paleta, dibujo: ves.dibujo, ...luz });
+			if (!(m.arma === 'bazuca' && yo.balas[yo.arma] === 0 && m.recarga < 0.3)) manos.push({ malla: this.cargas[m.arma], huesos: C, paleta: ves.paleta, dibujo: ves.dibujo, ...luz });
+			manos.push({ malla: this.brazos[0], huesos: I, paleta: v.paleta, dibujo, ...luz }, { malla: this.brazos[1], huesos: D, paleta: v.paleta, dibujo, ...luz });
 			}
 			if (this.fogon > 0) {
 				const b = PUNTOS[m.arma].boca, x = A[0] * b[0] + A[4] * b[1] + A[8] * b[2] + A[12], y = A[1] * b[0] + A[5] * b[1] + A[9] * b[2] + A[13], z = A[2] * b[0] + A[6] * b[1] + A[10] * b[2] + A[14] - 0.02, g = m.arma === 'metralleta' ? 0.1 : 0.2, d = this.destellos, w = this.calma ? 0.4 : 1;
@@ -279,8 +310,21 @@ export class Escenario {
 			}
 		} else if (propia && yo?.vivo) posarManos(m, this.mm[0], this.mm[1], this.mm[2], this.mm[3]);
 		const luces = [...this.luces].sort((a, b) => b.r * (1 - b.t / b.dura) - a.r * (1 - a.t / a.dura)).slice(0, 3).map((l) => { const q = (1 - l.t / l.dura) * (this.calma ? 0.5 : 1); return { ...l, r: l.r * q, g: l.g * q, b: l.b * q }; });
-		return { camara: cam, t: this.t, figuras: f, manos, fovManos: this.fovManos, destellos: this.destellos, luces, manchas: mq, chispas: this.quads, gris };
+		return { camara: cam, t: this.t, figuras: f, manos, fovManos: this.fovManos, destellos: this.destellos, esprais: this.esprais, luces, manchas: mq, chispas: this.quads, gris };
 	}
+	/** Flota delante de la cámara, a un lado del armario. */
+	private mostrar(f: Figura[], cam: Camara) {
+		const q = this.muestra!, asp = this.pintor.ancho / this.pintor.alto, lejos = 2.6, t = Math.tan(cam.fov / 2) * lejos, dx = asp > 1 ? t * asp * 0.48 : 0, dy = (asp > 1 ? -0.02 : t * 0.5) + Math.sin(this.t * 1.6) * 0.02;
+		const v = giroXYZ(cam.x, cam.y, cam.z, cam.alza, cam.giro, 0), p = [0, 1, 2].map((i) => v[i] * dx + v[4 + i] * dy - v[8 + i] * lejos + v[12 + i]);
+		if (q.espray !== undefined) { this.pegados.set(-1, { n: q.espray, t: 1, x: p[0], y: p[1], z: p[2], nx: v[8], ny: v[9], nz: v[10], gira: Math.sin(this.t) * 0.06 }); return; }
+		if (!q.arma) return;
+		const ves = this.vestir(q.arma, q.pinta ?? 0), g = 1.57 + Math.sin(this.t * 0.7) * 0.8, ancho = asp > 1 ? t * asp * 0.95 : t * asp * 1.6, [largo, centro] = ({ metralleta: [0.87, 0.13], sniper: [1.34, 0.31], bazuca: [1.18, 0.03], rifle: [1.13, 0.24], escopeta: [1.1, 0.19], pistola: [0.5, 0.11] } as Record<TipoArma, number[]>)[q.arma], a = Math.min(ancho / largo, 2.6);
+		const h = por(por(giroXYZ(p[0], p[1], p[2], cam.alza, cam.giro, 0), giroXYZ(0, 0, 0, 0.1, g, 0)), giroXYZ(0, -0.04 * a, centro * a, 0, 0, 0)), c = new Float32Array(16), luz = { sol: 0.75, cielo: 1, borde: [0.42, 0.36, 0.28] as [number, number, number] };
+		for (let i = 0; i < 12; i++) h[i] *= a;
+		this.enCargador(h, c, q.arma);
+		f.push({ malla: this.armas[q.arma], huesos: h, paleta: ves.paleta, dibujo: ves.dibujo, ...luz }, { malla: this.cargas[q.arma], huesos: c, paleta: ves.paleta, dibujo: ves.dibujo, ...luz });
+	}
+	probarEfecto(j: Jugador) { const v = this.vista(j); this.chispas.pum(j.x, j.y + 1, j.z + 0.5, v.colores, j.gala[G.efecto]); }
 	/** Agranda un cuerpo desde sus pies y lo hunde en el piso mientras sale. */
 	private crecer(h: Float32Array, x: number, y: number, z: number, s: number, hundido: number) {
 		const o = [x, y, z];

@@ -1,6 +1,7 @@
 // Juega el juego compilado (dist/) de punta a punta, sin navegador. Se corre con `bun run humo`.
 import assert from 'node:assert/strict';
 import { abrir } from '../herramientas/mesa';
+import { PERSONAJES } from '../src/juego/aspectos';
 
 const m = await abrir(480, 270);
 const paso = (n: string) => console.log('✓', n);
@@ -77,6 +78,24 @@ assert.equal(j.pantalla, 'fin');
 assert.match(m.texto(), /Oleada/);
 assert.ok(j.podio.length === 2 && j.podio.every((q: { zombi: number }) => !q.zombi), 'en el podio baila la gente, no los zombis');
 paso('zombis: sale el jefe, te tumban y la partida se acaba');
+
+j.salir(); await m.pasar(0.2);
+m.boton('Armario'); await m.pasar(0.3);
+assert.equal(j.armario, 'personaje');
+m.boton(PERSONAJES[3].nombre); await m.pasar(0.1);
+assert.equal(j.ajustes.aspecto % 4, 3);
+m.boton('Armas'); await m.pasar(0.2);
+m.boton('Jaguar'); await m.pasar(0.2);
+assert.equal(j.ajustes.gala[0], 3);
+for (const [hoja, cosa, i, n] of [['Baile', 'La Licuadora', 6, 4], ['Efecto', 'Pixelazo', 7, 4], ['Espray', 'Rana dorada', 8, 1]] as const) { m.boton(hoja); await m.pasar(0.2); m.boton(cosa); await m.pasar(2); assert.equal(j.ajustes.gala[i], n); }
+m.boton('Listo'); await m.pasar(0.2);
+assert.equal(j.armario, '');
+j.ajustes.modo = 'equipos'; j.ajustes.mapa = 'patio'; j.jugar(); await m.pasar(0.5);
+assert.deepEqual([...j.yo.gala], [3, 0, 0, 0, 0, 0, 4, 4, 1]);
+j.controles.alza = -1.2; await m.pasar(0.2, () => { j.yo.vida = 100; });
+m.tecla('KeyX'); await m.pasar(0.1); m.tecla('KeyX', false);
+assert.equal(j.esc.pegados.size, 1);
+paso('armario: te vistes, entras con eso puesto y pintas el piso');
 
 assert.equal(m.gl.getError(), 0);
 assert.deepEqual(m.errores, []);

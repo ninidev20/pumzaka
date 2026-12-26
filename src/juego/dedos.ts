@@ -3,7 +3,7 @@
 // Donde no hay toques se usa el puntero, con el mismo camino.
 import type { Controles } from './controles';
 
-export type Boton = 'disparar' | 'saltar' | 'agachar' | 'apuntar' | 'recargar' | 'bailar' | 'lanzar' | 'usar' | 'pausa' | 'habla' | `arma${number}`;
+export type Boton = 'disparar' | 'saltar' | 'agachar' | 'apuntar' | 'recargar' | 'bailar' | 'lanzar' | 'usar' | 'pausa' | 'habla' | 'pinta' | `arma${number}`;
 interface Dedo { que: 'palanca' | 'mira' | Boton; x: number; y: number; t: number }
 export interface Palanca { x: number; y: number; dx: number; dy: number }
 /** Radio de la palanca y lo que se perdona en el centro. */

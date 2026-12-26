@@ -2,6 +2,7 @@
 // Corre igual en el navegador (contra bots) y en el servidor (en línea).
 import { Azar } from './azar';
 import { ARMAS, ARMAS_BASE, CUERPO, CURA, DT, GRANADA, PREMIO_VIDA, PROTEGIDO, VIDA, type TipoArma } from './datos';
+import { galaDeBot, SENCILLA, type Gala } from './galas';
 import type { Mundo, Punto } from './mapa';
 import { cuerpoNuevo, HECHO, mover, type Cuerpo, type Pasos } from './movimiento';
 import { cargaDe, objetivos, ponerCosas, soltar, type Cosa } from './objetivos';
@@ -34,6 +35,8 @@ export interface Jugador extends Cuerpo {
 	bot: boolean;
 	/** Cuál figura y qué colores lleva. */
 	aspecto: number;
+	/** Pinturas, baile, efecto y espray: solo para la vista. */
+	gala: Gala;
 	/** 0 o 1; -1 si cada quien va por su lado. */
 	equipo: number;
 	giro: number;
@@ -142,7 +145,7 @@ export const enemigos = (a: Jugador, b: Jugador) => a !== b && (a.equipo < 0 || 
 
 export function jugadorNuevo(id: number, nombre: string, bot: boolean, aspecto: number, equipo = -1, armas: TipoArma[] = ARMAS_BASE): Jugador {
 	return {
-		...cuerpoNuevo(), id, nombre, bot, aspecto, equipo, giro: 0, alza: 0, vivo: false, vida: 0, vuelve: 0, protegido: 0, sano: 99, ultimo: 0,
+		...cuerpoNuevo(), id, nombre, bot, aspecto, gala: bot ? galaDeBot(id) : SENCILLA, equipo, giro: 0, alza: 0, vivo: false, vida: 0, vuelve: 0, protegido: 0, sano: 99, ultimo: 0,
 		armas: [...armas], arma: 0, granadas: 0, teniaLanzar: false, balas: armas.map((a) => ARMAS[a].cargador), enfria: 0, recarga: 0, saca: 0, calor: 0, mira: 0, teniaGatillo: false,
 		bajas: 0, muertes: 0, racha: 0, tiros: 0, baile: 0, celebra: false,
 		zombi: 0, talla: 1, vidaMax: VIDA, puntos: 0, derribo: 0, ayuda: 0, seguros: 0, mejoras: 0, golpea: 0, teniaUsar: false

@@ -17,3 +17,6 @@
 - **Puesto:** el carrito donde se compra con los puntos de la partida. Esos puntos no salen de ella.
 - **Taller:** el puesto que hace que el arma que llevas pegue el doble.
 - **Manada:** quien piensa por todos los zombis a la vez, con un solo mapa de distancias.
+- **Gala:** lo que alguien lleva puesto: una pintura por arma, baile, efecto y espray. Nunca cambia la pelea.
+- **Pintura:** el dibujo que cubre un arma. **Muda:** cada una de las tres combinaciones de ropa de un personaje.
+- **Espray:** dibujo que se pega en una pared o el piso durante la partida. **Efecto:** lo que salta cuando tumbas a alguien.
