@@ -1,6 +1,6 @@
 // Lo que el navegador y el servidor se dicen de las cuentas, y quien lo pide desde el navegador.
 import { startAuthentication, startRegistration } from '@simplewebauthn/browser';
-import type { Rango } from '../nucleo/ligas';
+import type { Horario, Rango } from '../nucleo/ligas';
 import type { TipoArma } from '../nucleo/datos';
 import type { Gala } from '../nucleo/galas';
 import type { Ganancia, Progreso, Resumen } from '../nucleo/progreso';
@@ -9,7 +9,7 @@ export interface Ficha { codigo: string; nombre: string; aspecto: number; gala: 
 export interface Amigo { codigo: string; nombre: string; aspecto: number; nivel: number; conectado?: boolean; sala?: string }
 export interface Amigos { amigos: Amigo[]; piden: Amigo[]; pedidos: Amigo[]; bloqueados: Amigo[] }
 export interface EnLiga { rango: Rango; jugadas: number; ganadas: number; clasificados: number; mejores: { nombre: string; aspecto: number; rango: Rango; yo: boolean }[] }
-export interface Ligas { temporada: number; hasta: number; /** Minutos sin poder buscar. */ castigo: number; dedos: EnLiga; mouse: EnLiga }
+export interface Ligas { temporada: number; hasta: number; /** Minutos sin poder buscar. */ castigo: number; /** Horas en que se puede buscar; `null` es siempre. */ horario: Horario | null; abierta: boolean; dedos: EnLiga; mouse: EnLiga }
 export interface Entrada { sesion: string; yo: Ficha }
 export class Fallo extends Error { constructor(readonly codigo: number, m: string) { super(m); } }
 

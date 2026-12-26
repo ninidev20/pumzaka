@@ -3,7 +3,7 @@
 Shooter frenético, gratis y en el navegador: abres el enlace y ya estás disparando. Es de la comunidad
 [NiniDev20](https://github.com/ninidev20). Licencia AGPL-3.0-or-later.
 
-- **Carga al instante.** Con 203 KB ya estás jugando. Todo el juego (cinco mapas, armas, carros, naves, personajes, sonido y música) pesa 341 KB comprimido.
+- **Carga al instante.** Con 209 KB ya estás jugando. Todo el juego (cinco mapas, armas, carros, naves, personajes, sonido y música) pesa 346 KB comprimido.
 - **Primera persona.** La tercera persona sale en el menú, al bailar, al celebrar y al manejar.
 - **Solo se paga lo estético.** Nada que se compre cambia el daño, la vida, la velocidad ni lo que se ve del rival.
 
@@ -15,7 +15,8 @@ bun run dev       # jugar en local
 bun run build     # deja todo en dist/index.html y falla si pasa de 500 KB
 bun run check     # tipos y Svelte
 bun test pruebas  # reglas, mapa y bots
-CUENTAS=cuentas.db bun run servidor  # servidor propio, con cuentas
+CUENTAS=cuentas.db bun run servidor  # servidor propio, con cuentas y ligas
+bun herramientas/revisar.ts cuentas.db  # casos de puntería para que los mire una persona
 bun run humo      # juega el juego compilado sin navegador (necesita xvfb)
 bun run humo:isla # lo mismo, volando y tomando zonas; también hay humo:ropero, humo:ultimo y humo:red
 bun run parejo    # diez partidas de bots por modo y mapa: ¿es justo para los dos lados?

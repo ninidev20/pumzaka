@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Tu división, la tabla y el botón de buscar rival.
 	import type { Juego } from '../juego/juego.svelte';
-	import { CIMA, CIMA_CABEN, CIMA_CON, COLAS, COLOCACION, LIGAS, nombreRango, nombreTemporada, type ColaDe } from '../nucleo/ligas';
+	import { CIMA, CIMA_CABEN, CIMA_CON, COLAS, COLOCACION, LIGAS, nombreHorario, nombreRango, nombreTemporada, type ColaDe } from '../nucleo/ligas';
 	import Placa from './Placa.svelte';
 	let { j, cierra, cuenta }: { j: Juego; cierra: () => void; cuenta: () => void } = $props();
 	const p = $derived(j.perfil), l = $derived(p.ligas), mia = $derived<ColaDe>(j.aparato === 'tactil' ? 'dedos' : 'mouse');
@@ -26,8 +26,10 @@
 					{:else}<div class="barra"><i style:width="{q.rango.puntos}%"></i></div><span>{q.rango.puntos} de 100 puntos</span>{/if}
 				</div></div>
 				{#if l.castigo > 0}<p class="alerta">Te fuiste de una partida. Puedes buscar otra en {espera(l.castigo)}.</p>
+				{:else if l.horario && !l.abierta}<p class="alerta">Ahora están cerradas. Abren {nombreHorario(l.horario)}.</p>
 				{:else if cola === mia}<button id="buscar" class="boton" onclick={() => { cierra(); j.entrarEnLinea({ liga: cola }); }}>Buscar rivales</button>
 				{:else}<p>{cola === 'dedos' ? 'Esta se juega con los dedos. Entra desde tu celular.' : 'Esta se juega con mouse o control. Entra desde tu computadora.'}</p>{/if}
+				{#if l.horario && l.abierta}<p>Abiertas {nombreHorario(l.horario)}.</p>{/if}
 				<p>Si te vas a mitad de partida, pierdes y esperas para buscar otra.</p>
 				<h3>{nombreTemporada(l.temporada)}</h3>
 				<p>{q.jugadas === 1 ? 'Una partida' : `${q.jugadas} partidas`}, {q.ganadas === 1 ? 'una ganada' : `${q.ganadas} ganadas`}.{#if l.temporada}{' '}Termina el {new Date(l.hasta).toLocaleDateString('es-PA', { day: 'numeric', month: 'long' })}.{/if}</p>

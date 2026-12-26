@@ -54,3 +54,11 @@ export const CASTIGOS = [5, 15, 60, 240, 1440];
 export const TEMPRANO = 60;
 /** Lo que pierde quien se quedó con uno menos. */
 export const SIN_UNO = 0.5;
+
+// ── Horario ───────────────────────────────────────────────────────────────────────────────────────
+/** Con poca gente las ligas abren a unas horas fijas, en hora de Panamá, para que todos coincidan. */
+export interface Horario { de: number; a: number }
+export function horarioDe(s: string): Horario | null { const m = /^(\d{1,2})-(\d{1,2})$/.exec(s.trim()), de = Number(m?.[1]), a = Number(m?.[2]); return m && de < 24 && a <= 24 && de !== a ? { de, a } : null; }
+export function abierta(h: Horario | null, ahora: number) { if (!h) return true; const q = ((ahora / 3600e3 - 5) % 24 + 24) % 24; return h.de < h.a ? q >= h.de && q < h.a : q >= h.de || q < h.a; }
+const hora = (n: number) => `${n % 12 || 12} ${n % 24 < 12 ? 'a. m.' : 'p. m.'}`;
+export const nombreHorario = (h: Horario) => `de ${hora(h.de)} a ${hora(h.a)}, hora de Panamá`;

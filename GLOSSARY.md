@@ -34,3 +34,7 @@
 - **Último en pie:** el battle royale. **Aguacero:** la lluvia que lo va cerrando; **seco** es estar dentro del círculo.
 - **Botín:** lo que hay tirado en la isla. **Escudo:** lo que aguanta antes de la vida; se llena con raspao.
 - **Lugar:** de qué puesto quedaste, 1 si ganaste.
+- **Liga:** de Pelao a Leyenda, con tres divisiones cada una. **Cima:** Pumzaka, los 50 mejores. **Placa:** el escudo que la dibuja.
+- **Cola:** celular o mouse; no se mezclan. **Fila:** quienes esperan rival en una cola. **Mano:** qué tan distinto de ti acepta la fila; se abre con la espera.
+- **Marca:** el nivel y la duda de alguien en una cola. **Colocación:** las cinco primeras partidas de la temporada.
+- **Acta:** lo que la sala entrega al terminar una partida de liga. **Vigía:** lo que mide la puntería.

@@ -310,7 +310,7 @@ export type DelServidor =
 	| { que: 'espray'; id: number; n: number; p: Pegado }
 	| { que: 'gano'; g: Ganancia; p: Progreso }
 	| { que: 'gracias' }
-	| { que: 'no'; por: 'version' | 'llena' | 'no-existe' | 'lleno' | 'mal' | 'quieto' | 'cuenta' | 'castigo' | 'anulada' | 'acabo'; /** Minutos que faltan del castigo. */ minutos?: number };
+	| { que: 'no'; por: 'version' | 'llena' | 'no-existe' | 'lleno' | 'mal' | 'quieto' | 'cuenta' | 'castigo' | 'anulada' | 'acabo' | 'horario'; /** Minutos que faltan del castigo. */ minutos?: number };
 
 /** Frases que se pueden decir en línea. No hay texto libre: así nadie insulta ni manda enlaces. */
 export const FRASES = ['¡Hola!', '¡Buena esa!', 'Gracias', '¡Ayala vida!', '¡Qué xopá!', 'Uy, por poco', 'Buen juego', '¡Otra, otra!'];

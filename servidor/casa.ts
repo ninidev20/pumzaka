@@ -10,7 +10,7 @@ import { Fila } from './cola';
 import { Sala, type Mandar, type Persona, type Premiar, type Sentar } from './sala';
 
 /** Lo que la casa necesita de las cuentas. Sin ellas se juega igual. */
-export interface Registro { /** En qué anda alguien en las ligas: su marca y los minutos de castigo que le faltan. */ paraLiga?(id: string, cola: ColaDe): { marca: Marca; castigo: number }; sumarLiga?: Sentar; armas?(id: string): unknown; deSesion(s: unknown): string; ropa(id: string, aspecto: unknown, gala: unknown): { nombre: string; aspecto: number; gala: number[] }; premiar: Premiar }
+export interface Registro { /** En qué anda alguien en las ligas: su marca y los minutos de castigo que le faltan. */ paraLiga?(id: string, cola: ColaDe): { marca: Marca; castigo: number; abierta: boolean }; sumarLiga?: Sentar; armas?(id: string): unknown; deSesion(s: unknown): string; ropa(id: string, aspecto: unknown, gala: unknown): { nombre: string; aspecto: number; gala: number[] }; premiar: Premiar }
 
 const LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export interface Topes { salas: number }
@@ -101,7 +101,8 @@ export class Casa {
 		if (!c || !r?.paraLiga) { v.no('cuenta'); return; }
 		// Recargó la página a media partida: vuelve a su puesto.
 		for (const s of this.salas.values()) if (s.liga && !s.cerrada) for (const q of s.personas.values()) if (q.cuenta === c) { this.echar(q); v.sala = s; v.persona = q; s.volver(q, v.mandar); this.visitas.set(q, v); return; }
-		const { marca, castigo } = r.paraLiga(c, cola);
+		const { marca, castigo, abierta } = r.paraLiga(c, cola);
+		if (!abierta) { v.no('horario'); return; }
 		if (castigo > 0) { v.no('castigo', castigo); return; }
 		for (const f of Object.values(this.filas)) { const ya = f.l.find((q) => q.cuenta === c); if (ya) { f.sale(c); ya.quien.fila = null; ya.quien.no('acabo'); } }
 		v.fila = { cola, cuenta: c, aspecto: m.aspecto, gala: m.gala, armas: m.armas, desde: this.seg() };

@@ -10,7 +10,7 @@ import { Azar } from '../src/nucleo/azar';
 import { Bot, NIVELES } from '../src/nucleo/bot';
 import { Caminos } from '../src/nucleo/caminos';
 import { mochila, TICS } from '../src/nucleo/datos';
-import { altura, CASTIGOS, COLOCACION, espera, marcaNueva, mover, nombreRango, rangoDe, renovar, temporada, DURA, type ColaDe, type Marca } from '../src/nucleo/ligas';
+import { abierta, altura, CASTIGOS, COLOCACION, espera, horarioDe, nombreHorario, marcaNueva, mover, nombreRango, rangoDe, renovar, temporada, DURA, type ColaDe, type Marca } from '../src/nucleo/ligas';
 import { Mundo } from '../src/nucleo/mapa';
 import { MAPAS } from '../src/nucleo/mapas';
 import { altoOjos, avanzar, crearPartida, enemigos, meter } from '../src/nucleo/partida';
@@ -32,6 +32,10 @@ describe('el cálculo', () => {
 		expect(nombreRango(rangoDe({ ...marcaNueva(), jugadas: 2 }))).toBe('Sin clasificar'); expect(rangoDe({ ...marcaNueva(), jugadas: 2 }).falta).toBe(COLOCACION - 2);
 		expect(nombreRango(rangoDe(marca(1050)))).toBe('Pelao III'); expect(nombreRango(rangoDe(marca(1500)))).toBe('Priti III'); expect(nombreRango(rangoDe(marca(9000)))).toBe('Leyenda I'); expect(nombreRango(rangoDe(marca(9000), true))).toBe('Pumzaka');
 		let antes = -1; for (let mu = 1050; mu < 2175; mu += 5) { const h = altura(rangoDe(marca(mu))); expect(h).toBeGreaterThan(antes); antes = h; }
+	});
+	test('el horario cuenta en hora de Panamá y puede pasar de medianoche', () => {
+		const h = horarioDe('19-22'), a = (hora: number) => Date.UTC(2026, 11, 26, hora + 5); expect(h).toEqual({ de: 19, a: 22 }); expect([18, 19, 21, 22].map((q) => abierta(h, a(q)))).toEqual([false, true, true, false]);
+		expect([21, 23, 25, 26].map((q) => abierta({ de: 22, a: 2 }, a(q)))).toEqual([false, true, true, false]); expect(abierta(null, 0)).toBe(true); expect([horarioDe(''), horarioDe('25-3'), horarioDe('7-7')]).toEqual([null, null, null]); expect(nombreHorario(h!)).toBe('de 7 p. m. a 10 p. m., hora de Panamá');
 	});
 	test('la temporada de prueba no se acaba; al renovar todos se acercan al medio', () => {
 		const d = Date.UTC(2027, 1, 1);
@@ -144,6 +148,7 @@ describe('ligas en línea', () => {
 	});
 	test('sin cuenta no se entra, celular y mouse no se mezclan, y quien se arrepiente sale de la fila', async () => {
 		const a = await armar(), x = a.entra(0, 'mouse', ''); a.pasar(60); expect(x.por).toBe('cuenta');
+		a.c.horario = { de: 1, a: 2 }; const y = a.entra(1); a.pasar(60); expect(y.por).toBe('horario'); expect(a.c.ligas(a.l[1].id).abierta).toBe(false); a.c.horario = null;
 		for (let i = 0; i < 8; i++) a.g.push(a.entra(i, i < 4 ? 'dedos' : 'mouse')); a.pasar(300);
 		expect(a.sala()).toBeUndefined(); expect([a.casa.esperan('dedos'), a.casa.esperan('mouse')]).toEqual([4, 4]);
 		a.g[0].l.salir(); a.pasar(30); expect(a.casa.esperan('dedos')).toBe(3);

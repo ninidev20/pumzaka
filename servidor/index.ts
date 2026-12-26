@@ -3,6 +3,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { appendFile } from 'node:fs/promises';
 import { TICS } from '../src/nucleo/datos';
+import { horarioDe } from '../src/nucleo/ligas';
 import { Api } from './api';
 import { Casa, type Visita } from './casa';
 import { Cuentas } from './cuentas';
@@ -17,7 +18,7 @@ export const casa = new Casa({ salas: Number(process.env.SALAS ?? 40) }, undefin
 	if (REPORTES) void appendFile(REPORTES, l + '\n').catch((e) => console.error('No se guardó el reporte', e)); else console.log(l);
 }, cuentas);
 casa.calentar();
-if (cuentas) { cuentas.donde = (c) => casa.donde(c); setInterval(() => cuentas.limpiar(), 600_000); }
+if (cuentas) { cuentas.horario = horarioDe(process.env.LIGAS_HORARIO ?? ''); cuentas.donde = (c) => casa.donde(c); setInterval(() => cuentas.limpiar(), 600_000); }
 const pagina = existsSync('dist/index.html') ? readFileSync('dist/index.html', 'utf8').replace('<meta name="pumzaka:servidor" content="">', `<meta name="pumzaka:servidor" content="aqui">${cuentas ? '<meta name="pumzaka:cuentas" content="si">' : ''}`) : '';
 const comprimida = pagina ? Bun.gzipSync(new TextEncoder().encode(pagina), { level: 9 }) : null;
 const CABEZAS = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'SAMEORIGIN' };

@@ -6,7 +6,7 @@ import { mochila, type TipoArma } from '../src/nucleo/datos';
 import { esGente, gala, type Gala } from '../src/nucleo/galas';
 import { diaDe, juntar, nivelDe, progresoDe, progresoNuevo, sumar, vestible, type Ganancia, type Progreso, type Resumen } from '../src/nucleo/progreso';
 import type { Amigo, Amigos, Ficha, Ligas } from '../src/red/cuenta';
-import { CASTIGOS, CIMA_CABEN, CIMA_CON, COLOCACION, marcaNueva, mover, rangoDe, renovar, temporada, type ColaDe, type Marca, type Rango } from '../src/nucleo/ligas';
+import { abierta, CASTIGOS, CIMA_CABEN, CIMA_CON, COLOCACION, marcaNueva, mover, rangoDe, renovar, temporada, type ColaDe, type Horario, type Marca, type Rango } from '../src/nucleo/ligas';
 import type { Cambio } from '../src/red/cable';
 import { apodo } from './filtro';
 import type { Acta } from './sala';
@@ -217,7 +217,9 @@ export class Cuentas {
 		this.db.query('INSERT INTO castigos (cuenta, veces, ultima, hasta) VALUES (?, ?, ?, ?) ON CONFLICT (cuenta) DO UPDATE SET veces = excluded.veces, ultima = excluded.ultima, hasta = excluded.hasta').run(id, veces, t, t + m * MIN);
 		return m;
 	}
-	paraLiga(id: string, cola: ColaDe) { return { marca: this.marca(id, cola), castigo: this.castigo(id) }; }
+	/** Horas en que abren las ligas; `null` es siempre. */
+	horario: Horario | null = null;
+	paraLiga(id: string, cola: ColaDe) { return { marca: this.marca(id, cola), castigo: this.castigo(id), abierta: abierta(this.horario, this.ahora()) }; }
 	/** Suma una partida de liga, toda o nada. Lo sospechoso se guarda para que lo mire una persona. */
 	sumarLiga(a: Acta): Map<string, Cambio> {
 		return this.db.transaction(() => {
@@ -245,7 +247,7 @@ export class Cuentas {
 			const l = this.db.query<Marca & { nombre: string; aspecto: number; cuenta: string }, [string, number, number]>('SELECT l.*, c.nombre, c.aspecto FROM ligas l JOIN cuentas c ON c.id = l.cuenta WHERE l.cola = ? AND l.temporada = ? AND l.jugadas >= ? ORDER BY l.mu DESC LIMIT 20').all(cola, t.n, COLOCACION);
 			return { rango: this.rango(id, cola, m), jugadas: m.jugadas, ganadas: m.ganadas, clasificados: n, mejores: l.map((q) => ({ nombre: q.nombre, aspecto: q.aspecto, rango: rangoDe(q, cima), yo: q.cuenta === id })) };
 		};
-		return { temporada: t.n, hasta: t.hasta, castigo: this.castigo(id), dedos: una('dedos'), mouse: una('mouse') };
+		return { temporada: t.n, hasta: t.hasta, castigo: this.castigo(id), horario: this.horario, abierta: abierta(this.horario, this.ahora()), dedos: una('dedos'), mouse: una('mouse') };
 	}
 	/** Casos para mirar: dos señales en una partida, o la misma en tres. */
 	casos() {
