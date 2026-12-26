@@ -109,6 +109,11 @@ export class Casa {
 		this.filas[cola].entra({ cuenta: c, marca, desde: v.fila.desde, quien: v });
 		this.contarFila(v);
 	}
+	/** Antes de apagar el servidor: suma lo que cada quien llevaba y avisa. */
+	cerrar() {
+		for (const v of [...this.visitas.values()]) { const s = v.sala, q = v.persona; if (!s || !q) continue; if (s.liga) s.apagar(); else s.salir(q); v.no('reinicio'); }
+		for (const f of Object.values(this.filas)) for (const q of [...f.l]) q.quien.no('reinicio');
+	}
 	desformar(v: Visita) { if (v.fila) { this.filas[v.fila.cola].sale(v.fila.cuenta); v.fila = null; } }
 	private contarFila(v: Visita) { if (v.fila) v.mandar(JSON.stringify({ que: 'fila', hay: this.filas[v.fila.cola].l.length, van: Math.round(this.seg() - v.fila.desde) } satisfies DelServidor)); }
 	private emparejar() {

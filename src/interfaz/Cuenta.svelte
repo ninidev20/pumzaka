@@ -71,7 +71,7 @@
 				<h3>Tus datos</h3>
 				<p>Guardamos tu apodo, lo que llevas puesto, tu progreso, tus amigos, tus compras y tus ligas, con lo que mide la revisión de trampas. Nada más.</p>
 				<div class="dos"><button disabled={p.ocupado} onclick={bajar}>Bajarlos</button>{#if !seguro}<button class="calla" onclick={() => (seguro = true)}>Borrar mi cuenta</button>{/if}</div>
-				{#if seguro}<p class="alerta">Se borra todo ahora mismo y no hay manera de recuperarlo{f.compradas.length ? ', también lo que compraste' : ''}.</p><div class="dos"><button class="peligro" {@attach (b) => b.scrollIntoView({ block: 'end' })} disabled={p.ocupado} onclick={() => p.borrar()}>Sí, borrar todo</button><button onclick={() => (seguro = false)}>No</button></div>{/if}
+				{#if seguro}<p class="alerta">Se borra todo ahora mismo y no hay manera de recuperarlo. De las copias de seguridad sale en 14 días{f.compradas.length ? ', también lo que compraste' : ''}.</p><div class="dos"><button class="peligro" {@attach (b) => b.scrollIntoView({ block: 'end' })} disabled={p.ocupado} onclick={() => p.borrar()}>Sí, borrar todo</button><button onclick={() => (seguro = false)}>No</button></div>{/if}
 			{/if}
 		</div>
 		<footer><span role="status" class={{ malo: !!p.error }}>{p.error || listo}</span><button class="boton" onclick={cierra}>Listo</button></footer>

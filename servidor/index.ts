@@ -68,3 +68,10 @@ setInterval(() => {
 	while (debe >= 1) { debe--; const a = performance.now(); casa.tic(); const d = performance.now() - a; medida.tics++; medida.ms += d; medida.peor = Math.max(medida.peor, d); }
 }, 1000 / TICS / 2);
 console.log(`Pumzaka escucha en el puerto ${servidor.port}${pagina ? ' y entrega la página' : ''}`);
+/** Al apagar o actualizar: se guarda lo ganado, la gente sigue contra bots en su aparato y se cierra la base entera. */
+let yendo = false;
+for (const q of ['SIGTERM', 'SIGINT'] as const) process.on(q, () => {
+	if (yendo) return;
+	yendo = true; casa.cerrar();
+	setTimeout(() => { void servidor.stop(true); cuentas?.cerrar(); process.exit(0); }, 400);
+});

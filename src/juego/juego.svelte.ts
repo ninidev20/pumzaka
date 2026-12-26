@@ -40,7 +40,7 @@ export type Pantalla = 'cargando' | 'menu' | 'entrando' | 'jugando' | 'pausa' | 
 export interface Fila { id: number; nombre: string; bajas: number; muertes: number; yo: boolean; aspecto: number; bot: boolean; equipo: number; /** En Último en pie, de qué lugar quedó; 0 si sigue. */ lugar?: number }
 /** Algo que se señala en pantalla aunque esté detrás de una pared. */
 export interface Marca { k: string; x: number; y: number; tipo: 'aliado' | 'bandera' | 'bola' | 'base' | 'auxilio' | 'puesto' | 'zona'; /** De nadie todavía. */ libre?: boolean; mio: boolean; lejos: number; texto: string; borde: boolean }
-const POR_QUE: Record<string, string> = { red: 'Se perdió la conexión con el servidor.', version: 'Hay una versión nueva. Recarga la página para jugar en línea.', llena: 'Esa partida ya está llena.', 'no-existe': 'Esa partida ya no existe.', lleno: 'El servidor está lleno. Prueba en un rato.', mal: 'El servidor no entendió a tu navegador. Recarga la página.', quieto: 'Saliste de la partida por estar quieto un buen rato.', cuenta: 'Para jugar en las ligas hace falta entrar con tu cuenta.', anulada: 'Alguien se fue apenas empezó, así que esa partida no contó para nadie más.', horario: 'Las ligas están cerradas a esta hora. Mira el horario en Ligas.', acabo: 'Seguiste buscando en otra pestaña.' };
+const POR_QUE: Record<string, string> = { red: 'Se perdió la conexión con el servidor.', version: 'Hay una versión nueva. Recarga la página para jugar en línea.', llena: 'Esa partida ya está llena.', 'no-existe': 'Esa partida ya no existe.', lleno: 'El servidor está lleno. Prueba en un rato.', mal: 'El servidor no entendió a tu navegador. Recarga la página.', quieto: 'Saliste de la partida por estar quieto un buen rato.', cuenta: 'Para jugar en las ligas hace falta entrar con tu cuenta.', anulada: 'Alguien se fue apenas empezó, así que esa partida no contó para nadie más.', horario: 'Las ligas están cerradas a esta hora. Mira el horario en Ligas.', reinicio: 'El servidor se está actualizando. Vuelve en un minuto; contra bots sí puedes jugar ya.', acabo: 'Seguiste buscando en otra pestaña.' };
 const falta = (m: number) => (m < 60 ? `${m} ${m === 1 ? 'minuto' : 'minutos'}` : m < 1440 ? `${Math.ceil(m / 60)} horas` : 'un día');
 const SERIES = ['', '', 'Doble pum', 'Triple pum', '¡PUMZAKA!'];
 
@@ -281,6 +281,8 @@ export class Juego {
 				this.red.otra = l.otra;
 				// La sala de liga se apaga sola: quien está viendo cómo quedó se puede quedar mirando.
 				if (e === 'cerrada' && por === 'acabo' && this.pantalla === 'fin') { this.linea = null; this.red = null; this.verFrases = false; return; }
+				// Se cayó o se está actualizando: la partida sigue aquí mismo, contra bots.
+				if (e === 'cerrada' && ['red', 'no-existe', 'reinicio'].includes(por ?? 'red') && !l.liga && l.p && !l.p.fin && (this.pantalla === 'jugando' || this.pantalla === 'pausa')) { this.seguirSolo(l, por === 'reinicio'); return; }
 				if (e === 'cerrada') { this.nota = por === 'castigo' ? `Te fuiste de una partida de liga. Puedes buscar otra en ${falta(minutos ?? 1)}.` : POR_QUE[por ?? 'red'] ?? POR_QUE.red; if (por === 'no-existe' || por === 'llena') this.invitado = ''; this.salir(); }
 			},
 			frase: (id, n) => { if (this.callados.includes(id) || !FRASES[n]) return; const j = l.gente.find((q) => q.id === id), k = this.k0++; if (!j) return; this.dichos = [...this.dichos.slice(-3), { k, de: id === l.yo?.id ? 'Tú' : j.nombre, que: FRASES[n] }]; setTimeout(() => (this.dichos = this.dichos.filter((d) => d.k !== k)), 5000); },
@@ -290,6 +292,17 @@ export class Juego {
 			corrige: (x, y, z) => { if (l.yo) { const v = this.esc.vista(l.yo); v.ax += x; v.ay += y; v.az += z; } }
 		});
 		this.linea = l;
+	}
+	/** La partida en línea se cortó: sigue en este aparato con el mismo modo, mapa y marcador. */
+	private seguirSolo(l: Linea, avisado: boolean) {
+		const v = l.p!, yo = l.yo, { modo, mapa } = this.ajustes, pausado = this.pantalla === 'pausa', mira = { giro: this.controles.giro, alza: this.controles.alza };
+		this.ajustes.modo = v.reglas.id; this.ajustes.mapa = v.mundo.datos.id;
+		try { this.jugar(); } finally { this.ajustes.modo = modo; this.ajustes.mapa = mapa; }
+		const p = this.p, nuevo = this.yo!;
+		if (yo && yo.equipo >= 0 && yo.equipo !== nuevo.equipo) p.puntos = [v.puntos[1], v.puntos[0]] as typeof p.puntos; else if (!p.horda) p.puntos = [...v.puntos] as typeof p.puntos;
+		if (yo && !p.ultimo && !p.horda) { Object.assign(nuevo, { bajas: yo.bajas, muertes: yo.muertes }); p.queda = Math.max(60, v.queda); if (yo.vivo && !yo.en) { Object.assign(nuevo, { x: yo.x, y: yo.y, z: yo.z, giro: yo.giro }); Object.assign(this.controles, mira); } }
+		this.avisar(avisado ? 'El servidor se está actualizando. Sigues contra bots' : 'Se cayó la conexión. Sigues contra bots', false);
+		if (pausado) this.pausar();
 	}
 	/** Cierra el cuaderno y suma lo hecho, aunque te vayas a mitad de partida. */
 	private pagar() { const c = this.cuaderno; this.cuaderno = null; if (c && this.p) void this.perfil.partida(c.cierra(this.p)); }
@@ -349,7 +362,7 @@ export class Juego {
 	private mirarComo(j: Jugador, giro = j.giro) { this.controles.giro = giro; this.controles.alza = 0; this.empujeA = this.empujeG = this.devuelve = 0; this.ojos = altoOjos(j); }
 	pausar() { if (this.pantalla !== 'jugando') return; callarMotores(); llover(0); this.pantalla = 'pausa'; this.controles.activo = false; this.controles.soltar(); this.controles.soltarTodo(); this.hacerTabla(); }
 	seguir() { this.pantalla = 'jugando'; this.controles.activo = true; this.controles.atrapar(); this.antes = 0; despertar(); }
-	salir() { this.colgar(); callarMotores(); llover(0); if (location.hash.startsWith('#sala=')) history.replaceState(null, '', location.pathname + location.search); this.pantalla = 'menu'; this.controles.activo = false; this.controles.soltar(); this.nuevaVitrina(); }
+	salir() { this.colgar(); callarMotores(); llover(0); if (location.hash.startsWith('#sala=')) history.replaceState(null, '', location.pathname + location.search); this.pantalla = 'menu'; this.estreno = false; this.controles.activo = false; this.controles.soltar(); this.nuevaVitrina(); }
 	aplicar(avisa = true) {
 		const a = this.ajustes;
 		guardarAjustes($state.snapshot(a));
@@ -377,6 +390,16 @@ export class Juego {
 		this.medida.escala = Math.round(s * 100) / 100;
 	}
 
+	/** Primera vez en este navegador y sin enlace a ninguna parte: en vez del menú, ya estás jugando. */
+	private readonly nueva = (() => { try { return localStorage.getItem('pumzaka.ajustes') === null && (!location.hash || location.hash === '#prueba-nueva') && !new URLSearchParams(location.search).has('compra'); } catch { return false; } })();
+	estreno = $state(false);
+	private estrenar() { this.jugar(); this.estreno = true; this.giroEstreno = this.controles.giro; this.cuaderno = null; }
+	/** Mientras no se toque nada, nadie te hace daño y el reloj espera. */
+	private esperarte(yo: Jugador, e: Entrada) {
+		if (e.mx || e.mz || e.disparar || e.saltar || e.lanzar || e.recargar || e.apuntar || Math.abs(this.controles.giro - this.giroEstreno) > 0.12) { this.estreno = false; this.cuaderno = new Cuaderno(this.p, yo.id); yo.protegido = 2; return; }
+		yo.protegido = 2; this.p.queda = this.p.reglas.segundos;
+	}
+	private giroEstreno = 0;
 	private vuelta(ahora: number) {
 		if (this.pantalla === 'error') return;
 		requestAnimationFrame((t) => this.vuelta(t));
@@ -394,7 +417,7 @@ export class Juego {
 			this.medida.listo = performance.now();
 			performance.mark('pumzaka:listo');
 			this.pantalla = 'menu';
-			void this.alVolver();
+			if (this.nueva) this.estrenar(); else void this.alVolver();
 		}
 	}
 
@@ -408,6 +431,7 @@ export class Juego {
 			e = c.leer(dt, yo.arma, yo.armas.length);
 			if (this.aparato === 'tactil' && this.ajustes.solo && this.hud.objetivo && yo.vivo && !guardado(this.p, yo) && yo.armas[yo.arma] !== 'bazuca' && (yo.armas[yo.arma] !== 'sniper' || yo.mira > 0.96)) e.disparar = true;
 			this.alVolante(yo, e, dt);
+			if (this.estreno) this.esperarte(yo, e);
 			if (this.hud.lugar && this.pantalla === 'jugando') { if (e.disparar && !this.gatillo) this.verOtro(); this.gatillo = e.disparar; if (e.usar && !this.red?.privada && !this.deLiga) { this.otra(); return; } }
 		}
 		this.acumulado = Math.min(this.acumulado + dt, 0.1);

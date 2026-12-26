@@ -217,14 +217,16 @@ export class Sala {
 		if (this.p.t < TEMPRANO * TICS) this.levantar(true);
 	}
 	/** Suma la partida de liga y le dice a cada quien cómo quedó. */
-	private levantar(anulada = false) {
+	private levantar(anulada = false, por: 'anulada' | 'reinicio' = 'anulada') {
 		if (!this.liga || this.cerrada) return;
 		this.cerrada = true;
 		const [a, b] = this.p.puntos, gana = a === b ? -1 : a > b ? 0 : 1, falta = [0, 1].map((e) => this.idos.some((q) => q.equipo === e));
 		const gente = [...this.personas.values()].map((q) => ({ cuenta: q.cuenta, equipo: q.equipo, seFue: false, peso: falta[q.equipo] && gana !== q.equipo ? SIN_UNO : 1, informe: this.vigia.informe(q.id) })), idos = this.idos.map((q) => ({ cuenta: q.cuenta, equipo: q.equipo, seFue: true, peso: 1, informe: q.informe }));
 		const r = this.suma({ cola: this.liga, modo: this.modo, sala: this.codigo, anulada, gana, gente: [...gente, ...idos].map((q) => ({ ...q, senales: q.informe ? senales(q.informe) : [] })) });
-		for (const q of this.personas.values()) { const c = r.get(q.cuenta); if (c) this.json(q, { que: 'rango', c }); if (anulada) this.json(q, { que: 'no', por: 'anulada' }); }
+		for (const q of this.personas.values()) { const c = r.get(q.cuenta); if (c) this.json(q, { que: 'rango', c }); if (anulada) this.json(q, { que: 'no', por }); }
 	}
+	/** El servidor se va a reiniciar: nadie pierde puntos por eso. */
+	apagar() { this.levantar(true, 'reinicio'); }
 
 	tic() {
 		const p = this.p;

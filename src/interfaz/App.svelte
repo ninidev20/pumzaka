@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { Juego } from '../juego/juego.svelte';
 	import Dichos from './Dichos.svelte';
+	import Estreno from './Estreno.svelte';
 	import Hud from './Hud.svelte';
 	import Menu from './Menu.svelte';
 	import Pausa from './Pausa.svelte';
@@ -12,7 +13,7 @@
 	let j = $state.raw<Juego | null>(null);
 	let roto = $state('');
 	onMount(() => {
-		try { j = new Juego(lienzo); if (location.hash === '#prueba') Object.assign(window, { pumzaka: j }); } catch (e) { roto = 'Algo no arrancó en este aparato: ' + (e instanceof Error ? e.message : e); }
+		try { j = new Juego(lienzo); if (location.hash.startsWith('#prueba')) Object.assign(window, { pumzaka: j }); } catch (e) { roto = 'Algo no arrancó en este aparato: ' + (e instanceof Error ? e.message : e); }
 	});
 </script>
 
@@ -23,6 +24,7 @@
 	{#if j.pantalla === 'menu' || j.pantalla === 'cargando'}<Menu {j} />{/if}
 	{#if j.pantalla === 'jugando' || j.pantalla === 'pausa'}
 		<Hud {j} />
+		{#if j.estreno && j.pantalla === 'jugando'}<Estreno {j} />{/if}
 		{#if j.aparato === 'tactil' && j.pantalla === 'jugando'}<Tactil {j} />{/if}
 	{/if}
 	{#if j.pantalla === 'entrando'}<div class="entrando">{#if j.deLiga}<b>Buscando rivales</b><p role="status">{j.red?.hay ? `${j.red.hay} de 8 en la fila · ${Math.floor(j.red.van / 60)}:${String(j.red.van % 60).padStart(2, '0')}` : 'Entrando a la fila'}</p>{#if (j.red?.van ?? 0) > 60}<p>Mientras más esperas, más lejos de tu nivel buscamos.</p>{/if}{:else}<b>Buscando partida</b>{/if}<button class="boton otro" onclick={() => j?.salir()}>Cancelar</button></div>{/if}
