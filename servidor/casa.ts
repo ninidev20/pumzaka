@@ -5,7 +5,10 @@ import { Mundo } from '../src/nucleo/mapa';
 import { MAPAS, mapasDe } from '../src/nucleo/mapas';
 import { Lee, leerEntradas, TIPO, VERSION, type DelNavegador, type DelServidor } from '../src/red/cable';
 import { esModo, type Modo } from '../src/nucleo/reglas';
-import { Sala, type Mandar, type Persona } from './sala';
+import { Sala, type Mandar, type Persona, type Premiar } from './sala';
+
+/** Lo que la casa necesita de las cuentas. Sin ellas se juega igual. */
+export interface Registro { deSesion(s: unknown): string; ropa(id: string, aspecto: unknown, gala: unknown): { nombre: string; aspecto: number; gala: number[] }; premiar: Premiar }
 
 const LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export interface Topes { salas: number }
@@ -50,7 +53,8 @@ export class Visita {
 				if (!s.cabe) { this.no('llena'); return; }
 			} else { s = this.casa.buscar(modo); if (!s) { this.no('lleno'); return; } }
 			this.sala = s;
-			this.persona = s.entrar(this.casa.nuevaFicha(s), m.nombre, m.aspecto, m.armas, this.mandar, m.gala);
+			const c = this.casa.registro?.deSesion(m.sesion) ?? '', q = c ? this.casa.registro!.ropa(c, m.aspecto, m.gala) : { nombre: m.nombre, aspecto: m.aspecto, gala: m.gala };
+			this.persona = s.entrar(this.casa.nuevaFicha(s), q.nombre, q.aspecto, m.armas, this.mandar, q.gala, c);
 			this.casa.visitas.set(this.persona, this);
 			return;
 		}
@@ -71,7 +75,7 @@ export class Casa {
 	readonly visitas = new Map<Persona, Visita>();
 	private mundos = new Map<string, Caminos>();
 	private tics = 0;
-	constructor(private topes: Topes = { salas: 40 }, private azar: () => number = () => crypto.getRandomValues(new Uint32Array(1))[0], private anota: (que: string, datos: object) => void = () => {}) {}
+	constructor(private topes: Topes = { salas: 40 }, private azar: () => number = () => crypto.getRandomValues(new Uint32Array(1))[0], private anota: (que: string, datos: object) => void = () => {}, readonly registro: Registro | null = null) {}
 
 	visita(mandar: Mandar, cerrar: () => void) { return new Visita(this, mandar, cerrar); }
 	private caminos = (mapa: string) => { let c = this.mundos.get(mapa); if (!c) this.mundos.set(mapa, (c = new Caminos(new Mundo(MAPAS[mapa]())))); return c; };
@@ -80,7 +84,7 @@ export class Casa {
 		let c = '';
 		const l = mapasDe(modo);
 		do { c = ''; for (let i = 0; i < 5; i++) c += LETRAS[this.azar() % LETRAS.length]; } while (this.salas.has(c));
-		const s = new Sala(c, privada, modo, mapa ?? l[this.azar() % l.length], this.caminos, l, this.azar() & 0x7fffffff, this.anota);
+		const s = new Sala(c, privada, modo, mapa ?? l[this.azar() % l.length], this.caminos, l, this.azar() & 0x7fffffff, this.anota, (c, r) => { try { return this.registro?.premiar(c, r) ?? null; } catch { return null; } });
 		this.salas.set(c, s);
 		return s;
 	}
@@ -104,5 +108,7 @@ export class Casa {
 		if (++this.tics % 300 === 0) for (const [f, s] of this.fichas) if (!s.personas.has(f) || !this.salas.has(s.codigo)) this.fichas.delete(f);
 		if (this.tics % 6 === 0) for (const v of this.visitas.values()) v.aire = Math.min(120, v.aire + 8);
 	}
+	/** En qué sala está una cuenta, si cabe alguien más. */
+	donde(cuenta: string): { sala: string } | null { for (const s of this.salas.values()) for (const q of s.personas.values()) if (q.cuenta === cuenta && q.mandar) return { sala: s.cabe ? s.codigo : '' }; return null; }
 	resumen() { let gente = 0; for (const s of this.salas.values()) gente += s.conectadas; return { salas: this.salas.size, gente }; }
 }

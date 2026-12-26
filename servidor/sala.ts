@@ -8,6 +8,7 @@ import { MODOS, type Modo } from '../src/nucleo/reglas';
 import { avanzar, crearPartida, meter, type Entrada, type Evento, type Jugador, type Partida } from '../src/nucleo/partida';
 import { dondePintar, ESPRAY, esGente, G, gala, type Gala } from '../src/nucleo/galas';
 import { CADA, Escribe, escribirComun, escribirFoto, FRASES, resta16, type DelServidor, type Orden, type Quien } from '../src/red/cable';
+import { Cuaderno, type Ganancia, type Progreso, type Resumen } from '../src/nucleo/progreso';
 import { Manada } from '../src/nucleo/manada';
 import { apodo } from './filtro';
 
@@ -25,7 +26,10 @@ export interface Persona {
 	frases: number; reportes: Set<number>;
 	/** Tics sin tocar nada. */
 	quieto: number; ultima: string;
+	/** Su cuenta, o vacío si juega sin ella. */
+	cuenta: string; cuaderno: Cuaderno | null;
 }
+export type Premiar = (cuenta: string, r: Resumen) => { g: Ganancia; p: Progreso } | null;
 /** Tope de espera que se le perdona a la red al disparar: un tercio de segundo. */
 const ATRAS = 20;
 /** Lo que se le guarda el puesto a quien se le cae la red. */
@@ -52,7 +56,7 @@ export class Sala {
 	sola = 0;
 	jugadas = 0;
 
-	constructor(readonly codigo: string, readonly privada: boolean, readonly modo: Modo, public mapa: string, private caminosDe: (mapa: string) => Caminos, private mapas: string[], semilla: number, private anota: (que: string, datos: object) => void = () => {}) {
+	constructor(readonly codigo: string, readonly privada: boolean, readonly modo: Modo, public mapa: string, private caminosDe: (mapa: string) => Caminos, private mapas: string[], semilla: number, private anota: (que: string, datos: object) => void = () => {}, private premiar: Premiar = () => null) {
 		this.siguiente = semilla;
 		this.caminos = caminosDe(mapa);
 		this.nueva();
@@ -76,6 +80,7 @@ export class Sala {
 		j.gala = q.gala;
 		Object.assign(q, { id: j.id, equipo: j.equipo, pinto: 0, cola: [], credito: 0, llenando: true, hambre: 0, ack: 0, quieto: 0 });
 		q.reportes.clear();
+		q.cuaderno = q.cuenta ? new Cuaderno(this.p, j.id) : null;
 		return j;
 	}
 	/** El equipo con menos gente de verdad: los bots se acomodan después. */
@@ -103,9 +108,9 @@ export class Sala {
 	private json(q: Persona, m: DelServidor) { q.mandar?.(JSON.stringify(m)); }
 	private aTodos(m: DelServidor, menos?: Persona) { const s = JSON.stringify(m); for (const q of this.personas.values()) if (q !== menos) q.mandar?.(s); }
 
-	entrar(ficha: string, nombre: unknown, aspecto: unknown, armas: unknown, mandar: Mandar, ropa?: unknown): Persona {
+	entrar(ficha: string, nombre: unknown, aspecto: unknown, armas: unknown, mandar: Mandar, ropa?: unknown, cuenta = ''): Persona {
 		const n = apodo(nombre, this.p.jugadores.filter((j) => !j.bot).map((j) => j.nombre)), a = esGente(aspecto) ? aspecto : 0;
-		const q: Persona = { ficha, nombre: n, aspecto: a, gala: gala(ropa), pinto: 0, armas: mochila(armas), mandar, id: 0, equipo: -1, cola: [], credito: 0, llenando: true, hambre: 0, ack: 0, caido: -1, frases: 0, reportes: new Set(), quieto: 0, ultima: '' };
+		const q: Persona = { ficha, nombre: n, aspecto: a, gala: gala(ropa), pinto: 0, armas: mochila(armas), mandar, id: 0, equipo: -1, cola: [], credito: 0, llenando: true, hambre: 0, ack: 0, caido: -1, frases: 0, reportes: new Set(), quieto: 0, ultima: '', cuenta, cuaderno: null };
 		this.personas.set(ficha, q);
 		this.sentar(q);
 		this.rellenar();
@@ -119,6 +124,7 @@ export class Sala {
 	volver(q: Persona, mandar: Mandar) { q.mandar = mandar; q.caido = -1; Object.assign(q, { cola: [], credito: 0, llenando: true, hambre: 0, ack: 0, quieto: 0 }); this.saludar(q); }
 	salir(q: Persona) {
 		if (!this.personas.delete(q.ficha)) return;
+		this.pagar(q);
 		this.quitar(q.id);
 		this.rellenar();
 		this.aTodos({ que: 'gente', gente: this.lista() });
@@ -197,8 +203,17 @@ export class Sala {
 		for (const j of p.jugadores) if (j.vivo) h.set(j.id, { x: j.x, y: j.y, z: j.z, alto: j.alto });
 		this.huellas[p.t % 32] = h;
 		for (const e of p.eventos) this.pasado.push({ t: p.t, e });
+		for (const q of this.personas.values()) q.cuaderno?.lee(p);
 		if (p.t % CADA === 0 || p.fin) this.repartir();
-		if (p.fin) this.aTodos({ que: 'otra', en: DESCANSO / TICS });
+		if (p.fin) { this.aTodos({ que: 'otra', en: DESCANSO / TICS }); for (const q of this.personas.values()) this.pagar(q); }
+	}
+	/** Lo que hizo va a su cuenta, una sola vez por partida. */
+	private pagar(q: Persona) {
+		const c = q.cuaderno;
+		q.cuaderno = null;
+		if (!c || !q.cuenta) return;
+		const l = this.premiar(q.cuenta, c.cierra(this.p));
+		if (l) this.json(q, { que: 'gano', ...l });
 	}
 	private repartir() {
 		const p = this.p;

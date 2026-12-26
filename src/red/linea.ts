@@ -6,6 +6,7 @@ import { ARMAS, CUERPO, DT, GRANADA, type TipoArma } from '../nucleo/datos';
 import type { Mundo } from '../nucleo/mapa';
 import { MODOS, type Modo } from '../nucleo/reglas';
 import { actuar, crearPartida, empujar, jugadorNuevo, QUIETO, volar, type Entrada, type Evento, type Jugador, type Partida } from '../nucleo/partida';
+import type { Ganancia, Progreso } from '../nucleo/progreso';
 import { gala, type Gala, type Pegado } from '../nucleo/galas';
 import { ZOMBIS } from '../nucleo/zombis';
 import { CADA, Escribe, escribirEntradas, Lee, leerFoto, redondear, resta16, TIPO, VERSION, type Ajeno, type DelNavegador, type DelServidor, type Foto, type Orden, type Quien } from './cable';
@@ -21,6 +22,8 @@ export interface Avisos {
 	frase(id: number, n: number): void;
 	espray?(id: number, n: number, p: Pegado): void;
 	gente(): void;
+	/** El servidor sumó esta partida a tu cuenta. */
+	gano?(g: Ganancia, p: Progreso): void;
 	/** Tu cuerpo se corrigió: hay que mover igual lo que se dibuja entre tics. */
 	corrige(dx: number, dy: number, dz: number): void;
 }
@@ -62,7 +65,7 @@ export class Linea {
 	private w = new Escribe(600);
 	private intento = 0;
 
-	constructor(private conectar: Conectar, private saludo: { nombre: string; aspecto: number; gala?: Gala; armas?: TipoArma[]; modo?: Modo; sala?: string; crear?: boolean }, private mundoDe: (mapa: string) => Mundo, private avisos: Avisos, private luego: (f: () => void, ms: number) => void = (f, ms) => void setTimeout(f, ms)) {
+	constructor(private conectar: Conectar, private saludo: { nombre: string; aspecto: number; gala?: Gala; armas?: TipoArma[]; modo?: Modo; sala?: string; crear?: boolean; sesion?: string }, private mundoDe: (mapa: string) => Mundo, private avisos: Avisos, private luego: (f: () => void, ms: number) => void = (f, ms) => void setTimeout(f, ms)) {
 		this.marcar();
 	}
 	private marcar() {
@@ -104,6 +107,7 @@ export class Linea {
 			case 'otra': this.otra = m.en; this.poner('fin'); break;
 			case 'frase': this.avisos.frase(m.id, m.n); break;
 			case 'espray': this.avisos.espray?.(m.id, m.n, m.p); break;
+			case 'gano': this.avisos.gano?.(m.g, m.p); break;
 			case 'no': this.cerrarse(m.por); break;
 		}
 	}

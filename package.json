@@ -12,7 +12,7 @@
 		"check": "svelte-check --tsconfig ./tsconfig.json --threshold warning",
 		"test": "bun test pruebas",
 		"parejo": "bun herramientas/parejo.ts",
-    "hornear": "bun herramientas/hornear.ts",
+		"hornear": "bun herramientas/hornear.ts",
 		"humo": "xvfb-run -a -s \"-ac -screen 0 1280x1024x24\" node --import tsx pruebas/compilado.prueba.mts",
 		"humo:red": "xvfb-run -a -s \"-ac -screen 0 1280x1024x24\" node --import tsx pruebas/enlinea.prueba.mts",
 		"servidor": "bun servidor/index.ts",
@@ -30,5 +30,9 @@
 		"tsx": "^4",
 		"typescript": "^5.9.3",
 		"vite": "^7.3.1"
+	},
+	"dependencies": {
+		"@simplewebauthn/browser": "^14.2.0",
+		"@simplewebauthn/server": "^14.2.1"
 	}
 }
