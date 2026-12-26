@@ -94,7 +94,7 @@ export function isla(): DatosMapa {
 		aparecer: doble([-31, -9, -3, 3, 11, 21, 25, 47].map((w) => ({ x: -87, y: 0.06, z: w, giro: -g / 2, equipo: 0 }))),
 		trampolines: [],
 		lugares: {
-			podio: [{ x: -73, y: 0, z: 25, giro: -g / 2 }], bases: [{ x: -90, y: 0, z: 4, giro: -g / 2 }, { x: 90, y: 0, z: -4, giro: g / 2 }], bola: [{ x: 0, y: 5.4, z: 4 }],
+			podio: [{ x: -70, y: 0, z: 25, giro: g / 2 }], bases: [{ x: -90, y: 0, z: 4, giro: -g / 2 }, { x: 90, y: 0, z: -4, giro: g / 2 }], bola: [{ x: 0, y: 5.4, z: 4 }],
 			zonas: ZONAS,
 			carros: doble([
 				{ x: -87, y: 0.06, z: 8, giro: -g / 2, vende: 'pickup' }, { x: -87, y: 0.06, z: 14, giro: -g / 2, vende: 'pickup' }, { x: -92, y: 0.06, z: 1, giro: -g / 2, vende: 'tanque' },

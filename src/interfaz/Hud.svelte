@@ -67,7 +67,7 @@
 	{:else if h.tumbado}
 		<div class="caido"><b>Te tumbaron</b><span>{h.sola ? 'Aguanta: te levantas solo esta vez' : `Pide ayuda: te quedan ${h.tumbado} s`}</span><div class="alza"><i style:transform="scaleX({h.ayuda})"></i></div></div>
 	{:else if h.muerto && h.grupo}
-		<div class="caido fuera"><b>{h.lugar ? `Quedaste de ${h.lugar}.º` : 'Quedaste fuera'}</b><span>{#if h.verdugo}<Arma n={h.con} alto={16} /> {h.verdugo}{:else}{h.con === 'aguacero' ? 'Te agarró el aguacero' : h.con === 'agua' ? 'Al agua, pato' : 'Esa fue tuya'}{/if}</span></div>
+		<div class={["caido fuera", { tapado: j.verTabla }]}><b>{h.lugar ? `Quedaste de ${h.lugar}.º` : 'Quedaste fuera'}</b><span>{#if h.verdugo}<Arma n={h.con} alto={16} /> {h.verdugo}{:else}{h.con === 'aguacero' ? 'Te agarró el aguacero' : h.con === 'agua' ? 'Al agua, pato' : 'Esa fue tuya'}{/if}</span></div>
 		{#if h.viendo}<div class="viendo"><span>Viendo a <b>{h.viendo}</b></span>{#if !tacto}<span><kbd>{j.aparato === 'control' ? 'Gatillo' : 'Clic'}</kbd> ver a otro</span>{#if !j.red?.privada}<span><kbd>{j.aparato === 'control' ? 'X' : 'F'}</kbd> otra partida</span>{/if}{/if}</div>{/if}
 	{:else if h.muerto}
 		<div class="caido"><b>{h.verdugo ? `Te eliminó ${h.verdugo}` : h.con === 'agua' ? 'Al agua, pato' : 'Esa fue tuya'}</b><span>{#if h.verdugo && h.con !== 'agua'}<Arma n={h.con} alto={16} />{/if} Vuelves en {h.vuelve.toFixed(1).replace('.', ',')}</span>
@@ -171,7 +171,7 @@
 	.tacto .mapa { width: 93px; height: 66px; top: calc(var(--arriba) + 94px); } .tacto .mapa.baja { top: calc(var(--arriba) + 126px); }
 	.marcador time { display: flex; align-items: center; gap: 6px; }
 	.mojado { position: absolute; inset: 0; box-shadow: inset 0 0 26vmin #1c4fb0c0; }
-	.caido.fuera { top: 13%; } .caido.fuera b { color: var(--amarillo); }
+	.caido.fuera { top: 13%; } .caido.fuera.tapado { visibility: hidden; } .caido.fuera b { color: var(--amarillo); }
 	.viendo { position: absolute; left: 0; right: 0; bottom: calc(var(--abajo) + 6px); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 20px; font-size: 18px; } .viendo b { color: var(--amarillo); }
 	.tacto .viendo { bottom: calc(var(--abajo) + 74px); }
 	.vida.baja strong { color: #ff7a66; } .vida.baja div i { background: #ff5a44; }
