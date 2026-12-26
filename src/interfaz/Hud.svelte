@@ -198,7 +198,7 @@
 	@media (max-aspect-ratio: 1/1) {
 		.feed { top: calc(var(--arriba) + 46px); }
 		.tacto .arriba { justify-items: end; padding-right: var(--orillad); } .tacto .marcador { font-size: 15px; gap: 9px; padding: 3px 9px 4px; } .tacto .marcador b, .tacto .marcador strong { font-size: 18px; }
-		.tacto .lema { top: calc(var(--arriba) + 96px); } .tacto .lema.horda { top: calc(var(--arriba) + 132px); } .tacto .avisos { top: calc(var(--arriba) + 124px); }
+		.tacto .lema { top: calc(var(--arriba) + 96px); } .tacto .lema.horda { top: calc(var(--arriba) + 132px); } .tacto .lema.baja { top: calc(var(--arriba) + 128px); } .tacto .avisos { top: calc(var(--arriba) + 124px); }
 		.tacto .vida div { width: 48px; } .tacto .vida { gap: 7px; }
 	}
 	@media (prefers-reduced-motion: reduce) { .numero, .cartel, .feed li { animation-duration: 1.2s; } }

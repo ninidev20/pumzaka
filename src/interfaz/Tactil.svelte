@@ -70,7 +70,7 @@
 	.bomba { right: calc(var(--orillad) + 158px); bottom: calc(var(--abajo) + 94px); width: 50px; height: 50px; align-content: center; justify-items: center; line-height: 1; } .bomba small { font-size: 13px; }
 	.armas { position: absolute; right: calc(var(--orillad) + 74px); bottom: calc(var(--abajo) + 156px); display: flex; gap: 6px; }
 	.armas button { position: static; width: 54px; height: 42px; border-radius: 10px; } .armas .puesta { background: var(--amarillo); color: var(--tinta); }
-	.salidas { position: absolute; left: 0; right: 0; top: calc(22% + 100px); display: grid; justify-items: center; padding: 0 12px; }
+	.salidas { position: absolute; left: 0; right: 0; top: calc(31% + 72px); display: grid; justify-items: center; padding: 0 12px; }
 	.baja5 { --baja: 32px; }
 	.pausa { left: var(--orilla); top: calc(var(--arriba) + 44px + var(--baja, 0px)); width: 44px; height: 44px; border-radius: 10px; font: 400 16px var(--letrero); }
 	.compra { left: 50%; bottom: calc(var(--abajo) + 26px); transform: translateX(-50%); width: auto; min-width: 136px; padding: 7px 14px 8px; border-radius: 12px; background: var(--amarillo); color: var(--tinta); border-color: var(--tinta); line-height: 1.15; } .compra b { font: 400 17px/1.1 var(--letrero); } .compra small { font-size: 15px; font-weight: 700; } .compra.no { background: #3a3148e0; color: var(--crema); border-color: #fff4de90; }
