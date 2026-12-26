@@ -22,7 +22,7 @@ export class Dedos {
 
 	constructor(private zona: HTMLElement, private c: Controles, private avisa: { toca(b: Boton): void; palanca(p: Palanca | null): void; robado(veces: number): void }) {
 		const en = (t: string, f: (e: never) => void) => { const o: AddEventListenerOptions = { passive: false }; zona.addEventListener(t, f as EventListener, o); this.quita.push(() => zona.removeEventListener(t, f as EventListener, o)); };
-		const toque = (f: (id: number, x: number, y: number, e: Event) => void) => (e: TouchEvent) => { e.preventDefault(); this.conToques = performance.now(); for (const q of e.changedTouches) f(q.identifier, q.clientX, q.clientY, e); };
+		const toque = (f: (id: number, x: number, y: number, e: Event) => void) => (e: TouchEvent) => { if (e.cancelable) e.preventDefault(); this.conToques = performance.now(); for (const q of e.changedTouches) f(q.identifier, q.clientX, q.clientY, e); };
 		en('touchstart', toque((id, x, y) => this.pone(id, x, y)));
 		en('touchmove', toque((id, x, y) => this.mueve(id, x, y)));
 		en('touchend', toque((id) => this.suelta(id, false)));

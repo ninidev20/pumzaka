@@ -93,7 +93,7 @@ export class Controles {
 	tocar(n: string) { this.toque.add(n); }
 	/** Mirada con el dedo, en píxeles y milisegundos: despacio es fina y con un tirón da media vuelta. */
 	arrastrar(dx: number, dy: number, dt = 16) {
-		const v = Math.hypot(dx, dy) / dt, s = 0.0074 * (1 + Math.min(1, v / 1.4) * 0.9) * this.ajustes().tactil * this.lentitud() * this.freno;
+		const v = Math.hypot(dx, dy) / dt, s = 0.0088 * (1 + Math.min(1, v / 1.4) * 0.9) * this.ajustes().tactil * this.lentitud() * this.freno;
 		this.usa('tactil');
 		this.mirar(dx * s, dy * s);
 	}
