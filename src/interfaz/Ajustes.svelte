@@ -8,6 +8,9 @@
 	] as const;
 	const cambios = [['invertir', 'Invertir arriba y abajo'], ['solo', 'En el celular, disparar solo al apuntar a alguien'], ['calma', 'Menos sacudidas y destellos'], ['verNumeros', 'Ver el daño de cada tiro']] as const;
 	const listas = [['calidad', 'Calidad', [['auto', 'Sola'], ['alta', 'Alta'], ['media', 'Media'], ['baja', 'Baja']]], ['enemigo', 'Color de los enemigos', [['rojo', 'Rojo'], ['amarillo', 'Amarillo'], ['celeste', 'Celeste']]]] as const;
+	const habla = document.documentElement.lang;
+	/** Cambiar de idioma vuelve a abrir la página, por eso solo se puede desde el menú. */
+	const lengua = (v: 'es' | 'en') => { if (v === habla) return; j.ajustes.idioma = v; j.aplicar(); location.reload(); };
 	const pon = (k: 'calidad' | 'enemigo', v: string) => Object.assign(j.ajustes, { [k]: v });
 </script>
 
@@ -21,6 +24,7 @@
 		{#each listas as [k, n, l]}
 			<div class="lista"><span>{n}</span><div role="radiogroup" aria-label={n}>{#each l as [v, t]}<button role="radio" aria-checked={a[k] === v} onclick={() => { pon(k, v); j.aplicar(); }}>{t}</button>{/each}</div></div>
 		{/each}
+		{#if j.pantalla === 'menu'}<div class="lista"><span>Idioma</span><div role="radiogroup" aria-label="Idioma">{#each [['es', 'Español'], ['en', 'English']] as const as [v, t]}<button role="radio" aria-checked={habla === v} translate="no" onclick={() => lengua(v)}>{t}</button>{/each}</div></div>{/if}
 		{#each cambios as [k, n]}<label class="marca" for={k}><input id={k} type="checkbox" bind:checked={j.ajustes[k]} onchange={() => j.aplicar()} /><span>{n}</span></label>{/each}
 		<p>Abrió en {(j.medida.listo / 1000).toFixed(2).replace('.', ',')} s{#if j.medida.fps} · {j.medida.fps} cuadros por segundo · dibuja al {Math.round(j.medida.escala * 100)} %{/if}{#if j.robados} · {j.robados} toques cortados{/if}</p>
 		<button class="boton" onclick={cierra}>Listo</button>

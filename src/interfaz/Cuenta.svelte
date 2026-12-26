@@ -26,7 +26,7 @@
 
 {#snippet persona(q: Amigo, tipo: 'amigo' | 'pide' | 'pedido' | 'bloqueado')}
 	<li>
-		<button class="quien" aria-expanded={abierto === q.codigo} onclick={() => (abierto = abierto === q.codigo ? '' : q.codigo)}><b>{q.nombre}</b><span>{q.conectado ? (q.sala ? 'Jugando ahora' : 'Jugando, sala llena') : tipo === 'pide' ? 'Quiere ser tu amigo' : tipo === 'pedido' ? 'Sin responder' : tipo === 'bloqueado' ? 'Bloqueado' : `Nivel ${q.nivel}`}</span></button>
+		<button class="quien" aria-expanded={abierto === q.codigo} onclick={() => (abierto = abierto === q.codigo ? '' : q.codigo)}><b translate="no">{q.nombre}</b><span>{q.conectado ? (q.sala ? 'Jugando ahora' : 'Jugando, sala llena') : tipo === 'pide' ? 'Quiere ser tu amigo' : tipo === 'pedido' ? 'Sin responder' : tipo === 'bloqueado' ? 'Bloqueado' : `Nivel ${q.nivel}`}</span></button>
 		{#if tipo === 'pide'}<button class="si" disabled={p.ocupado} onclick={() => p.amistad('pedir', q.codigo)}>Aceptar</button>{:else if q.sala}<button class="si" onclick={() => { cierra(); j.entrarEnLinea({ sala: q.sala }); }}>Entrar</button>{/if}
 		{#if abierto === q.codigo}<div class="mas"><button disabled={p.ocupado} onclick={() => p.amistad('quitar', q.codigo)}>{tipo === 'bloqueado' ? 'Desbloquear' : tipo === 'amigo' ? 'Quitar' : 'Descartar'}</button>{#if tipo !== 'bloqueado'}<button disabled={p.ocupado} onclick={() => p.amistad('bloquear', q.codigo)}>Bloquear</button>{/if}</div>{/if}
 	</li>

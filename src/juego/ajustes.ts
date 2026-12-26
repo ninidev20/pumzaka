@@ -23,6 +23,8 @@ export interface Ajustes {
 	/** Color de los enemigos, para quien confunde el rojo. */
 	enemigo: 'rojo' | 'amarillo' | 'celeste';
 	verNumeros: boolean;
+	/** Vacío usa el del aparato. */
+	idioma: '' | 'es' | 'en';
 	armas: TipoArma[];
 	modo: Modo;
 	/** Mapa contra bots; vacío es uno distinto cada vez. */
@@ -32,7 +34,7 @@ export interface Ajustes {
 	/** Pinturas de armas, baile, efecto y espray. */
 	gala: Gala;
 }
-export const NORMAL: Ajustes = { nombre: '', aspecto: 0, dificultad: 'normal', sensibilidad: 1, apuntando: 0.8, tactil: 1, campo: 95, volumen: 0.7, musica: 0.5, invertir: false, solo: true, calidad: 'auto', calma: false, enemigo: 'rojo', verNumeros: true, armas: ARMAS_BASE, modo: 'todos', mapa: 'patio', compas: 1, gala: SENCILLA };
+export const NORMAL: Ajustes = { nombre: '', idioma: '', aspecto: 0, dificultad: 'normal', sensibilidad: 1, apuntando: 0.8, tactil: 1, campo: 95, volumen: 0.7, musica: 0.5, invertir: false, solo: true, calidad: 'auto', calma: false, enemigo: 'rojo', verNumeros: true, armas: ARMAS_BASE, modo: 'todos', mapa: 'patio', compas: 1, gala: SENCILLA };
 const CLAVE = 'pumzaka.ajustes';
 
 export function leer(crudo: string | null): Ajustes {
@@ -47,6 +49,7 @@ export function leer(crudo: string | null): Ajustes {
 	a.armas = mochila(a.armas); if (!esModo(a.modo)) a.modo = 'todos';
 	if (!['suave', 'normal', 'bravo'].includes(a.dificultad)) a.dificultad = 'normal';
 	if (!['auto', 'alta', 'media', 'baja'].includes(a.calidad)) a.calidad = 'auto';
+	if (!['', 'es', 'en'].includes(a.idioma)) a.idioma = '';
 	if (!['rojo', 'amarillo', 'celeste'].includes(a.enemigo)) a.enemigo = 'rojo';
 	return a;
 }

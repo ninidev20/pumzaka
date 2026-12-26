@@ -19,7 +19,7 @@ function enUnaPagina(): Plugin {
 				if (a.type === 'chunk' && a.isEntry) { h = h.replace(new RegExp(`<script[^>]*${t}[^>]*></script>`), ''); 
 					if (/import\.meta|^export |\nexport /.test(a.code)) this.error('El código de la página no puede ser un módulo');
 					const code = a.code.replace(/(["'`])data:image\/webp;base64,([A-Za-z0-9+/=]+)\1/g, (t, _q, d) => (d === primera ? t : `"luz:${luces.push(d) - 1}"`));
-					h = h.replace('</body>', () => `<script>(()=>{"use strict";${code.replace(/<\/script/g, '<\\/script')}})()</script>\n${luces.map((d, i) => `<script type="text/plain" id="luz:${i}">data:image/webp;base64,${d}</script>\n`).join('')}</body>`); delete b[n]; }
+					h = h.replace('</body>', () => `<script>(()=>{"use strict";${code.replace(/<\/script/g, '<\\/script')}})()</script>\n${luces.map((d, i) => `<script type="text/plain" id="luz:${i}">data:image/webp;base64,${d}</script>\n`).join('')}<script type="application/json" id="idioma:en">${JSON.stringify(JSON.parse(readFileSync('src/idiomas/en.json', 'utf8'))).replace(/</g, '\\u003c')}</script>\n</body>`); delete b[n]; }
 				else if (n.endsWith('.css') && a.type === 'asset') { h = h.replace(new RegExp(`<link[^>]*${t}[^>]*>`), () => `<style>${a.source}</style>`); delete b[n]; }
 			}
 			pagina.source = h;

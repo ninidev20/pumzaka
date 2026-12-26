@@ -14,6 +14,8 @@ const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftsha
 const UA = 'Mozilla/5.0 (Linux; Android 14; SM-G990E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36';
 let malas = 0;
 /** En GitHub cada parte corre en su propia máquina; en local, todas seguidas. */
+/** Todo se prueba en español; el inglés tiene su parte. */
+const contexto = (o) => b.newContext({ locale: 'es-PA', ...o });
 const toca = (p) => !process.env.PARTE || process.env.PARTE === p;
 const prueba = (n, ok, d = '') => { console.log(ok ? '✓' : '✗', n, d); if (!ok) malas++; };
 
@@ -187,7 +189,7 @@ async function armario(p, f, foto, w) {
 }
 
 for (const [nombre, w, h, ruta] of [['parado', 360, 780, '/'], ['acostado', 780, 360, '/'], ['en marco', 360, 780, '/marco'], ['dice que tiene mouse', 390, 844, '/']]) if (toca('dedos')) {
-	const c = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: UA }), p = await c.newPage(), errores = [];
+	const c = await contexto({ viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: UA }), p = await c.newPage(), errores = [];
 	if (nombre.startsWith('dice')) await p.addInitScript(() => { const m = window.matchMedia.bind(window); window.matchMedia = (q) => (q.includes('any-pointer: fine') ? { matches: true, addEventListener() {} } : m(q)); });
 	p.on('pageerror', (e) => errores.push(e.message));
 	p.on('console', (m) => m.type() === 'error' && !/fonts\.g|ERR_/.test(m.text()) && errores.push(m.text()));
@@ -289,7 +291,7 @@ for (const [nombre, w, h, ruta] of [['parado', 360, 780, '/'], ['acostado', 780,
 
 // Las medidas más chicas, un celular alto y una computadora: que nada se monte encima de nada.
 for (const [w, h, tactil] of [[320, 568, true], [390, 844, true], [1280, 720, false]]) if (toca('medidas')) {
-	const c = await b.newContext(tactil ? { viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: UA } : { viewport: { width: w, height: h } }), p = await c.newPage(), errores = [];
+	const c = await contexto(tactil ? { viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: UA } : { viewport: { width: w, height: h } }), p = await c.newPage(), errores = [];
 	p.on('pageerror', (e) => errores.push(e.message));
 	await p.goto('http://localhost:8123/#prueba');
 	await p.waitForFunction(() => window.pumzaka?.pantalla === 'menu');
@@ -303,7 +305,7 @@ for (const [w, h, tactil] of [[320, 568, true], [390, 844, true], [1280, 720, fa
 
 // Los carros, en todas las medidas.
 for (const [w, h, tactil] of [[320, 568, true], [360, 780, true], [390, 844, true], [780, 360, true], [1280, 720, false]]) if (toca('carros') || toca('naves') || toca('ultimo')) {
-	const c = await b.newContext(tactil ? { viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: UA } : { viewport: { width: w, height: h } }), p = await c.newPage(), errores = [];
+	const c = await contexto(tactil ? { viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: UA } : { viewport: { width: w, height: h } }), p = await c.newPage(), errores = [];
 	p.on('pageerror', (e) => errores.push(e.message));
 	await p.goto('http://localhost:8123/#prueba'); await p.waitForFunction(() => window.pumzaka?.pantalla === 'menu');
 	console.log(`\ncarros y naves ${w}×${h}`);
@@ -321,7 +323,7 @@ if (toca('cuentas')) {
 	const datos = `${tmpdir()}/pumzaka-${process.pid}.db`, casa = spawn('bun', ['servidor/index.ts'], { env: { ...process.env, PUERTO: '8124', CUENTAS: datos }, stdio: ['ignore', 'ignore', 'inherit'] });
 	for (let i = 0; i < 50; i++) { if (await fetch('http://localhost:8124/salud').then((r) => r.ok, () => false)) break; await new Promise((r) => setTimeout(r, 200)); }
 	const errores = [], abre = async (w, h, tactil) => {
-		const c = await b.newContext(tactil ? { viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: UA } : { viewport: { width: w, height: h } }), p = await c.newPage(), k = await c.newCDPSession(p);
+		const c = await contexto(tactil ? { viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: UA } : { viewport: { width: w, height: h } }), p = await c.newPage(), k = await c.newCDPSession(p);
 		await k.send('WebAuthn.enable');
 		await k.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
 		p.on('pageerror', (e) => errores.push(e.message));
@@ -367,13 +369,43 @@ if (toca('cuentas')) {
 	prueba('sin errores', errores.length === 0, errores.slice(0, 3).join(' | '));
 	casa.kill();
 }
+// La entrada de quien nunca ha venido, y el juego en inglés en todas las medidas.
+if (toca('entrada')) {
+	console.log('\nentrada e inglés'); const errores = [];
+	for (const [w, h, tactil] of [[320, 568, true], [390, 844, true], [780, 360, true], [1280, 720, false]]) {
+		const c = await contexto(tactil ? { viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: UA } : { viewport: { width: w, height: h } }), p = await c.newPage(), k = await c.newCDPSession(p);
+		p.on('pageerror', (e) => errores.push(e.message));
+		await p.goto('http://localhost:8123/'); await p.waitForSelector('.estreno', { timeout: 20000 }); await p.waitForTimeout(700);
+		if (process.env.FOTOS_EN_REGISTRO) console.log(`FOTO entrada-${w} ${(await p.screenshot({ type: 'jpeg', quality: 45, scale: 'css' })).toString('base64')}`);
+		prueba(`entra jugando a ${w}`, await p.locator('.hud .vida').innerText().then((t) => /100/.test(t)));
+		await p.waitForTimeout(3000); prueba('nadie lo toca mientras mira', await p.locator('.estreno').count() === 1 && /100/.test(await p.locator('.hud .vida').innerText()));
+		if (tactil) { const y = h * 0.7; await k.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 60, y, id: 1 }] }); for (let i = 1; i < 8; i++) { await k.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 60, y: y - i * 9, id: 1 }] }); await p.waitForTimeout(40); } await p.waitForTimeout(300); await k.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); }
+		else { await p.keyboard.down('w'); await p.waitForTimeout(400); await p.keyboard.up('w'); }
+		prueba('al moverse empieza', await p.waitForSelector('.estreno', { state: 'detached', timeout: 5000 }).then(() => true, () => false));
+		await p.reload(); await p.waitForSelector('#jugar'); prueba('la segunda vez abre el menú', await p.locator('.estreno').count() === 0);
+		await c.close();
+	}
+	for (const [w, h, tactil] of [[320, 568, true], [360, 780, true], [390, 844, true], [780, 360, true], [1280, 720, false]]) {
+		const c = await contexto({ locale: 'en-US', viewport: { width: w, height: h }, ...(tactil ? { deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: UA } : {}) }), p = await c.newPage();
+		p.on('pageerror', (e) => errores.push(e.message));
+		const foto = async (n) => { if (process.env.FOTOS_EN_REGISTRO) console.log(`FOTO ${n}-${w} ${(await p.screenshot({ type: 'jpeg', quality: 45, scale: 'css' })).toString('base64')}`); };
+		const cabe = async (n) => { const l = await p.evaluate(() => [...document.querySelectorAll('button, .caja p, .armario p, .titulo span')].filter((q) => { const r = q.getBoundingClientRect(); return r.width && (q.scrollWidth > q.clientWidth + 1 || (q.tagName === 'BUTTON' && q.scrollHeight > q.clientHeight + 3) || r.left < -1 || r.right > innerWidth + 1); }).map((q) => q.textContent.trim().slice(0, 24))); prueba(`en inglés cabe ${n} a ${w}`, l.length === 0, l.join(', ')); };
+		await p.goto('http://localhost:8123/#prueba'); await p.waitForFunction(() => window.pumzaka?.pantalla === 'menu' && /Play/.test(document.querySelector('#jugar')?.textContent ?? '')); await foto('en-menu'); await cabe('el menú');
+		await p.click('.cual'); await p.waitForTimeout(200); await foto('en-escoger'); await cabe('escoger'); await p.evaluate(() => [...document.querySelectorAll('button')].filter((q) => q.textContent.trim() === 'Done').at(-1).click());
+		await p.click('text=Wardrobe'); await p.waitForTimeout(200); await cabe('el armario'); await p.evaluate(() => (window.pumzaka.armario = 'carro')); await p.waitForTimeout(200); await cabe('los carros'); await p.evaluate(() => (window.pumzaka.armario = ''));
+		await p.click('text=Settings'); await p.waitForTimeout(200); await foto('en-ajustes'); await cabe('los ajustes'); await p.evaluate(() => [...document.querySelectorAll('button')].filter((q) => q.textContent.trim() === 'Done').at(-1).click());
+		await p.evaluate(() => { const j = window.pumzaka; j.ajustes.modo = 'territorios'; j.jugar(); }); await p.waitForTimeout(1500); await foto('en-juego'); await sueltos(p, w, 'en inglés');
+		await c.close();
+	}
+	prueba('sin errores', errores.length === 0, errores.slice(0, 3).join(' | '));
+}
 // La tienda, con un cobro de ensayo: probarse, pagar, volver, ponérsela, el recibo y devolver.
 if (toca('tienda')) {
 	console.log('\ntienda');
 	const casa = spawn('bun', ['servidor/index.ts'], { env: { ...process.env, PUERTO: '8126', CUENTAS: `${tmpdir()}/pumzaka-tienda-${process.pid}.db`, COBRO: 'ensayo' }, stdio: ['ignore', 'ignore', 'inherit'] }), errores = [];
 	for (let i = 0; i < 50; i++) { if (await fetch('http://localhost:8126/salud').then((r) => r.ok, () => false)) break; await new Promise((r) => setTimeout(r, 200)); }
 	for (const [w, h, tactil] of [[320, 568, true], [360, 780, true], [390, 844, true], [780, 360, true], [1280, 720, false]]) {
-		const c = await b.newContext(tactil ? { viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: UA } : { viewport: { width: w, height: h } }), p = await c.newPage(), k = await c.newCDPSession(p);
+		const c = await contexto(tactil ? { viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: UA } : { viewport: { width: w, height: h } }), p = await c.newPage(), k = await c.newCDPSession(p);
 		await k.send('WebAuthn.enable');
 		await k.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
 		p.on('pageerror', (e) => errores.push(e.message));
@@ -406,7 +438,7 @@ if (toca('ligas')) {
 	let sale = ''; casa.stdout.on('data', (d) => (sale += d));
 	for (let i = 0; i < 80 && !/SESION \S+\n/.test(sale); i++) await new Promise((r) => setTimeout(r, 250));
 	const sesion = /SESION (\S+)/.exec(sale)?.[1] ?? '', errores = [], abre = async (w, h, tactil, con = false) => {
-		const c = await b.newContext(tactil ? { viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: UA } : { viewport: { width: w, height: h } }), p = await c.newPage(), k = await c.newCDPSession(p);
+		const c = await contexto(tactil ? { viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: UA } : { viewport: { width: w, height: h } }), p = await c.newPage(), k = await c.newCDPSession(p);
 		await k.send('WebAuthn.enable');
 		await k.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
 		p.on('pageerror', (e) => errores.push(e.message));

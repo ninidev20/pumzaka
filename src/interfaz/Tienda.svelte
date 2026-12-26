@@ -14,7 +14,7 @@
 	let cual = $state<Articulo>(VITRINA[0]), paso = $state<'ver' | 'confirmar' | 'compras'>('ver'), devuelve = $state(''), listo = $state('');
 	const vale = $derived(t?.articulos.find((a) => a.id === cual.id)?.centavos ?? cual.centavos), mia = $derived(mias.includes(cual.id));
 	const carro = $derived(j.armario === 'carro');
-	const fecha = (n: number) => new Date(n).toLocaleDateString('es-PA', { day: 'numeric', month: 'short', year: 'numeric' });
+	const fecha = (n: number) => new Date(n).toLocaleDateString(document.documentElement.lang === 'en' ? 'en' : 'es-PA', { day: 'numeric', month: 'short', year: 'numeric' });
 	const prueba = (a: Articulo) => { cual = a; j.probar({ gala: SENCILLA.map((_, i) => (i < TIPOS.length || i === G.carro ? a.pinta : 0)) }); };
 	const mira = (q: 'armas' | 'carro') => { j.armario = q; prueba(cual); };
 	const lleva = () => { const a = cual; j.ajustes.gala = j.ajustes.gala.map((v, i) => (carro ? i === G.carro : i === TIPOS.indexOf(j.verArma)) ? a.pinta : v); j.aplicar(); listo = carro ? 'Ya la lleva tu carro' : `Ya la lleva tu ${ARMAS[j.verArma].nombre.toLowerCase()}`; };
@@ -85,5 +85,6 @@
 	footer { display: flex; align-items: center; gap: 8px; } footer span { flex: 1; min-width: 0; font-size: 15px; line-height: 1.2; color: #d9cddd; } footer .malo { color: #ffb3a8; }
 	.boton { color: var(--tinta); font-size: 17px; padding: 12px 12px 10px; white-space: nowrap; }
 	@media (min-aspect-ratio: 1/1) { .tienda { top: 0; right: auto; height: auto; width: min(500px, 50%); border-top: 0; border-right: 4px solid var(--amarillo); padding-top: var(--arriba); } }
+	@media (max-height: 620px) and (max-aspect-ratio: 1/1) { .tienda { height: 64%; } }
 	@media (max-width: 340px) { .boton { font-size: 15px; padding: 12px 9px 10px; } .cuatro button { font-size: 14px; } }
 </style>

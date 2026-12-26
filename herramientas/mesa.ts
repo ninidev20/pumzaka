@@ -7,11 +7,11 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-export async function abrir(w: number, h: number, tactil = false, pagina = 'dist/index.html', url = 'https://juego.prueba/#prueba') {
+export async function abrir(w: number, h: number, tactil = false, pagina = 'dist/index.html', url = 'https://juego.prueba/#prueba', idioma = 'es-PA') {
 	const win = new Window({ url, width: w, height: h, settings: { disableCSSFileLoading: true, disableJavaScriptFileLoading: true } } as never) as unknown as Record<string, any>;
 	const html = readFileSync(pagina, 'utf8'), gl = crear(w, h, { preserveDrawingBuffer: true, antialias: false }) as any, errores: unknown[] = [];
 	win.document.body.innerHTML = '<div id="app"></div>';
-	for (const [, id, d] of html.matchAll(/<script type="text\/plain" id="(luz:\d+)">([^<]*)<\/script>/g)) { const q = win.document.createElement('div'); q.id = id; q.textContent = d; win.document.body.append(q); }
+	for (const [, id, d] of html.matchAll(/<script type="[a-z]+\/[a-z]+" id="((?:luz|idioma):\w+)">([^<]*)<\/script>/g)) { const q = win.document.createElement('div'); q.id = id; q.setAttribute('translate', 'no'); q.textContent = d; win.document.body.append(q); }
 	const rep = gl.texImage2D.bind(gl);
 	let cola: ((t: number) => void)[] = [], ahora = 0;
 	gl.texImage2D = (...a: any[]) => (a.length === 6 ? rep(a[0], 0, a[2], a[5].width, a[5].height, 0, a[3], a[4], a[5].px) : rep(...a));
@@ -27,6 +27,7 @@ export async function abrir(w: number, h: number, tactil = false, pagina = 'dist
 	win.document.exitPointerLock = () => { bloqueo = null; win.document.dispatchEvent(new win.Event('pointerlockchange')); };
 	class Imagen { onload?: () => void; width = 0; height = 0; px = new Uint8Array(); set src(u: string) { void sharp(Buffer.from(u.split(',')[1], 'base64')).removeAlpha().raw().toBuffer({ resolveWithObject: true }).then(({ data, info }) => { this.width = info.width; this.height = info.height; this.px = new Uint8Array(data); this.onload?.(); }); } }
 	win.Image = Imagen;
+	Object.defineProperty(win.navigator, 'languages', { get: () => [idioma], configurable: true });
 	for (const k of ['window', 'document', 'navigator', 'location', 'history', 'localStorage', 'HTMLElement', 'Element', 'Node', 'Text', 'Comment', 'CustomEvent', 'KeyboardEvent', 'MouseEvent', 'PointerEvent', 'matchMedia', 'requestAnimationFrame', 'Image', 'HTMLCanvasElement', 'HTMLInputElement', 'HTMLMediaElement', 'SVGElement', 'getComputedStyle', 'DocumentFragment', 'HTMLTemplateElement', 'MutationObserver', 'customElements', 'addEventListener', 'removeEventListener', 'innerWidth', 'innerHeight'])
 		Object.defineProperty(globalThis, k, { value: k === 'window' ? win : typeof win[k] === 'function' && /^(add|remove|get|match|request)/.test(k) ? win[k].bind(win) : win[k], configurable: true, writable: true });
 	(globalThis as any).devicePixelRatio = 1;
