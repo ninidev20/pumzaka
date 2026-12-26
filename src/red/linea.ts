@@ -188,6 +188,9 @@ export class Linea {
 		if (e.tipo === 'aparece' && e.id === yo) { this.ya.push(e); return; }
 		if (e.tipo === 'fin') { this.ya.push(e); return; }
 		this.espera.push(q);
+		// Con la pestaña escondida nadie los ve: no hace falta guardarlos todos.
+		if (this.espera.length > 400) this.espera.splice(0, 200);
+		if (this.ya.length > 60) this.ya.splice(0, 30);
 	}
 
 	/** Un tic de los nuestros. Deja en `p.eventos` lo que hay que mostrar y sonar. */
@@ -205,6 +208,7 @@ export class Linea {
 		// Hasta dónde se mira: un poco detrás del servidor, más si la red llega a brincos.
 		if (Number.isFinite(this.reloj)) {
 			const meta = this.tics + this.reloj - Math.min(15, CADA + 1.5 + this.vaiven * 3), f = meta - this.visto;
+			if (Math.abs(f) > 25) this.espera = this.espera.filter((q) => q.t > meta - 20);
 			this.visto = Math.abs(f) > 25 ? meta : this.visto + 1 + Math.max(-0.12, Math.min(0.12, f * 0.05));
 		}
 

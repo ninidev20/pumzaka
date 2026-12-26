@@ -61,6 +61,7 @@
 	<div class="armas">{#each h.armas as a, i (a)}<button class={{ puesta: i === h.arma }} aria-label={a} {...toca(() => (d.arma = i))}><Arma n={a} alto={15} /></button>{/each}</div>
 	<button class="pausa" aria-label="Pausa" {...toca(() => j.pausar())}>II</button>
 	<button class="baila" aria-label="Bailar" {...toca(() => (d.bailar = true))}>Bailar</button>
+	{#if j.red}<button class="habla" aria-label="Decir algo" {...toca(() => (j.verFrases = !j.verFrases))}>Decir</button>{/if}
 </div>
 
 <style>
@@ -80,6 +81,7 @@
 	.armas { position: absolute; right: calc(var(--orillad) + 74px); bottom: calc(var(--abajo) + 156px); display: flex; gap: 6px; }
 	.armas button { position: static; width: 54px; height: 42px; border-radius: 10px; } .armas .puesta { background: var(--amarillo); color: var(--tinta); }
 	.pausa { left: var(--orilla); top: calc(var(--arriba) + 44px); width: 44px; height: 44px; border-radius: 10px; font: 400 16px var(--letrero); }
+	.habla { right: var(--orillad); top: 27%; width: auto; padding: 0 12px; height: 44px; border-radius: 10px; font-size: 15px; font-weight: 700; }
 	.baila { left: calc(var(--orilla) + 52px); top: calc(var(--arriba) + 44px); width: auto; padding: 0 12px; height: 44px; border-radius: 10px; font-size: 15px; font-weight: 700; }
 	@media (max-aspect-ratio: 1/1) { .recarga { right: calc(var(--orillad) + 134px); width: 52px; height: 52px; } .quieta { left: var(--orilla); margin: 0; } .quieta { width: 98px; height: 98px; } .quieta i { left: 25px; top: 25px; } }
 </style>

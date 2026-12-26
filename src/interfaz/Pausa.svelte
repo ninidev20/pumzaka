@@ -3,14 +3,19 @@
 	import Ajustes from './Ajustes.svelte';
 	import Tabla from './Tabla.svelte';
 	let { j }: { j: Juego } = $props();
-	let abierto = $state(false);
+	let abierto = $state(false), copiado = $state(false);
+	async function invitar() {
+		const url = j.enlace();
+		try { if (j.aparato === 'tactil' && navigator.share) { await navigator.share({ title: 'Pumzaka', text: 'Entra a mi partida', url }); return; } await navigator.clipboard.writeText(url); copiado = true; setTimeout(() => (copiado = false), 2500); } catch { /* cerró el menú de compartir */ }
+	}
 </script>
 
 <section aria-label="Pausa">
 	<div class="caja">
-		<h2>Pausa</h2>
-		<Tabla filas={j.filas} />
-		<div class="fila"><button class="boton" onclick={() => j.seguir()}>Seguir</button><button class="boton otro" onclick={() => (abierto = true)}>Ajustes</button><button class="boton otro" onclick={() => j.salir()}>Salir</button></div>
+		<h2>{j.red ? 'La partida sigue' : 'Pausa'}</h2>
+		{#if j.red}<p>Sala {j.red.sala}{j.red.privada ? ', solo con enlace' : ''} · {j.red.ping} ms</p>{/if}
+		<Tabla filas={j.filas} {j} />
+		<div class="fila"><button class="boton" onclick={() => j.seguir()}>Seguir</button>{#if j.red}<button class="boton otro" onclick={invitar}>{copiado ? 'Enlace copiado' : 'Invitar'}</button>{/if}<button class="boton otro" onclick={() => (abierto = true)}>Ajustes</button><button class="boton otro" onclick={() => j.salir()}>Salir</button></div>
 		{#if j.medida.tiro}<p>Del clic en Jugar al primer tiro: {(j.medida.tiro / 1000).toFixed(1).replace('.', ',')} s</p>{/if}
 	</div>
 </section>

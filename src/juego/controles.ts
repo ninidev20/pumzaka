@@ -28,12 +28,14 @@ export class Controles {
 	/** Mirada hecha desde el último cuadro, para el balanceo del arma. */
 	movio = { x: 0, y: 0 };
 
-	constructor(private lienzo: HTMLElement, private ajustes: () => Ajustes, private avisa: { suelta(): void; pausa(): void; tabla(v: boolean): void; aparato(a: Aparato): void }) {
+	constructor(private lienzo: HTMLElement, private ajustes: () => Ajustes, private avisa: { suelta(): void; pausa(): void; tabla(v: boolean): void; frases(): void; numero(n: number): boolean; aparato(a: Aparato): void }) {
 		const en = <K extends keyof WindowEventMap>(t: K, f: (e: WindowEventMap[K]) => void, o?: AddEventListenerOptions, q: EventTarget = window) => { q.addEventListener(t, f as EventListener, o); this.quita.push(() => q.removeEventListener(t, f as EventListener, o)); };
 		en('keydown', (e) => {
 			if (!this.activo || (e.target as HTMLElement)?.tagName === 'INPUT') return;
 			if (e.code === 'Tab') { e.preventDefault(); this.avisa.tabla(true); return; }
 			if (e.code === 'Escape' || e.code === 'KeyP') { if (!this.atrapado || e.code === 'KeyP') this.avisa.pausa(); return; }
+			if (e.code === 'KeyV') { this.avisa.frases(); return; }
+			if (/^Digit[1-8]$/.test(e.code) && this.avisa.numero(+e.code[5] - 1)) return;
 			const k = TECLAS[e.code];
 			if (!k) return;
 			e.preventDefault();
@@ -102,6 +104,7 @@ export class Controles {
 		if (b[3] && !this.anterior[3]) this.rueda++;
 		if (b[5] && !this.anterior[5]) this.rueda++;
 		if (b[4] && !this.anterior[4]) this.rueda--;
+		if (b[12] && !this.anterior[12]) this.avisa.frases();
 		if (b[9] && !this.anterior[9]) this.avisa.pausa();
 		this.avisaTabla(b[8]);
 		this.anterior = b;

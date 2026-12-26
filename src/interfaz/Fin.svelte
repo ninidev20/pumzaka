@@ -9,8 +9,9 @@
 <section aria-label="Fin de la partida">
 	<h2>{dicho}</h2>
 	<div class="caja">
-		<Tabla filas={j.filas} />
-		<div class="fila"><button class="boton" onclick={() => j.jugar()}>Otra partida</button><button class="boton otro" onclick={() => j.salir()}>Salir</button></div>
+		<Tabla filas={j.filas} {j} />
+		{#if j.red}<p>{j.red.otra > 0 ? `La próxima arranca en ${j.red.otra}` : 'Ya casi arranca la próxima'}</p>{/if}
+		<div class="fila">{#if j.red}<button class="boton" onclick={() => (j.verFrases = !j.verFrases)}>Decir algo</button>{:else}<button class="boton" onclick={() => j.jugar()}>Otra partida</button>{/if}<button class="boton otro" onclick={() => j.salir()}>Salir</button></div>
 	</div>
 </section>
 
@@ -18,6 +19,7 @@
 	section { position: fixed; inset: 0; padding: calc(var(--arriba) + 6px) var(--orillad) var(--abajo) var(--orilla); display: grid; grid-template: auto 1fr / 100%; }
 	h2 { margin: 0; font: 400 clamp(34px, 9vw, 76px)/1 var(--letrero); color: var(--amarillo); -webkit-text-stroke: 12px var(--tinta); paint-order: stroke fill; transform: rotate(-2deg); text-align: center; }
 	.caja { align-self: end; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; width: min(400px, 100%); }
+	p { margin: 0; font-size: 19px; font-weight: 700; text-shadow: 0 2px 0 #1a1622; }
 	.fila { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 10px; } .boton { padding-left: 4px; padding-right: 4px; white-space: nowrap; } .boton:first-child { background: var(--rojo); color: var(--crema); font-size: 20px; }
 	@media (max-aspect-ratio: 1/1) { .caja { width: 100%; } .caja :global(tr:nth-child(n + 5):not(.yo)) { display: none; } }
 	@media (max-width: 350px) { .boton:first-child { font-size: 17px; } }

@@ -13,11 +13,15 @@ import { Ajuste, calidadInicial, ESCALAS, resolucion, TOPES } from './calidad';
 import { Controles, type Aparato } from './controles';
 import { BORDES, Escenario } from './escenario';
 import { despertar, dormir, oir, ponerVolumen, sonar, tamborera } from './sonido';
+import { FRASES } from '../red/cable';
+import { enchufar, servidor } from '../red/enchufe';
+import { Linea } from '../red/linea';
 import luzPatio from '../arte/luz-patio.webp';
 
 const LUCES: Record<string, string> = { patio: luzPatio };
-export type Pantalla = 'cargando' | 'menu' | 'jugando' | 'pausa' | 'fin' | 'error';
+export type Pantalla = 'cargando' | 'menu' | 'entrando' | 'jugando' | 'pausa' | 'fin' | 'error';
 export interface Fila { id: number; nombre: string; bajas: number; muertes: number; yo: boolean; aspecto: number; bot: boolean }
+const POR_QUE: Record<string, string> = { red: 'Se perdió la conexión con el servidor.', version: 'Hay una versión nueva. Recarga la página para jugar en línea.', llena: 'Esa partida ya está llena.', 'no-existe': 'Esa partida ya no existe.', lleno: 'El servidor está lleno. Prueba en un rato.', mal: 'El servidor no entendió a tu navegador. Recarga la página.', quieto: 'Saliste de la partida por estar quieto un buen rato.' };
 const SERIES = ['', '', 'Doble pum', 'Triple pum', '¡PUMZAKA!'];
 
 export class Juego {
@@ -38,6 +42,19 @@ export class Juego {
 	filas = $state<Fila[]>([]);
 	medida = $state({ listo: 0, tiro: 0, fps: 0, escala: 1 });
 	pistas = $state(true);
+	/** Lo que hay que saber de la partida en línea; `null` si juegas contra bots en tu aparato. */
+	red = $state<{ estado: Linea['estado']; sala: string; privada: boolean; ping: number; otra: number } | null>(null);
+	/** Si esta página sabe a qué servidor conectarse. */
+	readonly hayServidor = servidor();
+	/** La partida de quien te pasó el enlace. */
+	invitado = $state((/^#sala=([A-Za-z0-9]{5})$/.exec(location.hash)?.[1] ?? '').toUpperCase());
+	/** Un aviso corto en el menú. */
+	nota = $state('');
+	dichos = $state<{ k: number; de: string; que: string }[]>([]);
+	verFrases = $state(false);
+	callados = $state<number[]>([]);
+	reportados = $state<number[]>([]);
+	private linea: Linea | null = null;
 
 	readonly controles: Controles;
 	private pintor!: Pintor;
@@ -70,6 +87,8 @@ export class Juego {
 		this.controles = new Controles(lienzo, () => this.ajustes, {
 			suelta: () => { if (this.pantalla === 'jugando') this.pausar(); },
 			pausa: () => (this.pantalla === 'jugando' ? this.pausar() : this.pantalla === 'pausa' ? this.seguir() : undefined),
+			frases: () => { if (this.red && this.pantalla === 'jugando') this.verFrases = !this.verFrases; },
+			numero: (n) => { if (!this.verFrases) return false; if (n < FRASES.length) this.decir(n); this.verFrases = false; return true; },
 			tabla: (v) => { this.verTabla = v; if (v) this.hacerTabla(); },
 			aparato: (a) => (this.aparato = a)
 		});
@@ -122,6 +141,7 @@ export class Juego {
 
 	jugar() {
 		despertar();
+		this.colgar();
 		this.inicioJugar = performance.now();
 		this.medida.tiro = 0;
 		this.p = crearPartida(this.caminos.mundo, TODOS, this.semilla++);
@@ -130,9 +150,14 @@ export class Juego {
 		this.bots = [];
 		this.yo = meter(this.p, this.ajustes.nombre.trim() || 'Tú', false, this.ajustes.aspecto);
 		for (let i = 0; i < 7; i++) this.meterBot((this.ajustes.aspecto + 1 + i) % 8 === this.ajustes.aspecto ? i + 2 : this.ajustes.aspecto + 1 + i, this.ajustes.dificultad);
+		this.arrancar();
+	}
+	/** Pantalla limpia y manos a la obra: igual contra bots que en línea. */
+	private arrancar() {
+		const yo = this.yo!;
 		this.feed = []; this.golpes = []; this.numeros = []; this.heridas = []; this.cartel = null; this.origenes = [];
 		this.serie = 0; this.verdugo = 0; this.verTabla = false; this.tercera = 0;
-		this.mirarComo(this.yo);
+		this.mirarComo(yo);
 		this.acumulado = 0;
 		this.pantalla = 'jugando';
 		this.controles.activo = true;
@@ -140,10 +165,51 @@ export class Juego {
 		this.controles.atrapar();
 		sonar('aparece', 0.6);
 	}
+	/** Entra a una partida en línea: la de un enlace, una propia para invitar o la primera con puesto. */
+	entrarEnLinea(como: { sala?: string; crear?: boolean } = {}) {
+		despertar();
+		this.colgar();
+		this.nota = '';
+		this.inicioJugar = performance.now();
+		this.medida.tiro = 0;
+		this.pantalla = 'entrando';
+		this.red = { estado: 'conectando', sala: '', privada: false, ping: 0, otra: 0 };
+		this.callados = []; this.reportados = []; this.dichos = [];
+		// El mouse se pide aquí porque el navegador solo lo presta justo después de un clic.
+		this.controles.atrapar();
+		const l: Linea = new Linea(enchufar(this.hayServidor), { nombre: this.ajustes.nombre.trim(), aspecto: this.ajustes.aspecto, ...como }, () => this.caminos.mundo, {
+			empieza: () => {
+				if (this.linea !== l) return;
+				this.p = l.p; this.yo = l.yo; this.bots = [];
+				this.esc.limpiar(); this.esc.vitrina = null;
+				Object.assign(this.red!, { sala: l.sala, privada: l.privada });
+				if (l.privada) history.replaceState(null, '', '#sala=' + l.sala);
+				this.arrancar();
+			},
+			termina: () => {},
+			estado: (e, por) => {
+				if (this.linea !== l || !this.red) return;
+				this.red.estado = e;
+				this.red.otra = l.otra;
+				if (e === 'cerrada') { this.nota = POR_QUE[por ?? 'red'] ?? POR_QUE.red; if (por === 'no-existe' || por === 'llena') this.invitado = ''; this.salir(); }
+			},
+			frase: (id, n) => { if (this.callados.includes(id) || !FRASES[n]) return; const j = l.gente.find((q) => q.id === id), k = this.k0++; if (!j) return; this.dichos = [...this.dichos.slice(-3), { k, de: id === l.yo?.id ? 'Tú' : j.nombre, que: FRASES[n] }]; setTimeout(() => (this.dichos = this.dichos.filter((d) => d.k !== k)), 5000); },
+			gente: () => { if (this.linea === l && this.pantalla !== 'fin') this.p = l.p; },
+			corrige: (x, y, z) => { if (l.yo) { const v = this.esc.vista(l.yo); v.ax += x; v.ay += y; v.az += z; } }
+		});
+		this.linea = l;
+	}
+	/** Suelta la partida en línea, si hay. */
+	private colgar() { this.linea?.salir(); this.linea = null; this.red = null; this.verFrases = false; }
+	decir(n: number) { this.linea?.frase(n); this.verFrases = false; }
+	callar(id: number) { this.callados = this.callados.includes(id) ? this.callados.filter((q) => q !== id) : [...this.callados, id]; }
+	reportar(id: number, motivo: number) { this.linea?.reportar(id, motivo); this.reportados = [...this.reportados, id]; }
+	enlace() { return `${location.origin}${location.pathname}#sala=${this.red?.sala ?? ''}`; }
+
 	private mirarComo(j: Jugador, giro = j.giro) { this.controles.giro = giro; this.controles.alza = 0; this.empujeA = this.empujeG = this.devuelve = 0; this.ojos = altoOjos(j); }
 	pausar() { if (this.pantalla !== 'jugando') return; this.pantalla = 'pausa'; this.controles.activo = false; this.controles.soltar(); this.controles.soltarTodo(); this.hacerTabla(); }
 	seguir() { this.pantalla = 'jugando'; this.controles.activo = true; this.controles.atrapar(); this.antes = 0; despertar(); }
-	salir() { this.pantalla = 'menu'; this.controles.activo = false; this.controles.soltar(); this.nuevaVitrina(); }
+	salir() { this.colgar(); if (location.hash.startsWith('#sala=')) history.replaceState(null, '', location.pathname + location.search); this.pantalla = 'menu'; this.controles.activo = false; this.controles.soltar(); this.nuevaVitrina(); }
 	aplicar() {
 		const a = this.ajustes;
 		guardarAjustes($state.snapshot(a));
@@ -173,7 +239,7 @@ export class Juego {
 		this.antes = ahora;
 		this.cuadro++;
 		if (this.cuadro % 12 === 1) this.medidas();
-		const pausa = this.pantalla === 'pausa';
+		const pausa = this.pantalla === 'pausa' && !this.linea;
 		if (!pausa && this.ajuste.cuadro(dt, 45)) this.medidas();
 		if (this.cuadro % 60 === 0) this.medida.fps = Math.round(this.ajuste.fps);
 		if (!pausa) this.pasar(dt);
@@ -189,6 +255,8 @@ export class Juego {
 	private pasar(dt: number) {
 		const yo = this.yo, c = this.controles;
 		let e: Entrada | null = null;
+		if (this.linea && this.red && this.cuadro % 30 === 0) { this.red.ping = Math.round(this.linea.ping); this.red.otra = this.linea.otra; }
+		const l = this.pantalla === 'entrando' ? null : this.linea;
 		if (yo) {
 			this.ayudar(yo, dt);
 			e = c.leer(dt, yo.arma, yo.armas.length);
@@ -198,15 +266,18 @@ export class Juego {
 		while (this.acumulado >= DT) {
 			this.acumulado -= DT;
 			this.esc.recordar(this.p);
-			const m = new Map<number, Entrada>();
-			for (const b of this.bots) m.set(b.id, b.decidir(this.p, this.caminos));
-			if (yo && e) { m.set(yo.id, e); }
-			avanzar(this.p, m);
+			if (l) l.tic(e);
+			else {
+				const m = new Map<number, Entrada>();
+				for (const b of this.bots) m.set(b.id, b.decidir(this.p, this.caminos));
+				if (yo && e) m.set(yo.id, e);
+				avanzar(this.p, m);
+			}
 			if (yo) c.usado();
 			this.esc.eventos(this.p, yo?.id ?? -1, this.cam);
 			this.contar();
 			if (e) { e.arma = -1; e.recargar = false; e.bailar = false; }
-			if (this.p.fin && this.pantalla === 'jugando') { this.terminar(); break; }
+			if (this.p.fin && (this.pantalla === 'jugando' || this.pantalla === 'pausa')) { this.terminar(); break; }
 		}
 		this.k = this.acumulado / DT;
 		this.esc.mover(this.p, this.p.fin ? 1 : this.k, dt, yo?.id ?? -1, (_q, v, id) => sonar('paso', id === yo?.id ? 0.16 : 0.5, id === yo?.id ? undefined : v));
@@ -361,6 +432,8 @@ export class Juego {
 			// Subir un escalón no da un brinco en la vista.
 			const w = topar(Math.abs(v.y - this.saltoCam) > 1 ? 1 : 1 - Math.exp(-dt * 26), 0, 1);
 			this.saltoCam = yo.suelo ? mezclar(this.saltoCam, v.y, w) : v.y;
+			// En línea, lo que el servidor corrige se absorbe poquito a poco en la cámara.
+			const o = this.linea?.desvio, X = v.x + (o?.x ?? 0), Y = this.saltoCam + (o?.y ?? 0), Z = v.z + (o?.z ?? 0);
 			const base = 2 * Math.atan(Math.tan((a.campo * Math.PI) / 360) / Math.max(1.35, Math.min(2.1, this.lienzo.clientWidth / this.lienzo.clientHeight))), arma = armaDe(yo), z = this.esc.manos.mira;
 			this.aumento = 1 + (arma.aumento - 1) * z;
 			this.controles.aumento = this.aumento;
@@ -372,13 +445,13 @@ export class Juego {
 				const k = this.tercera * this.tercera * (3 - 2 * this.tercera), ts = this.esc.sacude * this.esc.sacude * 0.05 * s, t = this.esc.t * 34;
 				const m = this.esc.manos, vaiven = Math.sin(m.fase * 2) * 0.012 * m.corre * (1 - z) * s;
 				const gi = this.controles.giro + Math.sin(t * 1.1) * ts, al = this.controles.alza + Math.sin(t * 1.37 + 1) * ts - m.cae * 0.02 * s;
-				const y = this.saltoCam + this.ojos + vaiven - m.cae * 0.09;
+				const y = Y + this.ojos + vaiven - m.cae * 0.09;
 				if (k > 0) {
 					// Al bailar, la cámara sale y rodea; si celebras, baja a mirar también a la víctima.
-					const g = this.controles.giro + Math.PI * 0.8 * k + yo.baile * 0.3, R = 3.5 * k, ty = this.saltoCam + (yo.celebra ? 0.95 : 1.15), al2 = yo.celebra ? -0.34 : -0.14;
-					const dx = Math.sin(g) * Math.cos(al2), dy = -Math.sin(al2), dz = Math.cos(g) * Math.cos(al2), q = this.p.mundo.rayo(v.x, ty, v.z, dx, dy, dz, R + 0.3), r = Math.min(R, q ? q.d - 0.3 : R);
-					Object.assign(c, { x: v.x + dx * r, y: mezclar(y, ty + dy * r, k), z: v.z + dz * r, giro: g, alza: mezclar(al, al2, k), ladeo: 0, fov: mezclar(fov, 0.95, k) });
-				} else Object.assign(c, { x: v.x, y, z: v.z, giro: gi, alza: al, ladeo: this.ladeo + Math.sin(t * 0.9) * ts, fov });
+					const g = this.controles.giro + Math.PI * 0.8 * k + yo.baile * 0.3, R = 3.5 * k, ty = Y + (yo.celebra ? 0.95 : 1.15), al2 = yo.celebra ? -0.34 : -0.14;
+					const dx = Math.sin(g) * Math.cos(al2), dy = -Math.sin(al2), dz = Math.cos(g) * Math.cos(al2), q = this.p.mundo.rayo(X, ty, Z, dx, dy, dz, R + 0.3), r = Math.min(R, q ? q.d - 0.3 : R);
+					Object.assign(c, { x: X + dx * r, y: mezclar(y, ty + dy * r, k), z: Z + dz * r, giro: g, alza: mezclar(al, al2, k), ladeo: 0, fov: mezclar(fov, 0.95, k) });
+				} else Object.assign(c, { x: X, y, z: Z, giro: gi, alza: al, ladeo: this.ladeo + Math.sin(t * 0.9) * ts, fov });
 				propia = k < 0.12;
 			} else {
 				// Caído: la cámara se aleja y voltea a ver quién fue.

@@ -1,14 +1,22 @@
 <script lang="ts">
 	import { ASPECTOS } from '../juego/aspectos';
-	import type { Fila } from '../juego/juego.svelte';
-	let { filas }: { filas: Fila[] } = $props();
+	import type { Fila, Juego } from '../juego/juego.svelte';
+	import { MOTIVOS } from '../red/cable';
+	/** Con `j` salen los botones para callar y reportar a la gente. */
+	let { filas, j }: { filas: Fila[]; j?: Juego } = $props();
+	let abierta = $state(0);
 	const color = (n: number) => '#' + ASPECTOS[n % 8].colores[0].toString(16).padStart(6, '0');
 </script>
 
 <table>
 	<thead><tr><th>Jugador</th><th>Bajas</th><th>Caídas</th></tr></thead>
 	<tbody>
-		{#each filas as f, i (f.id)}<tr class={{ yo: f.yo }}><td><div><b>{i + 1}</b><i style:background={color(f.aspecto)}></i><span>{f.nombre}</span>{#if f.bot}<small>bot</small>{/if}</div></td><td>{f.bajas}</td><td>{f.muertes}</td></tr>{/each}
+		{#each filas as f, i (f.id)}<tr class={{ yo: f.yo }}><td><div><b>{i + 1}</b><i style:background={color(f.aspecto)}></i><span>{f.nombre}</span>{#if f.bot}<small>bot</small>{:else if j?.red && !f.yo}<button class="mas" aria-expanded={abierta === f.id} aria-label="Opciones de {f.nombre}" onclick={() => (abierta = abierta === f.id ? 0 : f.id)}>···</button>{/if}</div></td><td>{f.bajas}</td><td>{f.muertes}</td></tr>
+			{#if j?.red && abierta === f.id}<tr class="opciones"><td colspan="3"><div>
+				<button onclick={() => j.callar(f.id)}>{j.callados.includes(f.id) ? 'Volver a oírlo' : 'Callar'}</button>
+				{#if j.reportados.includes(f.id)}<span>Gracias, lo revisamos</span>{:else}<span>Reportar por:</span>{#each MOTIVOS as m, n}<button onclick={() => j.reportar(f.id, n)}>{m}</button>{/each}{/if}
+			</div></td></tr>{/if}
+		{/each}
 	</tbody>
 </table>
 
@@ -23,6 +31,8 @@
 	tr { border-bottom: 3px solid transparent; background-clip: padding-box; }
 	b { width: 1.1em; color: var(--amarillo); }
 	i { width: 14px; height: 14px; border-radius: 4px; flex: none; }
+	.mas { flex: none; width: 34px; border: 0; background: #ffffff22; border-radius: 6px; padding: 0 8px; height: 24px; line-height: 1; }
+	.opciones div { flex-wrap: wrap; } .opciones td { border-radius: 7px; } .opciones button { border: 0; background: var(--crema); color: var(--tinta); border-radius: 6px; padding: 5px 10px; font-size: 15px; min-height: 34px; }
 	span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	small { font-size: 13px; color: #a99bb0; }
 	.yo td { background: var(--amarillo); color: var(--tinta); }

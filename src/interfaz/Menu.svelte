@@ -9,7 +9,7 @@
 </script>
 
 <main>
-	<div class="titulo"><Logo /><p>El Patio · todos contra todos</p></div>
+	<div class="titulo"><Logo /><p>{j.invitado ? 'Te invitaron a una partida' : 'El Patio · todos contra todos'}</p></div>
 	<div class="quien">
 		<button aria-label="Personaje anterior" onclick={() => cambia(-1)}>‹</button>
 		<button class="baila" onclick={() => j.saludar()}>Bailar</button>
@@ -22,10 +22,16 @@
 				{#each niveles as [v, n]}<button role="radio" aria-checked={j.ajustes.dificultad === v} onclick={() => { j.ajustes.dificultad = v; j.aplicar(); }}>{n}</button>{/each}
 			</div>
 		</div>
+		{#if j.nota}<p class="nota" role="status">{j.nota}</p>{/if}
 		<div class="fila">
-			<button id="jugar" class="boton jugar" disabled={j.pantalla === 'cargando'} onclick={() => j.jugar()}>Jugar</button>
+			{#if j.hayServidor}<button id="jugar" class="boton jugar" disabled={j.pantalla === 'cargando'} onclick={() => j.entrarEnLinea(j.invitado ? { sala: j.invitado } : {})}>{j.invitado ? 'Entrar' : 'Jugar'}</button>
+			{:else}<button id="jugar" class="boton jugar" disabled={j.pantalla === 'cargando'} onclick={() => j.jugar()}>Jugar</button>{/if}
 			<button class="boton otro" onclick={() => (abierto = true)}>Ajustes</button>
 		</div>
+		{#if j.hayServidor}<div class="otras">
+			<button class="boton otro" onclick={() => j.jugar()}>Contra bots</button>
+			<button class="boton otro" onclick={() => j.entrarEnLinea({ crear: true })}>Con amigos</button>
+		</div>{/if}
 	</div>
 </main>
 {#if abierto}<Ajustes {j} cierra={() => (abierto = false)} />{/if}
@@ -34,7 +40,9 @@
 	main { position: fixed; inset: 0; padding: var(--arriba) var(--orillad) var(--abajo) var(--orilla); pointer-events: none; display: grid; grid-template: auto 1fr auto auto / 100%; }
 	main > * { pointer-events: auto; }
 	.titulo { padding-top: 14px; pointer-events: none; }
-	p { margin: 16px 0 0 4px; font-size: 19px; font-weight: 700; width: fit-content; background: var(--tinta); padding: 3px 12px 4px; border-radius: 6px; transform: rotate(-3deg); }
+	.nota { margin: 0; width: auto; transform: none; background: #a8221c; font-size: 16px; }
+	.otras { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .otras .boton { font-size: 14px; padding: 10px 4px 8px; min-height: 42px; }
+	.titulo p { margin: 16px 0 0 4px; font-size: 19px; font-weight: 700; width: fit-content; background: var(--tinta); padding: 3px 12px 4px; border-radius: 6px; transform: rotate(-3deg); }
 	.quien { grid-area: 3 / 1; display: flex; gap: 8px; align-items: center; justify-content: center; pointer-events: none; margin-bottom: 16px; }
 	.quien > * { pointer-events: auto; }
 	.quien button { width: 48px; height: 48px; border-radius: 50%; border: 3px solid var(--tinta); background: var(--crema); color: var(--tinta); font: 400 26px/1 var(--letrero); padding: 0 0 4px; }
@@ -59,7 +67,7 @@
 	}
 	@media (max-height: 430px) and (min-aspect-ratio: 1/1) {
 		main { grid-template: auto 1fr auto / minmax(0, 1.2fr) minmax(0, 1fr); }
-		.titulo { padding-top: 2px; } p { margin-top: 8px; font-size: 16px; }
+		.titulo { padding-top: 2px; } .titulo p { margin-top: 8px; font-size: 16px; }
 		.mando { grid-area: 3 / 1; gap: 8px; } .quien { grid-area: 3 / 2; margin: 0; align-self: end; }
 		.jugar { min-height: 54px; font-size: 25px; }
 	}

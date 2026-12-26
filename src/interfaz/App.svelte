@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { Juego } from '../juego/juego.svelte';
+	import Dichos from './Dichos.svelte';
 	import Hud from './Hud.svelte';
 	import Menu from './Menu.svelte';
 	import Pausa from './Pausa.svelte';
@@ -24,12 +25,17 @@
 		<Hud {j} />
 		{#if j.aparato === 'tactil' && j.pantalla === 'jugando'}<Tactil {j} />{/if}
 	{/if}
-	{#if j.pantalla === 'pausa'}<Pausa {j} />{/if}
+	{#if j.pantalla === 'entrando'}<div class="entrando"><b>Buscando partida</b><button class="boton otro" onclick={() => j?.salir()}>Cancelar</button></div>{/if}
 	{#if j.pantalla === 'fin'}<Fin {j} />{/if}
+	{#if j.red && j.pantalla !== 'entrando'}<Dichos {j} />{/if}
+	{#if j.pantalla === 'pausa'}<Pausa {j} />{/if}
 {/if}
 
 <style>
 	canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
+	.entrando { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 22px; background: #1a162266; }
+	.entrando b { font: 400 clamp(22px, 6vw, 44px)/1.1 var(--letrero); color: var(--amarillo); -webkit-text-stroke: 8px #1a1622; paint-order: stroke fill; text-align: center; animation: late 1s ease-in-out infinite alternate; }
+	@keyframes late { to { transform: scale(1.05); } }
 	.error { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; text-align: center; background: var(--tinta); }
 	.error p { max-width: 34ch; margin: 0; font-size: 20px; }
 </style>

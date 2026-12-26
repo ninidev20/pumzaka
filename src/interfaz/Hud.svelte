@@ -47,7 +47,10 @@
 		<ol>{#each h.armas as a, i (a)}<li class={{ puesta: i === h.arma }}>{#if !tacto}<small>{i + 1}</small>{/if}<Arma n={a} alto={15} />{#if i === h.arma && !tacto}<span>{ARMAS[a].nombre}</span>{/if}</li>{/each}</ol>
 	</div>
 	{#if j.pistas && !tacto && !h.muerto}
-		<div class="pistas">{#if j.aparato === 'control'}<span>Gatillo derecho dispara</span><span>Gatillo izquierdo apunta</span><span>B se barre</span><span>Y cambia de arma</span>{:else}<span><kbd>WASD</kbd> corre</span><span><kbd>Mayús</kbd> se barre</span><span><kbd>Clic der.</kbd> apunta</span><span><kbd>1 2 3</kbd> cambia de arma</span><span><kbd>T</kbd> baila</span>{/if}</div>
+		<div class="pistas">{#if j.aparato === 'control'}<span>Gatillo derecho dispara</span><span>Gatillo izquierdo apunta</span><span>B se barre</span><span>Y cambia de arma</span>{:else}<span><kbd>WASD</kbd> corre</span><span><kbd>Mayús</kbd> se barre</span><span><kbd>Clic der.</kbd> apunta</span><span><kbd>1 2 3</kbd> cambia de arma</span><span><kbd>T</kbd> baila</span>{#if j.red}<span><kbd>V</kbd> dice algo</span>{/if}{/if}</div>
+	{/if}
+	{#if j.red}
+		{#if j.red.estado === 'volviendo'}<div class="red">Se cayó la red. Volviendo a tu partida…</div>{:else if j.red.ping > 220}<div class="red">Red lenta: {j.red.ping} ms</div>{/if}
 	{/if}
 	{#if j.verTabla}<div class="tabla"><Tabla filas={j.filas} /></div>{/if}
 </div>
@@ -100,6 +103,7 @@
 	ol { margin: 0; padding: 0; list-style: none; display: flex; gap: 6px; text-shadow: none; }
 	ol li { display: flex; align-items: center; gap: 7px; background: #1a1622a8; border-radius: 8px; padding: 6px 10px; opacity: .75; } ol .puesta { background: var(--amarillo); color: var(--tinta); opacity: 1; } ol .puesta :global(svg) { filter: none; }
 	small { font-size: 14px; }
+	.red { position: absolute; left: 50%; top: calc(var(--arriba) + 46px); transform: translateX(-50%); background: #a8221c; border-radius: 8px; padding: 4px 14px; font-size: 17px; text-shadow: none; white-space: nowrap; }
 	.pistas { position: absolute; left: var(--orilla); bottom: calc(var(--abajo) + 62px); display: grid; gap: 5px; font-size: 16px; }
 	kbd { font: inherit; background: var(--crema); color: var(--tinta); border-radius: 5px; padding: 0 7px; text-shadow: none; }
 	.herida { position: absolute; left: 50%; top: 50%; width: 0; height: 0; } .herida i { position: absolute; left: -46px; top: min(-24vh, -110px); width: 92px; height: 20px; background: radial-gradient(ellipse at 50% 100%, transparent 58%, #ff3d2c 60%); }

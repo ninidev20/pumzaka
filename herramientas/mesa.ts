@@ -7,8 +7,8 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-export async function abrir(w: number, h: number, tactil = false, pagina = 'dist/index.html') {
-	const win = new Window({ url: 'https://juego.prueba/#prueba', width: w, height: h, settings: { disableCSSFileLoading: true, disableJavaScriptFileLoading: true } } as never) as unknown as Record<string, any>;
+export async function abrir(w: number, h: number, tactil = false, pagina = 'dist/index.html', url = 'https://juego.prueba/#prueba') {
+	const win = new Window({ url, width: w, height: h, settings: { disableCSSFileLoading: true, disableJavaScriptFileLoading: true } } as never) as unknown as Record<string, any>;
 	const html = readFileSync(pagina, 'utf8'), gl = crear(w, h, { preserveDrawingBuffer: true, antialias: false }) as any, errores: unknown[] = [];
 	win.document.body.innerHTML = '<div id="app"></div>';
 	const rep = gl.texImage2D.bind(gl);
@@ -26,7 +26,7 @@ export async function abrir(w: number, h: number, tactil = false, pagina = 'dist
 	win.document.exitPointerLock = () => { bloqueo = null; win.document.dispatchEvent(new win.Event('pointerlockchange')); };
 	class Imagen { onload?: () => void; width = 0; height = 0; px = new Uint8Array(); set src(u: string) { void sharp(Buffer.from(u.split(',')[1], 'base64')).removeAlpha().raw().toBuffer({ resolveWithObject: true }).then(({ data, info }) => { this.width = info.width; this.height = info.height; this.px = new Uint8Array(data); this.onload?.(); }); } }
 	win.Image = Imagen;
-	for (const k of ['window', 'document', 'navigator', 'location', 'localStorage', 'HTMLElement', 'Element', 'Node', 'Text', 'Comment', 'Event', 'CustomEvent', 'KeyboardEvent', 'MouseEvent', 'PointerEvent', 'matchMedia', 'requestAnimationFrame', 'Image', 'HTMLCanvasElement', 'HTMLInputElement', 'HTMLMediaElement', 'SVGElement', 'getComputedStyle', 'DocumentFragment', 'HTMLTemplateElement', 'MutationObserver', 'customElements', 'addEventListener', 'removeEventListener', 'innerWidth', 'innerHeight'])
+	for (const k of ['window', 'document', 'navigator', 'location', 'history', 'localStorage', 'HTMLElement', 'Element', 'Node', 'Text', 'Comment', 'CustomEvent', 'KeyboardEvent', 'MouseEvent', 'PointerEvent', 'matchMedia', 'requestAnimationFrame', 'Image', 'HTMLCanvasElement', 'HTMLInputElement', 'HTMLMediaElement', 'SVGElement', 'getComputedStyle', 'DocumentFragment', 'HTMLTemplateElement', 'MutationObserver', 'customElements', 'addEventListener', 'removeEventListener', 'innerWidth', 'innerHeight'])
 		Object.defineProperty(globalThis, k, { value: k === 'window' ? win : typeof win[k] === 'function' && /^(add|remove|get|match|request)/.test(k) ? win[k].bind(win) : win[k], configurable: true, writable: true });
 	(globalThis as any).devicePixelRatio = 1;
 	process.on('unhandledRejection', (e) => errores.push(e));
@@ -41,6 +41,8 @@ export async function abrir(w: number, h: number, tactil = false, pagina = 'dist
 		async pasar(segundos: number, cada?: (t: number) => void, hz = 60) {
 			for (let i = 0; i < segundos * hz; i++) { cada?.(i / hz); const q = cola; cola = []; ahora += 1000 / hz; for (const g of q) g(ahora); if (i % 20 === 0) await new Promise((r) => setTimeout(r, 0)); }
 		},
+		/** Como `pasar`, pero al paso del reloj de verdad: hace falta cuando hay red. */
+		async vivir(segundos: number, cada?: () => void) { const t0 = performance.now(); let n = 0; while (performance.now() - t0 < segundos * 1000) { cada?.(); const q = cola; cola = []; const t = performance.now(); ahora = Math.max(ahora + 1, t); for (const g of q) g(ahora); n++; await new Promise((r) => setTimeout(r, Math.max(1, 16 - (performance.now() - t)))); } return n / segundos; },
 		tecla(c: string, abajo = true) { win.dispatchEvent(new win.KeyboardEvent(abajo ? 'keydown' : 'keyup', { code: c, bubbles: true })); },
 		raton(dx: number, dy: number) { const e = new win.MouseEvent('mousemove', { bubbles: true }); Object.defineProperties(e, { movementX: { value: dx }, movementY: { value: dy } }); win.dispatchEvent(e); },
 		clic(b: number, abajo = true) { win.document.querySelector('canvas').dispatchEvent(new win.MouseEvent(abajo ? 'mousedown' : 'mouseup', { button: b, bubbles: true })); },

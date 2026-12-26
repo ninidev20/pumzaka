@@ -12,7 +12,10 @@
 		"check": "svelte-check --tsconfig ./tsconfig.json --threshold warning",
 		"test": "bun test pruebas",
 		"hornear": "bun herramientas/hornear.ts",
-		"humo": "xvfb-run -a -s \"-ac -screen 0 1280x1024x24\" node --import tsx pruebas/compilado.prueba.mts"
+		"humo": "xvfb-run -a -s \"-ac -screen 0 1280x1024x24\" node --import tsx pruebas/compilado.prueba.mts",
+		"humo:red": "xvfb-run -a -s \"-ac -screen 0 1280x1024x24\" node --import tsx pruebas/enlinea.prueba.mts",
+		"servidor": "bun servidor/index.ts",
+		"carga": "bun herramientas/carga.ts"
 	},
 	"devDependencies": {
 		"@sveltejs/vite-plugin-svelte": "^6",
