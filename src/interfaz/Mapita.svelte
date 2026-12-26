@@ -25,7 +25,7 @@
 		g.fillStyle = '#2f86b8'; g.fillRect(0, 0, W * D, H * D);
 		g.drawImage(fondo.c, 0, 0);
 		const aro = (x: number, z: number, r: number) => { g.beginPath(); g.arc(X(x), Z(z), Math.max(0, r * k), 0, 7); };
-		if (q.seco) { g.fillStyle = '#1d3f8fa8'; g.beginPath(); g.rect(0, 0, W * D, H * D); g.arc(X(q.seco[0]), Z(q.seco[1]), Math.max(0, q.seco[2] * k), 0, 7, true); g.fill('evenodd'); g.lineWidth = 4; g.strokeStyle = '#bfe4ff'; aro(...q.seco); g.stroke(); }
+		if (q.seco) { g.fillStyle = '#1d3f8fa8'; g.beginPath(); g.rect(0, 0, W * D, H * D); g.moveTo(X(q.seco[0]) + Math.max(0, q.seco[2] * k), Z(q.seco[1])); g.arc(X(q.seco[0]), Z(q.seco[1]), Math.max(0, q.seco[2] * k), 0, 7, true); g.fill('evenodd'); g.lineWidth = 4; g.strokeStyle = '#bfe4ff'; aro(...q.seco); g.stroke(); }
 		if (q.sigue) { g.lineWidth = 4; g.strokeStyle = '#ffffff'; aro(...q.sigue); g.stroke(); }
 		for (const z of q.zonas) { g.lineWidth = 3; g.fillStyle = z.de === 'nos' ? '#4f9bffb0' : z.de ? '#ff5a44b0' : '#ffffff70'; g.strokeStyle = '#1a1622'; aro(z.x, z.z, z.r); g.fill(); g.stroke(); }
 		g.lineWidth = 3; g.strokeStyle = '#1a1622';

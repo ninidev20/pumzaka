@@ -19,7 +19,7 @@
 	{#if z}<div class="toma"><b>{z.de === 'nos' && z.va >= 1 ? `${z.nombre}: cuidándolo` : z.va < 0 && z.de === 'ellos' ? `Quitándoles ${z.nombre}` : `Tomando ${z.nombre}`}</b><div class={{ mia: z.va > 0 }}><i style:transform="scaleX({Math.abs(z.va)})"></i></div></div>{/if}
 {/snippet}
 
-<div class={['hud', { tacto, lupa: h.lupa }]}>
+<div class={['hud', { tacto, lupa: h.lupa, conmapa: j.mapita, royale: h.grupo }]}>
 	{#if h.lupa}<div class="vidrio"><i></i></div>{/if}
 	{#if h.vida < 45 && !h.muerto}<div class="peligro" style:opacity={(45 - h.vida) / 45}></div>{/if}
 	{#each j.heridas as q (q.k)}<div class="herida" style:transform="rotate({q.giro}rad)"><i></i></div>{/each}
@@ -214,6 +214,8 @@
 		.feed { top: calc(var(--arriba) + 46px); }
 		.tacto .arriba { justify-items: end; padding-right: var(--orillad); } .tacto .marcador { font-size: 15px; gap: 9px; padding: 3px 9px 4px; } .tacto .marcador b, .tacto .marcador strong { font-size: 18px; }
 		.tacto .lema { top: calc(var(--arriba) + 96px); } .tacto .lema.horda { top: calc(var(--arriba) + 132px); } .tacto .lema.baja { top: calc(var(--arriba) + 128px); } .tacto .avisos { top: calc(var(--arriba) + 124px); }
+		.royale .marcador .meta { display: none; }
+		.tacto.conmapa .lema { top: calc(var(--arriba) + 166px); } .tacto.conmapa .lema.baja { top: calc(var(--arriba) + 198px); } .tacto.conmapa .avisos { top: calc(var(--arriba) + 166px); } .tacto.royale .alerta { top: calc(var(--arriba) + 214px); }
 		.tacto .vida div { width: 48px; } .tacto .vida { gap: 7px; }
 	}
 	@media (prefers-reduced-motion: reduce) { .numero, .cartel, .feed li { animation-duration: 1.2s; } }

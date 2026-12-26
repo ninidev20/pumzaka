@@ -479,7 +479,7 @@ export class Escenario {
 		const q = this.quads, n = Math.round(170 * this.lluvia * Math.max(0.4, this.chispas.cuanto)), h = (k: number) => { const s = Math.sin(k * 127.1) * 43758.5453; return s - Math.floor(s); };
 		for (let i = 0; i < n && !q.lleno; i++) {
 			// Cada gota vive en su casilla del mundo y se repite alrededor de la cámara.
-			const L = 14, x = cam.x + ((((h(i) * L - cam.x) % L) + L) % L) - L / 2, z = cam.z + ((((h(i + 300) * L - cam.z) % L) + L) % L) - L / 2, y = cam.y + ((((h(i + 600) * 9 - this.t * (17 + h(i + 900) * 5) - cam.y) % 9) + 9) % 9) - 4, w = 0.017;
+			const L = 9, x = cam.x + ((((h(i) * L - cam.x) % L) + L) % L) - L / 2, z = cam.z + ((((h(i + 300) * L - cam.z) % L) + L) % L) - L / 2, y = cam.y + ((((h(i + 600) * 9 - this.t * (17 + h(i + 900) * 5) - cam.y) % 9) + 9) % 9) - 4, w = 0.017;
 			for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) q.pon(x + cg * w * a, y + b * 0.38, z - sg * w * a, 0.6, 0.6, 0.86, 0.95, 1, b > 0 ? 0.12 : 0.72, 0);
 		}
 	}

@@ -136,18 +136,18 @@ async function ultimo(p, f, foto, w, tactil) {
 	prueba('hay mapita y dice cuántos quedan', await f.locator('.mapa canvas').count() === 1 && /24/.test(await f.locator('.marcador').innerText()));
 	if (tactil) await sueltos(f, w, 'cayendo'); await foto(`ultimo-cayendo-${w}`);
 	await f.evaluate(() => {
-		const j = window.pumzaka, y = j.yo, u = j.p.ultimo; j.bots = [];
+		const j = window.pumzaka, y = j.yo, u = j.p.ultimo, c = u.botin.find((q) => q.que === 'arma' && q.y < 0.2); j.bots = [];
 		window.__junta = (quien) => j.p.jugadores.forEach((q, i) => { if (q !== quien && q.vivo) Object.assign(q, { x: 30 + (i % 6) * 5, z: -20 + (i >> 2) * 5, y: 3, vy: 0 }); }); window.__junta(y);
 		u.botin.forEach((q) => { q.hay = false; });
-		Object.assign(y, { x: 0, z: 0, y: j.p.mundo.piso(0, 30, 0) + 0.05, vx: 0, vy: 0, vz: 0, armas: ['pistola', 'rifle', 'escopeta'], balas: [12, 30, 6], arma: 1, escudo: 75, vida: 80 });
+		Object.assign(y, { x: c.x, z: c.z, y: c.y + 0.05, vx: 0, vy: 0, vz: 0, armas: ['pistola', 'rifle', 'escopeta'], balas: [12, 30, 6], arma: 1, escudo: 75, vida: 80 });
 		j.controles.giro = 0; j.controles.alza = -0.25;
-		[['arma', 'sniper', 0.3, -1.6], ['vida', 'pistola', -1.8, -3.2], ['escudo', 'pistola', -0.4, -4], ['granadas', 'pistola', 1, -3.4], ['arma', 'bazuca', 2.4, -4.6]].forEach(([que, arma, x, z], i) => Object.assign(u.botin[i], { que, arma, x, z, y: j.p.mundo.piso(x, 8, z), hay: true }));
+		[['arma', 'sniper', 0.3, -1.6], ['vida', 'pistola', -1.8, -3.2], ['escudo', 'pistola', -0.4, -4], ['granadas', 'pistola', 1, -3.4], ['arma', 'bazuca', 2.4, -4.6]].forEach(([que, arma, x, z], i) => Object.assign(u.botin[i], { que, arma, x: c.x + x, z: c.z + z, y: j.p.mundo.piso(c.x + x, 1.2, c.z + z), hay: true }));
 	});
 	prueba('sale el arma por la que puedes cambiar', await espera(() => window.pumzaka.hud.cambia === 'Sniper' || window.pumzaka.hud.cambia !== '')); await p.waitForTimeout(500);
 	if (tactil) await sueltos(f, w, 'con el botín'); await foto(`ultimo-botin-${w}`);
 	if (tactil) await f.tap('.sube'); else await p.keyboard.press('KeyF', { delay: 150 });
 	prueba('la cambias', await espera(() => window.pumzaka.yo.armas.includes('sniper')));
-	await f.evaluate(() => { const j = window.pumzaka, u = j.p.ultimo; Object.assign(u, { x: 0, z: -40, r: 24, dx: 0, dz: -40, dr: 24, mx: 4, mz: -44, mr: 10, cierra: true, falta: 25 }); j.controles.alza = 0; });
+	await f.evaluate(() => { const j = window.pumzaka, u = j.p.ultimo, { x, z } = j.yo; Object.assign(u, { x, z: z - 40, r: 24, dx: x, dz: z - 40, dr: 24, mx: x + 4, mz: z - 44, mr: 10, cierra: true, falta: 25 }); j.controles.alza = 0; });
 	prueba('avisa que te estás mojando', await espera(() => window.pumzaka.hud.mojado)); await p.waitForTimeout(700); await foto(`ultimo-lluvia-${w}`);
 	await f.evaluate(() => { const j = window.pumzaka; window.__junta(j.yo); j.p.ultimo.r = 200; j.p.ultimo.dr = j.p.ultimo.mr = 200; Object.assign(j.p.ultimo, { cierra: false }); j.yo.vida = 1; j.yo.escudo = 0; Object.assign(j.p.ultimo, { x: 0, z: -230, dx: 0, dz: -230, mx: 0, mz: -230 }); });
 	prueba('quedas fuera y ves a otra persona', await espera(() => window.pumzaka.hud.lugar > 0 && window.pumzaka.hud.viendo)); await p.waitForTimeout(500);
