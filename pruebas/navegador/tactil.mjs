@@ -149,7 +149,8 @@ async function ultimo(p, f, foto, w, tactil) {
 	prueba('la cambias', await espera(() => window.pumzaka.yo.armas.includes('sniper')));
 	await f.evaluate(() => { const j = window.pumzaka, u = j.p.ultimo, { x, z } = j.yo; Object.assign(u, { x, z: z - 40, r: 24, dx: x, dz: z - 40, dr: 24, mx: x + 4, mz: z - 44, mr: 10, cierra: true, falta: 25 }); j.controles.alza = 0; });
 	prueba('avisa que te estás mojando', await espera(() => window.pumzaka.hud.mojado)); await p.waitForTimeout(700); await foto(`ultimo-lluvia-${w}`);
-	await f.evaluate(() => { const j = window.pumzaka; window.__junta(j.yo); j.p.ultimo.r = 200; j.p.ultimo.dr = j.p.ultimo.mr = 200; Object.assign(j.p.ultimo, { cierra: false }); j.yo.vida = 1; j.yo.escudo = 0; Object.assign(j.p.ultimo, { x: 0, z: -230, dx: 0, dz: -230, mx: 0, mz: -230 }); });
+	// Los demás, secos y juntos hacia el centro de la isla; tú, a sesenta metros, en la lluvia.
+	await f.evaluate(() => { const j = window.pumzaka, y = j.yo, x = y.x + (y.x > 0 ? -60 : 60), z = y.z * 0.5; j.p.jugadores.forEach((q, i) => { if (q !== y && q.vivo) { const a = x + (i % 6) * 3 - 8, b = z + (i >> 2) * 3 - 8; Object.assign(q, { x: a, z: b, y: j.p.mundo.piso(a, 30, b) + 0.1, vx: 0, vy: 0, vz: 0, vida: 100 }); } }); Object.assign(j.p.ultimo, { x, z, r: 40, dx: x, dz: z, dr: 40, mx: x, mz: z, mr: 40, cierra: false, falta: 60 }); y.vida = 1; });
 	prueba('quedas fuera y ves a otra persona', await espera(() => window.pumzaka.hud.lugar > 0 && window.pumzaka.hud.viendo)); await p.waitForTimeout(500);
 	if (tactil) await sueltos(f, w, 'mirando'); await foto(`ultimo-fuera-${w}`);
 	const v = await f.evaluate(() => window.pumzaka.hud.viendo);

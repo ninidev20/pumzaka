@@ -21,7 +21,7 @@ pon('arma', 'escopeta'); await m.pasar(0.2); pon('arma', 'bazuca'); await m.pasa
 assert.equal(j.hud.cambia, 'Bazuca'); m.tecla('KeyF'); m.tecla('KeyF', false); await m.pasar(0.2); assert.ok(yo.armas.includes('bazuca'), 'cambias con F'); assert.equal(yo.armas.length, 3);
 paso('caes con paraguas, recoges, te pones escudo y cambias de arma');
 Object.assign(u, { x: 60, z: 30, r: 20, dx: 60, dz: 30, dr: 20, mx: 60, mz: 30, mr: 20 });
-await m.pasar(1.3, lejos); assert.ok(j.hud.mojado); assert.ok(yo.vida < 100 && yo.escudo === 100); assert.match(m.texto(), /mojando/);
+await m.pasar(1.3, lejos); assert.ok(j.hud.mojado); assert.ok(yo.vida < 100 && yo.escudo === 100); assert.match(m.texto(), /Te mojas/);
 yo.vida = 1; await m.pasar(1.2, lejos); assert.ok(!yo.vivo); assert.equal(j.hud.lugar, 24); assert.match(m.texto(), /Quedaste de 24.º/);
 await m.pasar(3.2, lejos); assert.ok(j.hud.viendo, 'ves a alguien'); const antes = j.viendo; m.clic(0); await m.pasar(0.15, lejos); m.clic(0, false); await m.pasar(0.1, lejos); assert.notEqual(j.viendo, antes, 'pasas a otra persona');
 paso('la lluvia te saca, ves tu lugar y miras a los demás');

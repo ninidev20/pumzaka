@@ -31,7 +31,7 @@
 	</div>
 	{#if j.mapita}<div class={['mapa', { baja: h.zonas.length }]}><Mapita {j} /></div>{/if}
 	{#if h.mojado}<div class="mojado"></div>{/if}
-	{#if j.pistas && !h.muerto && !h.carro && !(h.horda && h.nuestros)}<div class={['lema', { horda: h.horda, baja: h.zonas.length }]}>{h.lema}</div>{/if}
+	{#if j.pistas && !h.muerto && !h.carro && !(h.horda && h.nuestros) && !(h.grupo && (h.mojado || j.avisos.length))}<div class={['lema', { horda: h.horda, baja: h.zonas.length }]}>{h.lema}</div>{/if}
 	{#each j.marcas as m (m.k)}<div class={['marca', m.tipo, { mio: m.mio, borde: m.borde, libre: m.libre }]} style:left="{m.x}%" style:top="{m.y}%">{#if m.tipo === 'aliado'}{m.texto}{:else}<i></i><span>{m.texto} <small>{m.lejos} m</small></span>{/if}</div>{/each}
 	<ul class="avisos" aria-live="polite">{#each j.avisos as q (q.k)}<li class={{ bueno: q.bueno }}>{q.texto}</li>{/each}</ul>
 	<ul class="feed">
@@ -40,7 +40,7 @@
 
 	{#if h.enZona >= 0 && !h.muerto}{@render tomando()}{/if}
 	{#if h.fija && !h.muerto}<div class={['fija', { ya: h.fija >= 1 }]} style:left="{h.fijaX}%" style:top="{h.fijaY}%" style:--f={h.fija}><i></i><i></i><i></i><i></i></div>{/if}
-	{#if h.sigue}<div class="alerta">¡Te sigue un cohete!</div>{:else if h.mojado && !h.cae}<div class="alerta">Te estás mojando: corre al círculo</div>{:else if h.cae}<div class="alerta calma">Mantén {#if tacto}saltar{:else}<kbd>{j.aparato === 'control' ? 'A' : 'Espacio'}</kbd>{/if} y abres el paraguas</div>{/if}
+	{#if h.sigue}<div class="alerta">¡Te sigue un cohete!</div>{:else if h.mojado && !h.cae}<div class="alerta">¡Te mojas! Corre al círculo</div>{:else if h.cae}<div class="alerta calma">Mantén {#if tacto}saltar{:else}<kbd>{j.aparato === 'control' ? 'A' : 'Espacio'}</kbd>{/if} y abres el paraguas</div>{/if}
 
 	{#if h.carro?.artilla && !h.muerto}
 		<div class={['punta', { listo: h.carro.carga >= 1, cerca: Math.hypot(h.carro.x - 50, h.carro.y - 50) < 2.5 }]} style:left="{h.carro.x}%" style:top="{h.carro.y}%"></div>
@@ -215,7 +215,7 @@
 		.tacto .arriba { justify-items: end; padding-right: var(--orillad); } .tacto .marcador { font-size: 15px; gap: 9px; padding: 3px 9px 4px; } .tacto .marcador b, .tacto .marcador strong { font-size: 18px; }
 		.tacto .lema { top: calc(var(--arriba) + 96px); } .tacto .lema.horda { top: calc(var(--arriba) + 132px); } .tacto .lema.baja { top: calc(var(--arriba) + 128px); } .tacto .avisos { top: calc(var(--arriba) + 124px); }
 		.royale .marcador .meta { display: none; }
-		.tacto.conmapa .lema { top: calc(var(--arriba) + 166px); } .tacto.conmapa .lema.baja { top: calc(var(--arriba) + 198px); } .tacto.conmapa .avisos { top: calc(var(--arriba) + 166px); } .tacto.royale .alerta { top: calc(var(--arriba) + 214px); }
+		.tacto.conmapa .lema { top: calc(var(--arriba) + 166px); } .tacto.conmapa .lema.baja { top: calc(var(--arriba) + 198px); } .tacto.conmapa .avisos { top: calc(var(--arriba) + 166px); } .tacto.royale .alerta { top: calc(var(--arriba) + 214px); font-size: 17px; padding: 0 12px; }
 		.tacto .vida div { width: 48px; } .tacto .vida { gap: 7px; }
 	}
 	@media (prefers-reduced-motion: reduce) { .numero, .cartel, .feed li { animation-duration: 1.2s; } }
