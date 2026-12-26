@@ -20,3 +20,6 @@
 - **Gala:** lo que alguien lleva puesto: una pintura por arma, baile, efecto y espray. Nunca cambia la pelea.
 - **Pintura:** el dibujo que cubre un arma. **Muda:** cada una de las tres combinaciones de ropa de un personaje.
 - **Espray:** dibujo que se pega en una pared o el piso durante la partida. **Efecto:** lo que salta cuando tumbas a alguien.
+- **Llave:** la passkey del aparato. Es la única manera de abrir una cuenta, junto con el código para otro aparato.
+- **Reto:** una meta del día que deja experiencia. **Premio:** lo que abre cada nivel.
+- **Suelta:** partida contra bots jugada en el aparato de alguien, que el servidor no pudo ver.

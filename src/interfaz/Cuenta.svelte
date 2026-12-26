@@ -59,18 +59,18 @@
 				<button class="boton" disabled={p.ocupado} onclick={() => p.crear()}>Crear cuenta</button>
 				<p>Todo lo que ya ganaste pasa a ella.</p>
 				<button class="boton otro" disabled={p.ocupado} onclick={() => p.entrar()}>Ya tengo cuenta</button>
-				<form onsubmit={(e) => { e.preventDefault(); void p.usarCodigo(otro).then((b) => { if (b) otro = ''; }); }}><input id="otro" maxlength="9" placeholder="Código de otro aparato" autocomplete="off" autocapitalize="characters" spellcheck="false" bind:value={otro} aria-label="Código de otro aparato" /><button class="si" disabled={p.ocupado || otro.replace(/\s/g, '').length < 8}>Entrar</button></form>
+				<form onsubmit={(e) => { e.preventDefault(); void p.usarCodigo(otro).then((b) => { if (b) otro = ''; }); }}><input id="otro" maxlength="9" placeholder="Código de 8 letras" autocomplete="off" autocapitalize="characters" spellcheck="false" bind:value={otro} aria-label="Código de otro aparato" /><button class="si" disabled={p.ocupado || otro.replace(/\s/g, '').length < 8}>Entrar</button></form>
 				{/if}
 			{:else}
 				<p>Entraste como <b>{f.nombre}</b>. El apodo se cambia en el menú.</p>
-				{#if dado}<p>Escríbelo en el otro aparato, en Cuenta. Dura cinco minutos.</p><output class="codigo">{parte(dado)}</output>{:else}<button class="boton otro" disabled={p.ocupado} onclick={diDado}>Entrar en otro aparato</button>{/if}
-				<button class="boton otro" disabled={p.ocupado} onclick={async () => { if (await p.otraLlave()) listo = 'Este aparato ya abre tu cuenta'; }}>Agregar la llave de este aparato</button>
+				{#if dado}<p>Escríbelo en el otro aparato, en Cuenta. Dura cinco minutos.</p><output class="codigo">{parte(dado)}</output>{:else}<button class="boton otro" disabled={p.ocupado} onclick={diDado}>Usar otro aparato</button>{/if}
+				<button class="boton otro" disabled={p.ocupado} onclick={async () => { if (await p.otraLlave()) listo = 'Este aparato ya abre tu cuenta'; }}>Agregar una llave</button>
 				<p>{f.llaves === 1 ? 'Tienes una sola llave. Agrega otra: si la pierdes, pierdes la cuenta.' : `Tienes ${f.llaves} llaves.`}</p>
 				<div class="dos"><button disabled={p.ocupado} onclick={() => p.salir()}>Salir</button><button disabled={p.ocupado} onclick={async () => { if (await p.salirDeTodo()) listo = 'Se cerró en los demás aparatos'; }}>Cerrar en los demás</button></div>
 				<h3>Tus datos</h3>
 				<p>Guardamos tu apodo, lo que llevas puesto, tu progreso y tus amigos. Nada más.</p>
 				<div class="dos"><button disabled={p.ocupado} onclick={bajar}>Bajarlos</button>{#if !seguro}<button class="calla" onclick={() => (seguro = true)}>Borrar mi cuenta</button>{/if}</div>
-				{#if seguro}<p class="alerta">Se borra todo ahora mismo y no hay manera de recuperarlo.</p><div class="dos"><button class="peligro" disabled={p.ocupado} onclick={() => p.borrar()}>Sí, borrar todo</button><button onclick={() => (seguro = false)}>No</button></div>{/if}
+				{#if seguro}<p class="alerta">Se borra todo ahora mismo y no hay manera de recuperarlo.</p><div class="dos"><button class="peligro" {@attach (b) => b.scrollIntoView({ block: 'end' })} disabled={p.ocupado} onclick={() => p.borrar()}>Sí, borrar todo</button><button onclick={() => (seguro = false)}>No</button></div>{/if}
 			{/if}
 		</div>
 		<footer><span role="status" class={{ malo: !!p.error }}>{p.error || listo}</span><button class="boton" onclick={cierra}>Listo</button></footer>
@@ -84,7 +84,7 @@
 	.hojas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
 	.hojas button { border: 0; border-bottom: 4px solid transparent; background: none; min-height: 44px; font-size: 18px; font-weight: 700; color: var(--crema); padding: 0; } .hojas button[aria-selected='true'] { color: var(--amarillo); border-color: var(--amarillo); }
 	.hojas i { font-style: normal; background: var(--rosa); color: var(--tinta); border-radius: 9px; padding: 0 7px; margin-left: 6px; font-size: 15px; }
-	.dentro { overflow-y: auto; touch-action: pan-y; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 10px; }
+	.dentro { overflow-y: auto; touch-action: pan-y; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; align-content: start; gap: 10px; }
 	p { margin: 0; font-size: 16px; line-height: 1.35; } ul, ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; }
 	.nivel { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; } .nivel strong { font: 400 46px/1 var(--letrero); color: var(--amarillo); min-width: 48px; text-align: center; } .nivel span { font-size: 15px; font-variant-numeric: tabular-nums; }
 	.barra { height: 14px; border-radius: 7px; background: #3a3148; overflow: hidden; } .barra i { display: block; height: 100%; background: var(--turquesa); }

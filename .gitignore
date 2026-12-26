@@ -4,3 +4,5 @@ dist/
 .cloudflare/
 .wrangler/
 __pycache__/
+*.db
+*.db-*

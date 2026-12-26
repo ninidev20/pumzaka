@@ -15,6 +15,7 @@ bun run dev       # jugar en local
 bun run build     # deja todo en dist/index.html y falla si pasa de 500 KB
 bun run check     # tipos y Svelte
 bun test pruebas  # reglas, mapa y bots
+CUENTAS=cuentas.db bun run servidor  # servidor propio, con cuentas
 bun run humo      # juega el juego compilado sin navegador (necesita xvfb)
 bun run parejo    # diez partidas de bots por modo y mapa: ¿es justo para los dos lados?
 bun run hornear   # vuelve a calcular la luz del mapa: hazlo si cambias el mapa o el cielo

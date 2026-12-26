@@ -11,7 +11,7 @@ Una etapa está **lista** cuando se probó con gente y aparatos de verdad. Si so
 | 5. Equipos | Por equipos, bandera, bola, SWAT, tres mapas, seis armas | Hecha, falta probarla con gente |
 | 6. Zombis | De 1 a 4 contra oleadas, puestos de compra, revivir, con jefe | Hecha, falta probarla con gente |
 | 7. Arte y skins | Pixel art sobre 3D, personajes, efectos, bailes, espráis | Hecha, falta decidir la licencia del arte |
-| 8. Cuentas y armario | Niveles, retos, amigos, borrar datos | — |
+| 8. Cuentas y casillero | Niveles, retos, llave del aparato, amigos, borrar datos | Hecha, falta probarla con aparatos reales |
 | 9. Carros y tanques | | — |
 | 10. Aire y territorios | 12 contra 12, cinco zonas | — |
 | 11. Battle royale | 24 jugadores | — |

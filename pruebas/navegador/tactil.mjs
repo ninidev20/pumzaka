@@ -152,9 +152,11 @@ for (const [nombre, w, h, ruta] of [['parado', 360, 780, '/'], ['acostado', 780,
 	const [sx, sy] = await caja('.salta');
 	await pon(4, sx, sy); await p.waitForTimeout(30); await quita(4);
 	await p.waitForTimeout(60);
+	// Caminando a ciegas se puede haber caído al Canal: se espera a que vuelva, porque un caído no cambia de arma.
+	await f.waitForFunction(() => window.pumzaka.yoP().vivo, null, { timeout: 6000 }).catch(() => {});
 	const armas = await f.locator('.zona .armas button').nth(1).boundingBox();
 	await pon(5, armas.x + 10, armas.y + 10 - oy); await p.waitForTimeout(30); await quita(5); await f.waitForFunction(() => window.pumzaka.yoP().arma === 1, null, { timeout: 2000 }).catch(() => {});
-	prueba('cambia de arma con un toque', (await est()).arma === 1);
+	{ const e = await est(); prueba('cambia de arma con un toque', e.arma === 1, `arma ${e.arma}, ${e.vivo ? 'vivo' : 'caído'} en ${e.x.toFixed(0)}, ${e.z.toFixed(0)}`); }
 	// Un gesto largo hacia abajo no debe mover la página ni cancelar el dedo.
 	await pon(6, w * 0.2, H * 0.55); await arrastra(6, w * 0.2, H * 0.55, w * 0.2, H * 0.95, 20);
 	const a6 = await est(), sp = await p.evaluate(() => scrollY);
@@ -204,7 +206,7 @@ if (toca('cuentas')) {
 		await p.goto('http://localhost:8124/#prueba'); await p.waitForFunction(() => window.pumzaka?.pantalla === 'menu');
 		const foto = async (n) => { if (process.env.FOTOS_EN_REGISTRO) console.log(`FOTO ${n}-${w} ${(await p.screenshot({ type: 'jpeg', quality: 45, scale: 'css' })).toString('base64')}`); };
 		const hoja = (n) => p.click(`.caja .hojas button:has-text("${n}")`), cuenta = () => p.waitForFunction(() => window.pumzaka.perfil.cuenta, null, { timeout: 8000 }).then(() => true, () => false);
-		const cabe = async (n) => { const l = await p.evaluate(() => [...document.querySelectorAll('.caja button, .caja p, .caja li, .caja .dentro, .caja footer span')].filter((q) => { const r = q.getBoundingClientRect(); return q.scrollWidth > q.clientWidth + 1 || r.left < -1 || r.right > innerWidth + 1; }).map((q) => q.textContent.trim().slice(0, 24))); prueba(`cabe ${n} a ${w}`, l.length === 0, l.join(', ')); };
+		const cabe = async (n) => { const l = await p.evaluate(() => [...document.querySelectorAll('.caja button, .caja p, .caja li, .caja .dentro, .caja footer span')].filter((q) => { const r = q.getBoundingClientRect(); return q.scrollWidth > q.clientWidth + 1 || (q.tagName === 'BUTTON' && q.scrollHeight > q.clientHeight + 2) || r.left < -1 || r.right > innerWidth + 1; }).map((q) => q.textContent.trim().slice(0, 24))); prueba(`cabe ${n} a ${w}`, l.length === 0, l.join(', ')); };
 		return { p, foto, hoja, cuenta, cabe };
 	};
 	const a = await abre(320, 568, true);
@@ -215,12 +217,12 @@ if (toca('cuentas')) {
 	prueba('se crea la cuenta con la llave del aparato', await a.cuenta(), await a.p.locator('.caja footer').innerText().catch(() => ''));
 	prueba('lo ganado sin cuenta pasó completo', await a.p.evaluate(() => { const q = window.pumzaka.perfil; return q.progreso.xp === 2345 && q.cuenta.nombre === 'Yuyito' && q.suelto.xp === 0; }));
 	await a.p.waitForTimeout(200); await a.foto('perfil-cuenta'); await a.cabe('la cuenta');
-	await a.p.click('text=Entrar en otro aparato'); await a.p.waitForSelector('output.codigo');
+	await a.p.click('text=Usar otro aparato'); await a.p.waitForSelector('output.codigo');
 	const codigo = await a.p.locator('output.codigo').innerText();
 	const c = await abre(1280, 720, false);
 	await c.p.click('.tuyo'); await c.hoja('Cuenta'); await c.p.fill('#otro', codigo); await c.p.click('form .si');
 	prueba('en la computadora está todo lo del celular', await c.cuenta() && await c.p.evaluate(() => window.pumzaka.perfil.progreso.xp === 2345 && window.pumzaka.ajustes.nombre === 'Yuyito'));
-	await c.p.click('text=Agregar la llave de este aparato'); await c.p.waitForFunction(() => window.pumzaka.perfil.cuenta.llaves === 2, null, { timeout: 8000 }).catch(() => {});
+	await c.p.click('text=Agregar una llave'); await c.p.waitForFunction(() => window.pumzaka.perfil.cuenta.llaves === 2, null, { timeout: 8000 }).catch(() => {});
 	await c.p.click('button:text-is("Salir")'); await c.p.waitForFunction(() => !window.pumzaka.perfil.cuenta);
 	await c.p.click('text=Ya tengo cuenta');
 	prueba('se vuelve a entrar con la llave', await c.cuenta(), await c.p.locator('.caja footer').innerText().catch(() => ''));
