@@ -16,7 +16,7 @@ export const CADA = 2;
 export const TIPO = { entradas: 1, foto: 2, eco: 3 } as const;
 
 const TIPOS = Object.keys(ARMAS) as TipoArma[];
-const MATES = ['', 'asfalto', 'concreto', 'contenedor', 'puerta', 'metal', 'madera', 'bus', 'lamina', 'techo', 'amarillo', 'agua', 'liso', 'invisible', 'pasto', 'arena', 'ladrillo', 'adoquin', 'casa', 'estuco', 'teja', 'tela', 'piedra', 'tronco', 'rio', 'hoja', 'penca'];
+const MATES = ['', 'asfalto', 'concreto', 'contenedor', 'puerta', 'metal', 'madera', 'bus', 'lamina', 'techo', 'amarillo', 'agua', 'liso', 'invisible', 'pasto', 'arena', 'ladrillo', 'adoquin', 'casa', 'estuco', 'teja', 'tela', 'piedra', 'tronco', 'rio', 'hoja', 'penca', 'chapa'];
 const VUELTA = Math.PI * 2, K16 = 65536 / VUELTA, KA = 20000;
 
 export class Escribe {

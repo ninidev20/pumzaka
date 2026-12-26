@@ -1,11 +1,13 @@
 // De la partida a lo que se ve: poses, manos, cámara, chispas y luces. No toca la pantalla ni el
 // teclado, así que las fotos sin navegador usan esto mismo.
 import { Azar } from '../nucleo/azar';
+import { CARROS, guardado, type Carro, type ClaseCarro } from '../nucleo/carros';
 import { ARMAS, CUERPO, type TipoArma } from '../nucleo/datos';
 import { cargaDe } from '../nucleo/objetivos';
 import { enemigos, type Jugador, type Partida } from '../nucleo/partida';
 import type { Venta } from '../nucleo/zombis';
 import { huesosNuevos, posar, posarManos, type Manos } from '../motor/animar';
+import { HUESOS_CARRO, pickup, PINTA_CARRO, posarCarro, tanque } from '../motor/carros';
 import { Chispas, plano, S } from '../motor/chispas';
 import { giroCorto, giroXYZ, hacia, mezclar, por, topar } from '../motor/mates';
 import { arma, bandera, bola, brazoPropio, cargador, cohete, engranaje, granada, olla, personaje, puesto, PINTA, PUNTOS } from '../motor/modelos';
@@ -26,6 +28,14 @@ interface Vista {
 	/** Zombi: segundos saliendo del piso y golpeando. Gente: qué tan tumbado está. */
 	nace: number; zarpa: number; tumbado: number;
 }
+interface VistaCarro {
+	x: number; y: number; z: number; giro: number; torre: number;
+	ax: number; ay: number; az: number; ag: number; at: number;
+	/** Lo que han rodado las llantas, hacia dónde miran las de adelante y lo que se mece la carrocería. */
+	rueda: number; timon: number; mece: number; ladea: number; vf: number;
+	patada: number; golpe: number; sol: number; cielo: number; mira: number; humo: number;
+	huesos: Float32Array;
+}
 export const BORDES: Record<string, [number, number, number]> = { rojo: [1.25, 0.16, 0.1], amarillo: [1.2, 0.95, 0.1], celeste: [0.1, 0.95, 1.3] };
 /** Los de tu equipo se ven en azul; si escogiste celeste para los enemigos, en verde. */
 export const ALIADO: [number, number, number] = [0.12, 0.5, 1.5], ALIADO2: [number, number, number] = [0.2, 1.1, 0.35];
@@ -38,7 +48,8 @@ const rgb = (r: number, g: number, b: number) => { const q = (v: number) => Math
 export class Escenario {
 	readonly chispas: Chispas;
 	private vistas = new Map<number, Vista>();
-	private cuerpos: Malla[]; private armas: Record<string, Malla> = {}; private cargas: Record<string, Malla> = {}; private brazos: Malla[]; private cohete: Malla; private granada: Malla; private bandera: Malla; private bola: Malla; private puesto: Malla; private olla: Malla; private engranaje: Malla;
+	private cuerpos: Malla[]; private armas: Record<string, Malla> = {}; private cargas: Record<string, Malla> = {}; private brazos: Malla[]; private cohete: Malla; private granada: Malla; private bandera: Malla; private bola: Malla; private puesto: Malla; private olla: Malla; private engranaje: Malla; private carros: Record<ClaseCarro, Malla>;
+	private rodados = new Map<number, VistaCarro>();
 	private pintas: Record<string, Float32Array> = {};
 	private manchas = new Quads(420); private quads = new Quads(1400); private destellos = new Quads(16);
 	private luces: (Luz & { t: number; dura: number })[] = [];
@@ -50,6 +61,18 @@ export class Escenario {
 	sacude = 0;
 	/** Paleta y dibujo de un arma con su pintura, guardados para no armarlos en cada cuadro. */
 	private vestidas = new Map<string, { paleta: Float32Array; dibujo: Dibujo; trazo: readonly number[] }>();
+	private vestirCarro(t: ClaseCarro, n: number) {
+		const k = t + n;
+		let r = this.vestidas.get(k);
+		// En el carro cada píxel del dibujo mide como tres centímetros: se lee a media arena.
+		if (!r) { const q = PINTADO[n]; this.vestidas.set(k, (r = { paleta: paletaDe(q.colores ?? PINTA_CARRO[t]), dibujo: { clave: 'pinta' + n, densidad: 30, brilla: q.brilla, pinta: q.pinta }, trazo: q.trazo })); }
+		return r;
+	}
+	rodado(c: Carro): VistaCarro {
+		let v = this.rodados.get(c.id);
+		if (!v) this.rodados.set(c.id, (v = { x: c.x, y: c.y, z: c.z, giro: c.giro, torre: c.torre, ax: c.x, ay: c.y, az: c.z, ag: c.giro, at: c.torre, rueda: 0, timon: 0, mece: 0, ladea: 0, vf: 0, patada: 0, golpe: 0, sol: 1, cielo: 1, mira: c.id, humo: 0, huesos: new Float32Array(HUESOS_CARRO * 16) }));
+		return v;
+	}
 	private vestir(t: TipoArma, n: number) {
 		const k = t + n;
 		let r = this.vestidas.get(k);
@@ -83,9 +106,10 @@ export class Escenario {
 		this.puesto = pintor.malla(puesto());
 		this.olla = pintor.malla(olla());
 		this.engranaje = pintor.malla(engranaje());
+		this.carros = { pickup: pintor.malla(pickup()), tanque: pintor.malla(tanque()) };
 		pintor.lamina = lamina;
 	}
-	limpiar() { this.pegados.clear(); this.vistas.clear(); this.chispas.limpiar(); this.cohetes.clear(); this.luces = []; }
+	limpiar() { this.rodados.clear(); this.pegados.clear(); this.vistas.clear(); this.chispas.limpiar(); this.cohetes.clear(); this.luces = []; }
 
 	vista(j: { id: number; aspecto: number; x: number; y: number; z: number; giro: number; alza: number }): Vista {
 		let v = this.vistas.get(j.id);
@@ -99,6 +123,7 @@ export class Escenario {
 	/** Antes de cada tic: guarda de dónde sale cada quien para moverlo parejo entre tics. */
 	recordar(p: Partida) {
 		for (const j of p.jugadores) { const v = this.vista(j); v.ax = j.x; v.ay = j.y; v.az = j.z; v.ag = j.giro; v.aa = j.alza; }
+		for (const c of p.carros) { const v = this.rodado(c); v.ax = c.x; v.ay = c.y; v.az = c.z; v.ag = c.giro; v.at = c.torre; }
 		for (const c of p.cohetes) { const r = this.cohetes.get(c.id); if (r) { r.x = c.x; r.y = c.y; r.z = c.z; } else this.cohetes.set(c.id, { x: c.x, y: c.y, z: c.z, estela: 0 }); }
 	}
 
@@ -151,6 +176,24 @@ export class Escenario {
 			case 'pisoton': { const v = this.vistas.get(e.id); if (v) { for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2; c.polvo(v.x + Math.cos(a) * (1.2 + (k % 3) * 1.4), v.y, v.z + Math.sin(a) * (1.2 + (k % 3) * 1.4), 3, 1.8); } this.sacude = Math.min(1.2, this.sacude + topar(1.3 - Math.hypot(v.x - cam.x, v.z - cam.z) / 14, 0, 1)); } break; }
 			case 'levanta': case 'compra': { const v = this.vistas.get(e.id); if (v) c.aparece(v.x, v.y, v.z, 0.4, 1, 0.5); break; }
 			case 'recarga': break;
+			case 'cohete': if (e.canon) {
+				const l = Math.hypot(e.vx, e.vy, e.vz), dx = e.vx / l, dy = e.vy / l, dz = e.vz / l, j = p.jugadores.find((q) => q.id === e.de), v = j && this.rodados.get(j.en);
+				if (v) v.patada = 1;
+				c.fogonazo(e.x, e.y, e.z, dx, dy, dz, 2.6); c.polvo(e.x, e.y - 1.2, e.z, 10, 2.4);
+				this.luz(e.x, e.y, e.z, 12, 7, 2.6, 12, 0.12);
+				this.sacude = Math.min(1.2, this.sacude + topar(0.75 - Math.hypot(e.x - cam.x, e.z - cam.z) / 22, 0, 1));
+			} break;
+			case 'carro': {
+				const v = this.rodados.get(e.carro), cerca = Math.hypot(e.x - cam.x, e.z - cam.z);
+				if (e.que === 'chapa') { if (v) v.golpe = Math.max(v.golpe, Math.min(1, 0.25 + e.fuerza / 90)); }
+				else if (e.que === 'choca') { const n = Math.min(14, 3 + e.fuerza * 0.7); c.choque(e.x, e.y, e.z, 0, 1, 0, 'chapa', e.fuerza > 9); c.polvo(e.x, e.y - 0.5, e.z, n, 1.5); this.sacude = Math.min(1.1, this.sacude + topar((e.fuerza / 24) * (1.2 - cerca / 12), 0, 0.8)); }
+				else if (e.que === 'revienta') {
+					c.explosion(e.x, e.y, e.z, p.mundo.piso(e.x, e.y + 0.3, e.z)); c.explosion(e.x, e.y + 1.1, e.z, -Infinity); c.polvo(e.x, e.y, e.z, 20, 3);
+					this.luz(e.x, e.y + 1, e.z, 18, 9, 3.4, 18, 0.35);
+					this.sacude = Math.min(1.2, this.sacude + topar(1.4 - cerca / 20, 0, 1.1));
+				} else if (e.que === 'sube') c.polvo(e.x, e.y - 0.8, e.z, 5, 1);
+				break;
+			}
 		}
 	}
 	private luz(x: number, y: number, z: number, r: number, g: number, b: number, radio: number, dura: number) { if (this.luces.length > 6) this.luces.shift(); this.luces.push({ x, y, z, r, g, b, radio, t: 0, dura }); }
@@ -179,7 +222,7 @@ export class Escenario {
 				v.alza = mezclar(v.aa, j.alza, k);
 			}
 			const r = Math.hypot(j.vx, j.vz);
-			if (j.vivo && j.suelo && j.barre <= 0 && r > 0.6) {
+			if (j.vivo && j.suelo && !j.en && j.barre <= 0 && r > 0.6) {
 				v.fase += r * dt * 1.52;
 				if (Math.floor(v.fase / Math.PI) !== v.pisada) { v.pisada = Math.floor(v.fase / Math.PI); if (r > 4 && j.alto > 1.5) { suena?.('paso', v, j.id); if (j.id !== yo && this.z.n() < 0.5) this.chispas.polvo(v.x, v.y, v.z, 1, 0.7); } }
 			}
@@ -202,6 +245,7 @@ export class Escenario {
 			v.sol = hacia(v.sol, v.mSol, 9, dt);
 			v.cielo = hacia(v.cielo, v.mCielo, 7, dt);
 		}
+		this.rodar(p, k, dt);
 		for (const c of p.cohetes) {
 			const r = this.cohetes.get(c.id) ?? { x: c.x, y: c.y, z: c.z, estela: 0 };
 			this.cohetes.set(c.id, r);
@@ -216,6 +260,41 @@ export class Escenario {
 		this.chispas.pasar(dt);
 	}
 
+	private rodar(p: Partida, k: number, dt: number) {
+		const c0 = this.chispas, [sx, sy, sz] = this.pintor.sol;
+		for (const c of p.carros) {
+			const v = this.rodado(c), lejos = Math.hypot(c.x - v.ax, c.y - v.ay, c.z - v.az) > 4, t = CARROS[c.clase];
+			v.x = lejos ? c.x : mezclar(v.ax, c.x, k); v.y = lejos ? c.y : mezclar(v.ay, c.y, k); v.z = lejos ? c.z : mezclar(v.az, c.z, k);
+			v.giro = v.ag + giroCorto(c.giro - v.ag) * k; v.torre = v.at + giroCorto(c.torre - v.at) * k;
+			if (c.vuelve > 0) { v.golpe = 0; continue; }
+			const s = Math.sin(v.giro), q = Math.cos(v.giro), vf = -c.vx * s - c.vz * q, vl = c.vx * q - c.vz * s, gira = giroCorto(c.giro - v.ag) * 60, r = c.clase === 'pickup' ? 0.47 : 0.6;
+			v.rueda = (v.rueda + (vf * dt) / r) % (Math.PI * 2);
+			v.timon = hacia(v.timon, topar(Math.abs(vf) > 1 ? Math.atan((gira * 2.8) / vf) : 0, -0.6, 0.6), 12, dt);
+			// La carrocería se mece: levanta la trompa al acelerar y se recuesta en las curvas.
+			v.mece = hacia(v.mece, topar((vf - v.vf) / Math.max(dt, 0.004) / 260, -0.09, 0.07), 7, dt); v.vf = hacia(v.vf, vf, 30, dt);
+			v.ladea = hacia(v.ladea, c.clase === 'pickup' ? topar(gira * vf * 0.0042 + vl * 0.006, -0.12, 0.12) : 0, 8, dt);
+			v.patada = Math.max(0, v.patada - dt * 3.2); v.golpe = Math.max(0, v.golpe - dt * 6);
+			if (++v.mira % 9 === 0) { v.sol = p.mundo.rayo(v.x, v.y + 1.9, v.z, sx, sy, sz, 70) ? 0.12 : 1; v.cielo = p.mundo.rayo(v.x, v.y + 2.4, v.z, 0, 1, 0, 12) ? 0.45 : 1; }
+			// Tierra de las llantas, humo del turbo y del motor golpeado.
+			const atras = (x: number, z: number): [number, number] => [v.x + x * q + z * s, v.z - x * s + z * q], rapido = Math.hypot(c.vx, c.vz), n = this.z.n();
+			if (c.suelo && n < dt * (Math.abs(vl) > 2.5 || c.derrapa ? 46 : rapido > 6 ? 9 : 0)) { const [x, z] = atras(this.z.n() < 0.5 ? -0.85 : 0.85, t.eje[1]); c0.polvo(x, v.y + 0.05, z, 1, Math.abs(vl) > 2.5 ? 1.5 : 0.9); }
+			if (c.soplando) { const [x, z] = atras(this.z.n() < 0.5 ? -0.5 : 0.5, 2.5); c0.estela(x, v.y + 0.45, z); this.luz(x, v.y + 0.45, z, 2.4, 1.5, 0.7, 3.4, 0.05); }
+			const mal = 1 - c.vida / t.vida;
+			if (mal > 0.55 && (v.humo += dt * (mal > 0.8 ? 34 : 12)) > 1) { v.humo = 0; const [x, z] = atras((this.z.n() - 0.5) * 0.7, c.clase === 'pickup' ? -1.5 : 1.6); if (mal > 0.8) c0.estela(x, v.y + 1.2, z); else c0.polvo(x, v.y + 1.2, z, 1, 0.6); }
+		}
+	}
+	/** Los carros, con su sombra. El tuyo se corre lo que todavía falta por corregir de la red. */
+	private ponerCarros(p: Partida, f: Figura[], mq: Quads, yo: Jugador | undefined, cam: Camara, corre?: { x: number; y: number; z: number }) {
+		for (const c of p.carros) {
+			if (c.vuelve > 0) continue;
+			const v = this.rodado(c), mio = !!yo && yo.en === c.id && yo.puesto === 0 ? corre : undefined, x = v.x + (mio?.x ?? 0), y = v.y + (mio?.y ?? 0), z = v.z + (mio?.z ?? 0), s = Math.sin(v.giro), q = Math.cos(v.giro), t = CARROS[c.clase];
+			if (-Math.sin(cam.giro) * (x - cam.x) - Math.cos(cam.giro) * (z - cam.z) < -5) continue;
+			posarCarro(c.clase, { x, y, z, giro: v.giro, cabeceo: c.cabeceo + v.mece, ladea: c.ladea + v.ladea, rueda: v.rueda, timon: v.timon, torre: v.torre, torreA: c.torreA, patada: v.patada }, v.huesos);
+			const ves = this.vestirCarro(c.clase, c.pinta), de = c.gente.map((id) => (id ? p.jugadores.find((j) => j.id === id) : undefined)).find(Boolean);
+			f.push({ malla: this.carros[c.clase], huesos: v.huesos, paleta: ves.paleta, dibujo: ves.dibujo, sol: v.sol, cielo: v.cielo, golpe: v.golpe * 0.5, borde: yo && de && de !== yo && !(yo.en === c.id) ? (enemigos(yo, de) ? this.borde : this.aliado) : undefined });
+			for (const o of t.discos) { const h = p.mundo.piso(x + s * o, y + 0.9, z + q * o), d = y - h; if (d < 7) plano(mq, x + s * o, h + 0.016, z + q * o, 0, 1, 0, t.radio * 1.35 * (1 + Math.max(0, d) * 0.08), 0, S.sombra, 0.05, 0.03, 0.09, 0.9 * (1 - Math.max(0, d) / 7)); }
+		}
+	}
 	/** Manos propias: siguen a la mirada con un poco de retraso y sienten cada tiro. */
 	moverManos(j: Jugador, dt: number, mx: number, my: number) {
 		const m = this.manos, a = ARMAS[j.armas[j.arma]];
@@ -238,7 +317,7 @@ export class Escenario {
 	get aliado() { return this.borde === BORDES.celeste ? ALIADO2 : ALIADO; }
 	patear(t: TipoArma) { const f = { metralleta: 0.036, rifle: 0.05, pistola: 0.05, sniper: 0.13, escopeta: 0.13, bazuca: 0.15 }[t]; this.manos.atras = Math.min(0.17, this.manos.atras + f); this.manos.sube = Math.min(0.3, this.manos.sube + f * (t === 'metralleta' ? 0.7 : 1.3)); }
 
-	escena(p: Partida, k: number, cam: Camara, yo: Jugador | undefined, propia: boolean, gris = 0): Escena {
+	escena(p: Partida, k: number, cam: Camara, yo: Jugador | undefined, propia: boolean, gris = 0, corre?: { x: number; y: number; z: number }): Escena {
 		this.fovMundo = cam.fov;
 		const f: Figura[] = [], mq = this.manchas, sombras: [number, number, number, number][] = [];
 		mq.n = this.quads.n = this.destellos.n = this.esprais.n = 0;
@@ -246,24 +325,28 @@ export class Escenario {
 		for (const j of this.todos(p)) {
 			if (this.muestra && j === this.vitrina) continue;
 			const v = this.vista(j), muerto = !j.vivo;
+			// En el tanque nadie se ve; en el pickup, el que maneja va sentado.
+			const mueble = !muerto && j.en ? p.carros.find((c) => c.id === j.en) : undefined, sentado = !!mueble && guardado(p, j);
+			if (sentado && mueble!.clase === 'tanque') continue;
 			if (muerto && (v.caido < 0 || v.caido > 6)) continue;
-			if (!muerto) sombras.push([v.x, v.y, v.z, 0.5 * j.talla]);
+			if (!muerto && !mueble) sombras.push([v.x, v.y, v.z, 0.5 * j.talla]);
 			if (propia && j === yo) continue;
 			// Lo que queda a la espalda no se dibuja.
 			const dx = v.x - cam.x, dz = v.z - cam.z;
 			if (-Math.sin(cam.giro) * dx - Math.cos(cam.giro) * dz < -2.5) continue;
 			const s = Math.sin(v.giro), q = Math.cos(v.giro), t = j.armas[j.arma], a = ARMAS[t];
 			posar({
-				x: muerto ? v.donde[0] : v.x, y: muerto ? v.donde[1] : v.y, z: muerto ? v.donde[2] : v.z, giro: muerto ? v.donde[3] : v.giro, alza: v.alza, lado: j.vx * q - j.vz * s, frente: -j.vx * s - j.vz * q,
-				fase: v.fase * (j.zombi ? 1.25 / j.talla : 1), baja: v.baja * (1 - v.tumbado), zombi: j.zombi > 0, zarpa: v.zarpa, tumbado: v.tumbado, barre: v.barre, aire: v.aire * (1 - v.barre), arma: t, recarga: j.recarga > 0 ? 1 - j.recarga / a.recarga : 0, tiro: v.tiro, baile: j.vivo ? j.baile : 0, cualBaile: j.gala[G.baile], caido: muerto ? v.caido : -1, caeA: v.caeA, t: this.t + j.id
+				x: muerto ? v.donde[0] : v.x, y: muerto ? v.donde[1] : v.y, z: muerto ? v.donde[2] : v.z, giro: muerto ? v.donde[3] : sentado ? this.rodado(mueble!).giro : v.giro, alza: v.alza, lado: mueble ? 0 : j.vx * q - j.vz * s, frente: mueble ? 0 : -j.vx * s - j.vz * q,
+				fase: v.fase * (j.zombi ? 1.25 / j.talla : 1), baja: v.baja * (1 - v.tumbado), zombi: j.zombi > 0, zarpa: v.zarpa, tumbado: v.tumbado, barre: v.barre, aire: v.aire * (1 - v.barre), arma: t, recarga: j.recarga > 0 ? 1 - j.recarga / a.recarga : 0, tiro: v.tiro, baile: j.vivo ? j.baile : 0, cualBaile: j.gala[G.baile], maneja: sentado ? topar(-this.rodado(mueble!).timon * 1.8, -1, 1) : undefined, caido: muerto ? v.caido : -1, caeA: v.caeA, t: this.t + j.id
 			}, v.huesos, v.arma);
 			if (j.zombi) { v.arma.fill(0); this.crecer(v.huesos, muerto ? v.donde[0] : v.x, muerto ? v.donde[1] : v.y, muerto ? v.donde[2] : v.z, j.talla, muerto ? 0 : -1.75 * (v.nace / NACE) ** 1.6 * j.talla); }
 			const lleva = p.cosas.length ? cargaDe(p, j) : undefined, borde = j === yo || !yo ? undefined : enemigos(yo, j) ? this.borde : this.aliado, luz = { sol: v.sol, cielo: v.cielo, golpe: Math.max(v.golpe * (j.zombi === 4 ? 0.22 : j.zombi ? 0.5 : 0.75), j.protegido > 0 ? 0.25 + Math.sin(this.t * 24) * 0.2 : 0), borde };
 			const ves = this.vestir(t, pintaDe(j.gala, t));
 			f.push({ malla: this.cuerpos[ASPECTOS[j.aspecto % ASPECTOS.length].cabeza], huesos: v.huesos, paleta: v.paleta, dibujo: this.tela(j), ...luz });
 			if (lleva?.clase === 'bola' && !muerto) { const m = new Float32Array(16); if (v.arma[15]) { m.set(v.arma); m[13] += 0.06; f.push({ malla: this.bola, huesos: m, paleta: this.pintas.bazuca, sol: v.sol, cielo: v.cielo }); } }
-			else if (v.arma[15]) { f.push({ malla: this.armas[t], huesos: v.arma, paleta: ves.paleta, dibujo: ves.dibujo, ...luz }); this.enCargador(v.arma, v.carga, t); if (!(t === 'bazuca' && j.balas[j.arma] === 0)) f.push({ malla: this.cargas[t], huesos: v.carga, paleta: ves.paleta, dibujo: ves.dibujo, ...luz }); }
+			else if (v.arma[15] && !sentado) { f.push({ malla: this.armas[t], huesos: v.arma, paleta: ves.paleta, dibujo: ves.dibujo, ...luz }); this.enCargador(v.arma, v.carga, t); if (!(t === 'bazuca' && j.balas[j.arma] === 0)) f.push({ malla: this.cargas[t], huesos: v.carga, paleta: ves.paleta, dibujo: ves.dibujo, ...luz }); }
 		}
+		if (p.carros.length) this.ponerCarros(p, f, mq, yo, cam, corre);
 		this.ponerCosas(p, f, mq, yo, cam);
 		if (p.horda) this.ponerPuestos(p, f, mq);
 		for (const c of p.cohetes) {

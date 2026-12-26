@@ -18,7 +18,7 @@ describe('lo que se lleva puesto', () => {
 		expect(gala(undefined)).toEqual(SENCILLA);
 		expect(gala('hola')).toEqual(SENCILLA);
 		expect(gala([1, -1, 99, 1.5, '3', null, 2, 4, 7, 8, 8, 8])).toEqual([1, 0, 0, 0, 0, 0, 2, 4, 7, 8, 0]);
-		expect(SENCILLA.length).toBe(TIPOS.length + 3);
+		expect(SENCILLA.length).toBe(TIPOS.length + 5);
 		expect(TIPOS).toEqual(Object.keys(ARMAS) as typeof TIPOS);
 	});
 	test('los bots se visten siempre igual y con cosas que existen', () => {

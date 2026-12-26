@@ -29,6 +29,8 @@ export interface Pose {
 	zombi?: boolean; zarpa?: number;
 	/** Tumbado esperando que lo levanten, de 0 a 1. */
 	tumbado?: number;
+	/** Manejando: sentado y con las manos en el volante, que va de -1 a 1. */
+	maneja?: number;
 	t: number;
 }
 type V = [number, number, number];
@@ -84,6 +86,11 @@ export function posar(p: Pose, r: Float32Array, w: Float32Array) {
 		brI = [-0.17, 0.36 + Math.sin(o + 1) * 0.05 + sube * 0.34 - baja * 0.3, -0.42 + sube * 0.16 - baja * 0.08]; brD = [0.17, 0.3 + Math.sin(o + 2.6) * 0.05 + sube * 0.38 - baja * 0.26, -0.44 + sube * 0.16 - baja * 0.08];
 		codI = [-0.8, -0.5, 0.1]; codD = [0.8, -0.5, 0.1];
 	}
+	if (p.maneja !== undefined && !muerto) {
+		cadY = 0.4; cadX = cadZ = 0; cadG = 0; incX = 0.1; incZ = p.maneja * 0.1; torce = 0; cabZ = p.maneja * 0.08; cabG = -p.maneja * 0.35;
+		pI = [-0.13, 0.16, -0.52]; pD = [0.13, 0.16, -0.52]; rod = [0.1, 1, -0.6];
+		brI = [-0.17, 0.26 - p.maneja * 0.1, -0.4]; brD = [0.17, 0.26 + p.maneja * 0.1, -0.4]; codI = [-0.7, -0.9, 0.1]; codD = [0.7, -0.9, 0.1];
+	}
 	if (p.tumbado && !muerto) { const a = p.tumbado; cadY -= (cadY - 0.2) * a; incX += 0.28 * a; pI = [-0.16, 0.1, -0.5 * a]; pD = [0.17, 0.14, -0.42 * a]; }
 	giroXYZ(p.x, p.y + salto, p.z, 0, p.giro + vuelta, 0, raiz);
 	let limpio = 0;
@@ -112,7 +119,7 @@ export function posar(p: Pose, r: Float32Array, w: Float32Array) {
 		por(raiz, hueso(k[0], k[1], k[2], e[0], e[1], e[2], frente[0], frente[1], frente[2]), b(q));
 	}
 	// Torso y cabeza se reparten la mirada.
-	const alza = baila || muerto ? 0 : p.alza;
+	const alza = baila || muerto || p.maneja !== undefined ? 0 : p.alza;
 	const tor = giroXYZ(cadX, cadY + 0.1, cadZ, incX + alza * 0.42, torce, incZ);
 	por(raiz, tor, b(H.torso));
 	const cuello = pt(tor, 0, 0.455, -0.005);

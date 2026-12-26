@@ -380,7 +380,7 @@ function tirar(p: Partida, j: Jugador, e: Entrada) {
 		for (const c of p.carros) {
 			if (c.vuelve > 0 || c === mio) continue;
 			const g = contraCarro((e.visto === undefined ? null : p.dondeCarro?.(c, e.visto)) ?? c, ox, oy, oz, dx, dy, dz, d);
-			if (g) { d = g.d; carro = c; toca = 'mapa'; mx = g.nx; my = g.ny; mz = g.nz; chapa = 'metal'; }
+			if (g) { d = g.d; carro = c; toca = 'mapa'; mx = g.nx; my = g.ny; mz = g.nz; chapa = 'chapa'; }
 		}
 		for (const o of p.jugadores) {
 			if (!o.vivo || !enemigos(j, o) || (o.en && (guardado(p, o) || o.en === j.en))) continue;

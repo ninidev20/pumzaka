@@ -193,7 +193,7 @@ describe('carros en línea', () => {
 		}
 	});
 	for (const [ida, brinco] of [[0, 0], [45, 15], [90, 40]]) test(`con ${ida} ms de ida el timón responde ya y no hay tirones`, () => {
-		const z = new Azar(7), casa = new Casa({ salas: 4 }, () => Math.floor(z.n() * 4294967296)), red = new RedFalsa(casa, ida, brinco, new Azar(5));
+		const z = new Azar(7), casa = new Casa({ salas: 4 }, () => Math.floor(z.n() * 4294967296)), red = new RedFalsa(casa, ida, brinco, 5);
 		const a = new Linea(red.conectar, { nombre: 'Ana', aspecto: 0, modo: 'choques', crear: true }, () => arena.mundo, { empieza() {}, termina() {}, estado() {}, frase() {}, gente() {}, corrige() {} }, red.luego);
 		let ini = -1, antes = { x: 0, z: 0 }, peor = 0, maneja = 0, responde = -1;
 		for (let i = 0; i < 60 * 22; i++) {
@@ -218,7 +218,7 @@ describe('carros en línea', () => {
 		expect(peor).toBeLessThan(0.35);
 	});
 	test('a los demás se les ve en su carro, en el mismo sitio que en el servidor', () => {
-		const z = new Azar(9), casa = new Casa({ salas: 4 }, () => Math.floor(z.n() * 4294967296)), red = new RedFalsa(casa, 40, 10, new Azar(6)), fuera: number[] = [];
+		const z = new Azar(9), casa = new Casa({ salas: 4 }, () => Math.floor(z.n() * 4294967296)), red = new RedFalsa(casa, 40, 10, 6), fuera: number[] = [];
 		const a = new Linea(red.conectar, { nombre: 'Ana', aspecto: 0, modo: 'choques', crear: true }, () => arena.mundo, { empieza() {}, termina() {}, estado() {}, frase() {}, gente() {}, corrige() {} }, red.luego);
 		const pasado: { t: number; c: Map<number, [number, number]> }[] = [];
 		let montados = 0;

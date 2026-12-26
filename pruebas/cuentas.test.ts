@@ -25,7 +25,7 @@ function armar(ruta?: string) {
 
 describe('entrar', () => {
 	test('lo ganado sin cuenta pasa a la cuenta, y en otro aparato está todo', async () => {
-		const { pide, crear } = armar(), g = [3, 0, 0, 0, 0, 0, 1, 0, 2], a = await crear('Ana', { aspecto: 5, gala: g, armas: ['rifle', 'bazuca', 'pistola'], progreso: { ...progresoNuevo(), xp: 9000, partidas: 30, bajas: 200 } });
+		const { pide, crear } = armar(), g = [3, 0, 0, 0, 0, 0, 1, 0, 2, 0, 0], a = await crear('Ana', { aspecto: 5, gala: g, armas: ['rifle', 'bazuca', 'pistola'], progreso: { ...progresoNuevo(), xp: 9000, partidas: 30, bajas: 200 } });
 		expect(a.yo).toMatchObject({ nombre: 'Ana', aspecto: 5, gala: g, armas: ['rifle', 'bazuca', 'pistola'], llaves: 1 });
 		expect(a.yo.progreso).toMatchObject({ xp: 9000, partidas: 30, bajas: 200 });
 		const o = await pide('entrar/opciones'), b = await pide('entrar', { llave: a.k.entrar(o.d) });
