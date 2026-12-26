@@ -24,6 +24,8 @@ for (const [nombre, w, h, ruta] of [['parado', 360, 780, '/'], ['acostado', 780,
 	await f.waitForFunction(() => window.pumzaka?.pantalla === 'menu');
 	const J = (g) => f.evaluate(g), cdp = await c.newCDPSession(p);
 	console.log(`\n${nombre} ${w}×${h}: abrió en ${Math.round(await J(() => window.pumzaka.medida.listo))} ms, aparato ${await J(() => window.pumzaka.aparato)}`);
+	const foto = async (n) => { if (process.env.FOTOS_EN_REGISTRO) console.log(`FOTO ${n} ${(await p.screenshot({ type: 'jpeg', quality: 45, scale: 'css' })).toString('base64')}`); };
+	if (nombre !== 'en marco') { await p.waitForTimeout(600); await foto(`menu-${w}`); await f.tap('.cual'); await p.waitForTimeout(400); await foto(`escoger-${w}`); await p.reload(); await f.waitForFunction(() => window.pumzaka?.pantalla === 'menu'); }
 	await f.tap('#jugar');
 	await f.waitForFunction(() => window.pumzaka.pantalla === 'jugando');
 	await J(() => { const j = window.pumzaka; j.yoP = () => j.p.jugadores[0]; window.__inmortal = setInterval(() => { const y = j.yoP(); y.vida = 100; y.protegido = 1; for (const q of j.p.jugadores.slice(1)) { q.vivo = false; q.vuelve = 9; } }, 8); });
