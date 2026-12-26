@@ -1,7 +1,9 @@
 <script lang="ts">
 	import type { Juego } from '../juego/juego.svelte';
+	import { nombreDe } from '../juego/nombres';
 	import Tabla from './Tabla.svelte';
 	let { j }: { j: Juego } = $props();
+	const g = $derived(j.perfil.ganancia), n = $derived(j.perfil.nivel);
 	const puesto = $derived(j.filas.findIndex((f) => f.yo) + 1);
 	const dicho = $derived(j.hud.horda ? `Oleada ${j.hud.nuestros}` : j.hud.equipos ? (j.ganaron > 0 ? '¡Ganamos!' : j.ganaron < 0 ? 'Ganaron ellos' : 'Empate') : puesto === 1 ? '¡Ganaste!' : puesto <= 3 ? 'Al podio' : `Quedaste de ${puesto}.º`);
 </script>
@@ -10,6 +12,7 @@
 	<h2>{dicho}</h2>
 	<div class="caja">
 		{#if j.hud.horda}<p>{j.hud.nuestros > 1 ? `Aguantaron ${j.hud.nuestros - 1} ${j.hud.nuestros === 2 ? 'oleada' : 'oleadas'}` : 'Ni una oleada. Dale otra vez.'}</p>{:else if j.hud.equipos}<p>Nosotros {j.hud.nuestros}, ellos {j.hud.ellos}</p>{/if}
+		{#if g}<div class="gano" role="status"><b>+{g.xp} XP</b><div class="barra"><i style:width="{(n.lleva / n.pide) * 100}%"></i></div><span>Nivel {n.nivel}</span>{#if g.premios.length}<p>Se abrió: {g.premios.map(nombreDe).join(' y ')}</p>{/if}{#if g.retos.length}<p>Reto hecho: {g.retos.join(' y ')}</p>{/if}</div>{/if}
 		<Tabla filas={j.filas} {j} />
 		{#if j.red}<p>{j.red.otra > 0 ? `La próxima arranca en ${j.red.otra}` : 'Ya casi arranca la próxima'}</p>{/if}
 		<div class="fila">{#if j.red}<button class="boton" onclick={() => (j.verFrases = !j.verFrases)}>Decir algo</button>{:else}<button class="boton" onclick={() => j.jugar()}>Otra partida</button>{/if}<button class="boton otro" onclick={() => j.salir()}>Salir</button></div>
@@ -21,6 +24,7 @@
 	h2 { margin: 0; font: 400 clamp(34px, 9vw, 76px)/1 var(--letrero); color: var(--amarillo); -webkit-text-stroke: 12px var(--tinta); paint-order: stroke fill; transform: rotate(-2deg); text-align: center; }
 	.caja { align-self: end; background: #1a1622b8; border-radius: 14px; padding: 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; width: min(420px, 100%); }
 	p { margin: 0; font-size: 19px; font-weight: 700; text-shadow: 0 2px 0 #1a1622; }
+	.gano { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; font-size: 17px; font-weight: 700; } .gano b { color: var(--amarillo); } .gano p { grid-column: 1 / 4; font-size: 16px; color: var(--turquesa); } .barra { height: 12px; border-radius: 6px; background: #57496b; overflow: hidden; } .barra i { display: block; height: 100%; background: var(--turquesa); }
 	.fila { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 10px; } .boton { padding-left: 4px; padding-right: 4px; white-space: nowrap; } .boton:first-child { background: var(--rojo); color: var(--crema); font-size: 20px; }
 	@media (max-aspect-ratio: 1/1) { .caja { width: 100%; } .caja :global(tr:nth-child(n + 5):not(.yo)) { display: none; } }
 	@media (max-width: 350px) { .boton:first-child { font-size: 17px; } }

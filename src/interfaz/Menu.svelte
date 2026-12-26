@@ -4,18 +4,21 @@
 	import { NOMBRE_MAPA } from '../nucleo/mapas';
 	import { MODOS } from '../nucleo/reglas';
 	import { GENTE } from '../nucleo/galas';
+	import { abierta } from '../nucleo/progreso';
 	import Armario from './Armario.svelte';
+	import Cuenta from './Cuenta.svelte';
 	import Escoger from './Escoger.svelte';
 	import Logo from './Logo.svelte';
 	let { j }: { j: Juego } = $props();
-	let abierto = $state(false), escoge = $state(false);
-	const cambia = (d: number) => { j.ajustes.aspecto = GENTE[(GENTE.indexOf(j.ajustes.aspecto) + d + GENTE.length) % GENTE.length]; j.aplicar(); };
+	let abierto = $state(false), escoge = $state(false), perfil = $state(false);
+	const n = $derived(j.perfil.nivel), mios = $derived(GENTE.filter((a) => abierta(n.nivel, 'gente', a)));
+	const cambia = (d: number) => { j.ajustes.aspecto = mios[(mios.indexOf(j.ajustes.aspecto) + d + mios.length) % mios.length]; j.aplicar(); };
 	const niveles = [['suave', 'Suave'], ['normal', 'Normal'], ['bravo', 'Bravo']] as const;
 </script>
 
 {#if j.armario}<Armario {j} />{:else}
 <main>
-	<div class="titulo"><Logo />{#if j.invitado}<p>Te invitaron a una partida</p>{:else}<button class="cual" onclick={() => (escoge = true)}><b>{MODOS[j.ajustes.modo].nombre}</b> <span>{j.hayServidor ? 'Modo y armas' : (NOMBRE_MAPA[j.ajustes.mapa] ?? 'Mapa al azar')}</span></button>{/if}</div>
+	<div class="titulo"><Logo />{#if j.invitado}<p>Te invitaron a una partida</p>{:else}<button class="cual" onclick={() => (escoge = true)}><b>{MODOS[j.ajustes.modo].nombre}</b> <span>{j.hayServidor ? 'Modo y armas' : (NOMBRE_MAPA[j.ajustes.mapa] ?? 'Mapa al azar')}</span></button>{/if}<button class="cual tuyo" aria-label="Tu nivel: {n.nivel}" onclick={() => (perfil = true)}><b>Nivel {n.nivel}</b><i><u style:width="{(n.lleva / n.pide) * 100}%"></u></i></button></div>
 	<div class="quien">
 		<button aria-label="Personaje anterior" onclick={() => cambia(-1)}>‹</button>
 		<button class="baila" onclick={() => j.saludar()}>Bailar</button>
@@ -43,6 +46,7 @@
 </main>
 {/if}
 {#if escoge}<Escoger {j} cierra={() => (escoge = false)} />{/if}
+{#if perfil}<Cuenta {j} cierra={() => (perfil = false)} />{/if}
 {#if abierto}<Ajustes {j} cierra={() => (abierto = false)} />{/if}
 
 <style>
@@ -53,6 +57,7 @@
 	.otras { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .otras .boton { font-size: 14px; padding: 10px 4px 8px; min-height: 42px; }
 	.cual { pointer-events: auto; display: block; margin: 14px 0 0 4px; border: 3px solid var(--tinta); border-radius: 10px; background: var(--tinta); color: var(--crema); padding: 7px 14px 8px; min-height: 46px; text-align: left; transform: rotate(-2deg); font-size: 18px; }
 	.cual b { color: var(--amarillo); } .cual span { margin-left: 8px; border-bottom: 2px solid var(--turquesa); } .cual:hover { background: #3a3148; }
+	.tuyo { display: flex; align-items: center; gap: 10px; margin-top: 8px; transform: rotate(-1deg); } .tuyo i { width: 74px; height: 10px; border-radius: 5px; background: #57496b; overflow: hidden; } .tuyo u { display: block; height: 100%; background: var(--turquesa); }
 	.titulo p { margin: 16px 0 0 4px; font-size: 19px; font-weight: 700; width: fit-content; background: var(--tinta); padding: 3px 12px 4px; border-radius: 6px; transform: rotate(-3deg); }
 	.quien { grid-area: 3 / 1; display: flex; gap: 8px; align-items: center; justify-content: center; pointer-events: none; margin-bottom: 16px; }
 	.quien > * { pointer-events: auto; }

@@ -5,39 +5,47 @@
 	import type { Juego } from '../juego/juego.svelte';
 	import { ARMAS } from '../nucleo/datos';
 	import { BAILES, EFECTOS, ESPRAIS, G, mudas, PINTAS, TIPOS } from '../nucleo/galas';
+	import { nivelPara, type Tipo } from '../nucleo/progreso';
 	import Arma from './Arma.svelte';
 	import Muestra from './Muestra.svelte';
 	let { j }: { j: Juego } = $props();
-	const a = $derived(j.ajustes), quien = $derived(ASPECTOS[a.aspecto].cabeza), puesta = $derived(a.gala[TIPOS.indexOf(j.verArma)]);
+	const a = $derived(j.prueba ?? j.ajustes), nivel = $derived(j.perfil.nivel.nivel), quien = $derived(ASPECTOS[a.aspecto].cabeza), puesta = $derived(a.gala[TIPOS.indexOf(j.verArma)]);
 	const hojas = [['personaje', 'Quién'], ['armas', 'Armas'], ['baile', 'Baile'], ['efecto', 'Efecto'], ['espray', 'Espray']] as const;
-	const pon = (i: number, n: number) => { a.gala = a.gala.map((v, k) => (k === i ? n : v)); j.aplicar(); };
-	const viste = (n: number) => { a.aspecto = n; j.aplicar(); };
+	/** Lo cerrado se puede probar aquí, pero no se lleva puesto. */
+	let falta = $state(0);
+	const tipoDe = (i: number): Tipo => (i < TIPOS.length ? 'pinta' : i === G.baile ? 'baile' : i === G.efecto ? 'efecto' : 'espray');
+	const pide = (t: Tipo, n: number) => { const q = nivelPara(t, n); return q > nivel ? q : 0; };
+	const pon = (i: number, n: number) => { const gala = j.ajustes.gala.map((v, k) => (k === i ? n : v)); falta = pide(tipoDe(i), n); if (falta) j.probar({ gala }); else { j.ajustes.gala = gala; j.aplicar(); } };
+	const viste = (n: number) => { falta = pide('gente', n); if (falta) j.probar({ aspecto: n }); else { j.ajustes.aspecto = n; j.aplicar(); } };
+	const va = (k: typeof j.armario) => { j.armario = k; j.prueba = null; falta = 0; };
 	const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 	const lista = $derived(j.armario === 'baile' ? BAILES : EFECTOS), cual = $derived(j.armario === 'baile' ? G.baile : G.efecto);
 	const muda = $derived(mudas(quien).indexOf(a.aspecto));
 </script>
 
+{#snippet cierre(q: number)}{#if q}<em aria-label="Se abre en el nivel {q}"><svg viewBox="0 0 9 10" width="9" height="10" aria-hidden="true"><path fill="currentColor" d="M2 0h5v1h1v3h1v6H0V4h1V1h1zm1 1v3h3V1z"/></svg>{q}</em>{/if}{/snippet}
+
 <section class="armario" aria-label="Armario">
 	<header>
-		<div class="hojas" role="tablist">{#each hojas as [k, n]}<button role="tab" aria-selected={j.armario === k} onclick={() => (j.armario = k)}>{n}</button>{/each}</div>
+		<div class="hojas" role="tablist">{#each hojas as [k, n]}<button role="tab" aria-selected={j.armario === k} onclick={() => va(k)}>{n}</button>{/each}</div>
 	</header>
 	<div class="dentro">
 		{#if j.armario === 'personaje'}
-			<div class="cuatro" role="radiogroup" aria-label="Personaje">{#each PERSONAJES as p, i}<button role="radio" aria-checked={quien === i} onclick={() => viste(mudas(i)[Math.max(0, muda)])}>{p.nombre}</button>{/each}</div>
+			<div class="cuatro" role="radiogroup" aria-label="Personaje">{#each PERSONAJES as p, i}<button role="radio" aria-checked={quien === i} onclick={() => viste(mudas(i)[pide('gente', mudas(i)[Math.max(0, muda)]) ? 0 : Math.max(0, muda)])}>{p.nombre}</button>{/each}</div>
 			<p><b>{PERSONAJES[quien].oficio}.</b> {PERSONAJES[quien].dice}</p>
-			<div class="tres" role="radiogroup" aria-label="Muda">{#each mudas(quien) as m, i (m)}<button role="radio" aria-checked={a.aspecto === m} aria-label="Muda {i + 1}" onclick={() => viste(m)}><span class="colores">{#each [0, 1, 2, 5] as q}<i style:background={hex(ASPECTOS[m].colores[q])}></i>{/each}</span></button>{/each}</div>
+			<div class="tres" role="radiogroup" aria-label="Muda">{#each mudas(quien) as m, i (m)}<button role="radio" aria-checked={a.aspecto === m} aria-label="Muda {i + 1}" onclick={() => viste(m)}><span class="colores">{#each [0, 1, 2, 5] as q}<i style:background={hex(ASPECTOS[m].colores[q])}></i>{/each}</span>{@render cierre(pide('gente', m))}</button>{/each}</div>
 		{:else if j.armario === 'armas'}
-			<div class="tiras" role="radiogroup" aria-label="Arma">{#each TIPOS as t}<button role="radio" aria-checked={j.verArma === t} aria-label={ARMAS[t].nombre} onclick={() => (j.verArma = t)}><Arma n={t} alto={16} /></button>{/each}</div>
-			<div class="pintas" role="radiogroup" aria-label="Pintura de {ARMAS[j.verArma].nombre}">{#each PINTAS as n, i}<button role="radio" aria-checked={puesta === i} onclick={() => pon(TIPOS.indexOf(j.verArma), i)}><Muestra dibujo={PINTADO[i].pinta} ancho={72} alto={30} desde={18} /><span>{n}</span></button>{/each}</div>
+			<div class="tiras" role="radiogroup" aria-label="Arma">{#each TIPOS as t}<button role="radio" aria-checked={j.verArma === t} aria-label={ARMAS[t].nombre} onclick={() => { j.verArma = t; j.prueba = null; falta = 0; }}><Arma n={t} alto={16} /></button>{/each}</div>
+			<div class="pintas" role="radiogroup" aria-label="Pintura de {ARMAS[j.verArma].nombre}">{#each PINTAS as n, i}<button role="radio" aria-checked={puesta === i} onclick={() => pon(TIPOS.indexOf(j.verArma), i)}><Muestra dibujo={PINTADO[i].pinta} ancho={72} alto={30} desde={18} /><span>{n}</span>{@render cierre(pide('pinta', i))}</button>{/each}</div>
 		{:else if j.armario === 'espray'}
-			<div class="cuatro" role="radiogroup" aria-label="Espray">{#each ESPRAIS as n, i}<button class="cromo" role="radio" aria-checked={a.gala[G.espray] === i} onclick={() => pon(G.espray, i)}><Muestra dibujo={() => espray(i)} ancho={32} alto={32} /><span>{n}</span></button>{/each}</div>
+			<div class="cuatro" role="radiogroup" aria-label="Espray">{#each ESPRAIS as n, i}<button class="cromo" role="radio" aria-checked={a.gala[G.espray] === i} onclick={() => pon(G.espray, i)}><Muestra dibujo={() => espray(i)} ancho={32} alto={32} /><span>{n}</span>{@render cierre(pide('espray', i))}</button>{/each}</div>
 			<p>En la partida, párate frente a una pared y {j.aparato === 'teclado' ? 'toca la X' : 'toca Pintar'}.</p>
 		{:else}
-			<div class="dos" role="radiogroup" aria-label={j.armario === 'baile' ? 'Baile' : 'Efecto al tumbar a alguien'}>{#each lista as n, k}<button role="radio" aria-checked={a.gala[cual] === k} onclick={() => pon(cual, k)}>{n}</button>{/each}</div>
+			<div class="dos" role="radiogroup" aria-label={j.armario === 'baile' ? 'Baile' : 'Efecto al tumbar a alguien'}>{#each lista as n, k}<button role="radio" aria-checked={a.gala[cual] === k} onclick={() => pon(cual, k)}>{n}{@render cierre(pide(tipoDe(cual), k))}</button>{/each}</div>
 			<p>{j.armario === 'baile' ? 'Sale al bailar y cuando celebras una baja.' : 'Sale cuando tumbas a alguien.'}</p>
 		{/if}
 	</div>
-	<footer><span>Nada de esto cambia la pelea.</span><button class="boton" onclick={() => (j.armario = '')}>Listo</button></footer>
+	<footer><span role="status">{falta ? `Se abre en el nivel ${falta}. Por ahora solo te lo pruebas.` : 'Nada de esto cambia la pelea.'}</span><button class="boton" onclick={() => va('')}>Listo</button></footer>
 </section>
 
 <style>
@@ -47,7 +55,8 @@
 	.hojas button { border: 0; border-bottom: 4px solid transparent; background: none; min-height: 44px; font-size: 16px; padding: 0; } .hojas button[aria-selected='true'] { color: var(--amarillo); border-color: var(--amarillo); }
 	.dentro { overflow-y: auto; touch-action: pan-y; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: start; }
 	.dentro [role='radiogroup'] { display: grid; gap: 7px; } .cuatro { grid-template-columns: repeat(4, minmax(0, 1fr)); } .tres { grid-template-columns: repeat(3, minmax(0, 1fr)); } .dos { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tiras { grid-template-columns: repeat(6, minmax(0, 1fr)); } .pintas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-	.dentro button { border: 3px solid var(--tinta); border-radius: 10px; background: #3a3148; min-height: 46px; padding: 4px; font-size: 16px; overflow: hidden; min-width: 0; }
+	em { position: absolute; top: 2px; right: 2px; display: flex; gap: 4px; align-items: center; font-style: normal; font-size: 14px; line-height: 1; background: #1a1622; color: var(--amarillo); border-radius: 6px; padding: 3px 6px; }
+	.dentro button { position: relative; border: 3px solid var(--tinta); border-radius: 10px; background: #3a3148; min-height: 46px; padding: 4px; font-size: 16px; overflow: hidden; min-width: 0; }
 	.dentro button[aria-checked='true'] { border-color: var(--amarillo); background: #57496b; }
 	.tiras button { display: grid; place-items: center; padding: 0; } .tiras button[aria-checked='true'] { background: var(--amarillo); color: var(--tinta); }
 	.pintas button, .cromo { padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); } .pintas span, .cromo span { padding: 3px 4px 5px; font-size: 15px; line-height: 1.1; } .cromo :global(canvas) { width: 64px; max-width: 86%; margin: 5px auto 0; } .cromo span { font-size: 13px; }

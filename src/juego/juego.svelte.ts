@@ -10,15 +10,17 @@ import { altoOjos, apertura, armaDe, avanzar, contraCuerpo, crearPartida, enemig
 import { giroCorto, hacia, mezclar, topar } from '../motor/mates';
 import { ADORNOS } from '../motor/adornos';
 import { Pintor, type Camara } from '../motor/pintor';
+import { Perfil } from './perfil.svelte';
 import { cargarAjustes, guardarAjustes, type Ajustes } from './ajustes';
 import { Ajuste, calidadInicial, ESCALAS, resolucion, TOPES } from './calidad';
 import { Controles, type Aparato } from './controles';
 import { BORDES, Escenario } from './escenario';
 import { despertar, dormir, oir, ponerVolumen, sonar, tamborera } from './sonido';
 import { FRASES } from '../red/cable';
-import { enchufar, servidor } from '../red/enchufe';
+import { cuentas, enchufar, servidor } from '../red/enchufe';
 import { Linea } from '../red/linea';
-import { dondePintar, ESPRAY, G, GENTE, TIPOS } from '../nucleo/galas';
+import { dondePintar, ESPRAY, G, GENTE, TIPOS, type Gala } from '../nucleo/galas';
+import { Cuaderno, vestible } from '../nucleo/progreso';
 import { Manada } from '../nucleo/manada';
 import { gente, noCompra, puestoCerca, VENTAS, type Venta } from '../nucleo/zombis';
 import luzCasco from '../arte/luz-casco.webp';
@@ -71,6 +73,9 @@ export class Juego {
 	callados = $state<number[]>([]);
 	reportados = $state<number[]>([]);
 	private linea: Linea | null = null;
+	readonly perfil: Perfil;
+	/** Anota lo que haces, salvo cuando lo anota el servidor en tu cuenta. */
+	private cuaderno: Cuaderno | null = null;
 
 	readonly controles: Controles;
 	private pintor!: Pintor;
@@ -101,6 +106,8 @@ export class Juego {
 	private gl!: WebGLRenderingContext;
 
 	constructor(private lienzo: HTMLCanvasElement) {
+		this.perfil = new Perfil(cuentas(), () => this.ajustes, (a) => { Object.assign(this.ajustes, a); this.abotonar(); this.aplicar(false); });
+		this.abotonar();
 		this.controles = new Controles(lienzo, () => this.ajustes, {
 			suelta: () => { if (this.pantalla === 'jugando') this.pausar(); },
 			pausa: () => (this.pantalla === 'jugando' ? this.pausar() : this.pantalla === 'pausa' ? this.seguir() : undefined),
@@ -180,11 +187,13 @@ export class Juego {
 		this.bots = [];
 		this.yo = meter(this.p, this.ajustes.nombre.trim() || 'Tú', false, this.ajustes.aspecto, this.ajustes.armas);
 		this.yo.gala = $state.snapshot(this.ajustes.gala);
+		this.cuaderno = new Cuaderno(this.p, this.yo.id);
 		for (let i = 0; i < (modo === 'zombis' ? this.ajustes.compas : 7); i++) this.meterBot(i + 1, this.ajustes.dificultad);
 		this.arrancar();
 	}
 	/** Pantalla limpia y manos a la obra: igual contra bots que en línea. */
 	private arrancar() {
+		this.perfil.ganancia = null;
 		const yo = this.yo!;
 		this.feed = []; this.golpes = []; this.numeros = []; this.heridas = []; this.cartel = null; this.origenes = [];
 		this.avisos = []; this.marcas = []; this.pistas = true;
@@ -210,10 +219,11 @@ export class Juego {
 		this.callados = []; this.reportados = []; this.dichos = [];
 		// El mouse se pide aquí porque el navegador solo lo presta justo después de un clic.
 		this.controles.atrapar();
-		const l: Linea = new Linea(enchufar(this.hayServidor), { nombre: this.ajustes.nombre.trim(), aspecto: this.ajustes.aspecto, gala: $state.snapshot(this.ajustes.gala), armas: $state.snapshot(this.ajustes.armas) as TipoArma[], modo: this.ajustes.modo, ...como }, (mapa) => this.caminosDe(mapa).mundo, {
+		const l: Linea = new Linea(enchufar(this.hayServidor), { nombre: this.ajustes.nombre.trim(), aspecto: this.ajustes.aspecto, gala: $state.snapshot(this.ajustes.gala), armas: $state.snapshot(this.ajustes.armas) as TipoArma[], modo: this.ajustes.modo, sesion: this.perfil.sesion, ...como }, (mapa) => this.caminosDe(mapa).mundo, {
 			empieza: () => {
 				if (this.linea !== l) return;
 				this.p = l.p; this.yo = l.yo; this.bots = [];
+				this.cuaderno = this.perfil.sesion || !l.yo ? null : new Cuaderno(l.p, l.yo.id);
 				this.ponerMapa(l.p.mundo.datos.id);
 				this.esc.limpiar(); this.esc.vitrina = null;
 				Object.assign(this.red!, { sala: l.sala, privada: l.privada });
@@ -229,13 +239,18 @@ export class Juego {
 			},
 			frase: (id, n) => { if (this.callados.includes(id) || !FRASES[n]) return; const j = l.gente.find((q) => q.id === id), k = this.k0++; if (!j) return; this.dichos = [...this.dichos.slice(-3), { k, de: id === l.yo?.id ? 'Tú' : j.nombre, que: FRASES[n] }]; setTimeout(() => (this.dichos = this.dichos.filter((d) => d.k !== k)), 5000); },
 			espray: (id, n, p) => { if (this.linea !== l || this.callados.includes(id)) return; this.esc.pegar(id, n, p); sonar('espray', 0.5, p); },
+			gano: (g, p) => this.perfil.gano(g, p),
 			gente: () => { if (this.linea === l && this.pantalla !== 'fin') this.p = l.p; },
 			corrige: (x, y, z) => { if (l.yo) { const v = this.esc.vista(l.yo); v.ax += x; v.ay += y; v.az += z; } }
 		});
 		this.linea = l;
 	}
+	/** Cierra el cuaderno y suma lo hecho, aunque te vayas a mitad de partida. */
+	private pagar() { const c = this.cuaderno; this.cuaderno = null; if (c && this.p) void this.perfil.partida(c.cierra(this.p)); }
+	/** Quita de encima lo que tu nivel todavía no abre. */
+	private abotonar() { const q = vestible(this.perfil?.nivel.nivel ?? 1, this.ajustes.aspecto, $state.snapshot(this.ajustes.gala)); this.ajustes.aspecto = q.aspecto; this.ajustes.gala = q.gala; }
 	/** Suelta la partida en línea, si hay. */
-	private colgar() { this.linea?.salir(); this.linea = null; this.red = null; this.verFrases = false; }
+	private colgar() { this.pagar(); if (this.linea && this.perfil.sesion) setTimeout(() => void this.perfil.refresca(), 1200); this.linea?.salir(); this.linea = null; this.red = null; this.verFrases = false; }
 	private pinto = -9999;
 	/** Deja tu espray en la pared de enfrente. En línea lo decide el servidor. */
 	pintar() {
@@ -249,9 +264,14 @@ export class Juego {
 	/** Qué se está mirando en el armario; vacío es el menú normal. */
 	armario = $state<'' | 'personaje' | 'armas' | 'baile' | 'efecto' | 'espray'>('');
 	verArma = $state<TipoArma>('metralleta');
+	/** Algo que todavía no has abierto y te estás probando en el armario: no se lleva a la partida. */
+	prueba = $state.raw<{ aspecto: number; gala: Gala } | null>(null);
+	probar(p: { aspecto?: number; gala?: Gala }) { this.prueba = { aspecto: this.ajustes.aspecto, gala: $state.snapshot(this.ajustes.gala), ...p }; this.muestraEfecto = 0; const v = this.esc.vitrina; if (v?.baile) v.baile = 0.01; }
 	private lucir() {
-		const v = this.esc.vitrina, a = this.ajustes, q = this.armario;
+		const v = this.esc.vitrina, a = this.prueba ?? this.ajustes, q = this.armario;
 		if (!v) return;
+		if (!q) this.prueba = null;
+		v.aspecto = a.aspecto; if (this.prueba) v.gala = this.prueba.gala; else if (v.gala[G.efecto] !== a.gala[G.efecto] || v.gala[G.baile] !== a.gala[G.baile]) v.gala = $state.snapshot(this.ajustes.gala);
 		v.giro = Math.PI + (q && this.lienzo.clientWidth > this.lienzo.clientHeight ? -0.34 : 0.3);
 		this.esc.muestra = q === 'armas' ? { arma: this.verArma, pinta: a.gala[TIPOS.indexOf(this.verArma)] } : q === 'espray' ? { espray: a.gala[G.espray] } : null;
 		if (q === 'baile') { if (v.baile <= 0) v.baile = 0.01; } else if (q) v.baile = 0;
@@ -265,9 +285,11 @@ export class Juego {
 	pausar() { if (this.pantalla !== 'jugando') return; this.pantalla = 'pausa'; this.controles.activo = false; this.controles.soltar(); this.controles.soltarTodo(); this.hacerTabla(); }
 	seguir() { this.pantalla = 'jugando'; this.controles.activo = true; this.controles.atrapar(); this.antes = 0; despertar(); }
 	salir() { this.colgar(); if (location.hash.startsWith('#sala=')) history.replaceState(null, '', location.pathname + location.search); this.pantalla = 'menu'; this.controles.activo = false; this.controles.soltar(); this.nuevaVitrina(); }
-	aplicar() {
+	aplicar(avisa = true) {
 		const a = this.ajustes;
 		guardarAjustes($state.snapshot(a));
+		if (avisa) this.perfil.avisa();
+		this.prueba = null;
 		ponerVolumen(a.volumen, a.musica);
 		if (!this.esc) return;
 		this.esc.borde = BORDES[a.enemigo];
@@ -334,6 +356,7 @@ export class Juego {
 			}
 			if (yo) c.usado();
 			this.esc.eventos(this.p, yo?.id ?? -1, this.cam);
+			this.cuaderno?.lee(this.p);
 			this.contar();
 			if (e) { e.arma = -1; e.recargar = false; e.bailar = false; e.lanzar = false; e.usar = false; }
 			if (this.p.fin && (this.pantalla === 'jugando' || this.pantalla === 'pausa')) { this.terminar(); break; }
@@ -493,6 +516,7 @@ export class Juego {
 	private hacerTabla() { this.filas = tabla(this.p).map((j) => ({ id: j.id, nombre: j === this.yo ? `${j.nombre}` : j.nombre, bajas: j.bajas, muertes: j.muertes, yo: j === this.yo, aspecto: j.aspecto, bot: j.bot, equipo: j.equipo })).sort((a, b) => (a.equipo === b.equipo ? 0 : a.equipo === this.yo?.equipo ? -1 : 1)); const y = this.yo?.equipo ?? 0; if (y >= 0) { const [a, b] = this.p.puntos; this.ganaron = Math.sign(y ? b - a : a - b); } }
 
 	private terminar() {
+		this.pagar();
 		const P = this.p.mundo.datos.lugares.podio[0], g0 = P.giro ?? 0, s0 = Math.sin(g0), k0 = Math.cos(g0);
 		this.hacerTabla();
 		this.pantalla = 'fin';

@@ -80,14 +80,21 @@ assert.ok(j.podio.length === 2 && j.podio.every((q: { zombi: number }) => !q.zom
 paso('zombis: sale el jefe, te tumban y la partida se acaba');
 
 j.salir(); await m.pasar(0.2);
+assert.ok(j.perfil.suelto.xp > 0, 'las partidas anteriores dejaron experiencia');
 m.boton('Armario'); await m.pasar(0.3);
+m.boton('Armas'); await m.pasar(0.1);
+[...m.win.document.querySelectorAll('.pintas button')].at(-1).click(); await m.pasar(0.2);
+assert.match(m.texto(), /Se abre en el nivel 31/);
+assert.equal(j.ajustes.gala[0], 0, 'lo cerrado se prueba pero no se lleva');
+m.boton('Quién');
+j.perfil.suelto = { ...j.perfil.suelto, xp: 60000 }; await m.pasar(0.1);
 assert.equal(j.armario, 'personaje');
 m.boton(PERSONAJES[3].nombre); await m.pasar(0.1);
 assert.equal(j.ajustes.aspecto % 4, 3);
 m.boton('Armas'); await m.pasar(0.2);
-m.boton('Jaguar'); await m.pasar(0.2);
+[...m.win.document.querySelectorAll('.pintas button')][3].click(); await m.pasar(0.2);
 assert.equal(j.ajustes.gala[0], 3);
-for (const [hoja, cosa, i, n] of [['Baile', 'La Licuadora', 6, 4], ['Efecto', 'Pixelazo', 7, 4], ['Espray', 'Rana dorada', 8, 1]] as const) { m.boton(hoja); await m.pasar(0.2); m.boton(cosa); await m.pasar(2); assert.equal(j.ajustes.gala[i], n); }
+for (const [hoja, cosa, i, n] of [['Baile', 'La Licuadora', 6, 4], ['Efecto', 'Pixelazo', 7, 4], ['Espray', 'Rana dorada', 8, 1]] as const) { m.boton(hoja); await m.pasar(0.2); [...m.win.document.querySelectorAll('.dentro button')].find((q: { textContent: string }) => q.textContent.includes(cosa))!.click(); await m.pasar(2); assert.equal(j.ajustes.gala[i], n); }
 m.boton('Listo'); await m.pasar(0.2);
 assert.equal(j.armario, '');
 j.ajustes.modo = 'equipos'; j.ajustes.mapa = 'patio'; j.jugar(); await m.pasar(0.5);

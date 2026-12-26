@@ -22,6 +22,7 @@ jobs:
         with: { name: dist, path: dist }
   navegador:
     needs: reglas
+    strategy: { fail-fast: false, matrix: { parte: [dedos, medidas, cuentas] } }
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -35,7 +36,7 @@ jobs:
         with: { name: dist, path: dist }
       - run: bunx playwright-core install --with-deps chromium
       - run: node pruebas/navegador/tactil.mjs
-        env: { FOTOS_EN_REGISTRO: 1 }
+        env: { FOTOS_EN_REGISTRO: 1, PARTE: "${{ matrix.parte }}" }
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: fotos, path: fotos, if-no-files-found: ignore }
+        with: { name: "fotos-${{ matrix.parte }}", path: fotos, if-no-files-found: ignore }

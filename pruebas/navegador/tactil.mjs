@@ -1,8 +1,10 @@
 // El juego en un Chrome de verdad con pantalla táctil: varios dedos a la vez, parado y acostado, solo y
 // metido en un marco (así lo abre la app de Claude). Se corre en GitHub Actions con `node pruebas/navegador/tactil.mjs`.
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
 import { chromium } from 'playwright-core';
 
 mkdirSync('fotos', { recursive: true });
@@ -11,6 +13,8 @@ const s = createServer((q, r) => { r.setHeader('content-type', 'text/html; chars
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const UA = 'Mozilla/5.0 (Linux; Android 14; SM-G990E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36';
 let malas = 0;
+/** En GitHub cada parte corre en su propia máquina; en local, todas seguidas. */
+const toca = (p) => !process.env.PARTE || process.env.PARTE === p;
 const prueba = (n, ok, d = '') => { console.log(ok ? '✓' : '✗', n, d); if (!ok) malas++; };
 
 /** Zombis: la horda, comprar en un puesto, quedar tumbado y el jefe. */
@@ -52,8 +56,11 @@ async function zombis(p, f, foto, w, tactil) {
 
 /** El armario: cada hoja se abre, cabe en la pantalla, no corta palabras y cambia lo que llevas. */
 async function armario(p, f, foto, w) {
-	await f.evaluate(() => { const j = window.pumzaka; if (j.pantalla !== 'menu') j.salir(); });
+	await f.evaluate(() => { const j = window.pumzaka; if (j.pantalla !== 'menu') j.salir(); j.perfil.suelto = { ...j.perfil.suelto, xp: 700 }; });
 	await p.waitForTimeout(300); await foto(`menu-${w}`);
+	await f.click('.ropa'); await f.click('.hojas button:text-is("Armas")'); await f.click('.pintas button:nth-child(5)'); await p.waitForTimeout(300); await foto(`cerrado-${w}`);
+	prueba('lo cerrado dice en qué nivel se abre', /Se abre en el nivel \d+/.test(await f.locator('.armario footer').innerText()));
+	await f.evaluate(() => { const j = window.pumzaka; j.armario = ''; j.perfil.suelto = { ...j.perfil.suelto, xp: 60000 }; }); await p.waitForTimeout(100);
 	const juntos = await f.evaluate(() => { const l = [...document.querySelectorAll('.quien button, .mando button:not([role=radio])')].map((q) => [q.textContent.trim(), q.getBoundingClientRect()]); return l.flatMap(([n, a], i) => l.slice(i + 1).filter(([, b]) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > -3 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > -3).map(([o]) => `${n} con ${o}`)); });
 	prueba('los botones del menú no se tocan', juntos.length === 0, juntos.join(', '));
 	await f.click('.ropa'); await p.waitForTimeout(500);
@@ -71,7 +78,7 @@ async function armario(p, f, foto, w) {
 	prueba('el armario se cierra', await f.locator('.armario').count() === 0);
 }
 
-for (const [nombre, w, h, ruta] of [['parado', 360, 780, '/'], ['acostado', 780, 360, '/'], ['en marco', 360, 780, '/marco'], ['dice que tiene mouse', 390, 844, '/']]) {
+for (const [nombre, w, h, ruta] of [['parado', 360, 780, '/'], ['acostado', 780, 360, '/'], ['en marco', 360, 780, '/marco'], ['dice que tiene mouse', 390, 844, '/']]) if (toca('dedos')) {
 	const c = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: UA }), p = await c.newPage(), errores = [];
 	if (nombre.startsWith('dice')) await p.addInitScript(() => { const m = window.matchMedia.bind(window); window.matchMedia = (q) => (q.includes('any-pointer: fine') ? { matches: true, addEventListener() {} } : m(q)); });
 	p.on('pageerror', (e) => errores.push(e.message));
@@ -171,7 +178,7 @@ for (const [nombre, w, h, ruta] of [['parado', 360, 780, '/'], ['acostado', 780,
 }
 
 // Las medidas más chicas, un celular alto y una computadora: que nada se monte encima de nada.
-for (const [w, h, tactil] of [[320, 568, true], [390, 844, true], [1280, 720, false]]) {
+for (const [w, h, tactil] of [[320, 568, true], [390, 844, true], [1280, 720, false]]) if (toca('medidas')) {
 	const c = await b.newContext(tactil ? { viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: UA } : { viewport: { width: w, height: h } }), p = await c.newPage(), errores = [];
 	p.on('pageerror', (e) => errores.push(e.message));
 	await p.goto('http://localhost:8123/#prueba');
@@ -182,6 +189,59 @@ for (const [w, h, tactil] of [[320, 568, true], [390, 844, true], [1280, 720, fa
 	await armario(p, p, foto, w);
 	prueba('sin errores', errores.length === 0, errores.slice(0, 3).join(' | '));
 	await c.close();
+}
+
+// Las cuentas, con el servidor de verdad y una llave como la del celular: invitado, cuenta, otro aparato, amigos y adiós.
+if (toca('cuentas')) {
+	console.log('\ncuentas');
+	const datos = `${tmpdir()}/pumzaka-${process.pid}.db`, casa = spawn('bun', ['servidor/index.ts'], { env: { ...process.env, PUERTO: '8124', CUENTAS: datos }, stdio: ['ignore', 'ignore', 'inherit'] });
+	for (let i = 0; i < 50; i++) { if (await fetch('http://localhost:8124/salud').then((r) => r.ok, () => false)) break; await new Promise((r) => setTimeout(r, 200)); }
+	const errores = [], abre = async (w, h, tactil) => {
+		const c = await b.newContext(tactil ? { viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: UA } : { viewport: { width: w, height: h } }), p = await c.newPage(), k = await c.newCDPSession(p);
+		await k.send('WebAuthn.enable');
+		await k.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+		p.on('pageerror', (e) => errores.push(e.message));
+		await p.goto('http://localhost:8124/#prueba'); await p.waitForFunction(() => window.pumzaka?.pantalla === 'menu');
+		const foto = async (n) => { if (process.env.FOTOS_EN_REGISTRO) console.log(`FOTO ${n}-${w} ${(await p.screenshot({ type: 'jpeg', quality: 45, scale: 'css' })).toString('base64')}`); };
+		const hoja = (n) => p.click(`.caja .hojas button:has-text("${n}")`), cuenta = () => p.waitForFunction(() => window.pumzaka.perfil.cuenta, null, { timeout: 8000 }).then(() => true, () => false);
+		const cabe = async (n) => { const l = await p.evaluate(() => [...document.querySelectorAll('.caja button, .caja p, .caja li, .caja .dentro, .caja footer span')].filter((q) => { const r = q.getBoundingClientRect(); return q.scrollWidth > q.clientWidth + 1 || r.left < -1 || r.right > innerWidth + 1; }).map((q) => q.textContent.trim().slice(0, 24))); prueba(`cabe ${n} a ${w}`, l.length === 0, l.join(', ')); };
+		return { p, foto, hoja, cuenta, cabe };
+	};
+	const a = await abre(320, 568, true);
+	await a.p.evaluate(() => { const j = window.pumzaka; j.ajustes.nombre = 'Yuyito'; j.perfil.suelto = { ...j.perfil.suelto, xp: 2345, partidas: 9, retos: [1, 0, 0], dia: j.perfil.progreso.dia }; });
+	await a.p.click('.tuyo'); await a.p.waitForTimeout(200); await a.foto('perfil-nivel'); await a.cabe('el nivel');
+	await a.hoja('Amigos'); await a.cabe('amigos sin cuenta'); await a.hoja('Cuenta'); await a.foto('perfil-sin-cuenta'); await a.cabe('crear cuenta');
+	await a.p.click('text=Crear cuenta');
+	prueba('se crea la cuenta con la llave del aparato', await a.cuenta(), await a.p.locator('.caja footer').innerText().catch(() => ''));
+	prueba('lo ganado sin cuenta pasó completo', await a.p.evaluate(() => { const q = window.pumzaka.perfil; return q.progreso.xp === 2345 && q.cuenta.nombre === 'Yuyito' && q.suelto.xp === 0; }));
+	await a.p.waitForTimeout(200); await a.foto('perfil-cuenta'); await a.cabe('la cuenta');
+	await a.p.click('text=Entrar en otro aparato'); await a.p.waitForSelector('output.codigo');
+	const codigo = await a.p.locator('output.codigo').innerText();
+	const c = await abre(1280, 720, false);
+	await c.p.click('.tuyo'); await c.hoja('Cuenta'); await c.p.fill('#otro', codigo); await c.p.click('form .si');
+	prueba('en la computadora está todo lo del celular', await c.cuenta() && await c.p.evaluate(() => window.pumzaka.perfil.progreso.xp === 2345 && window.pumzaka.ajustes.nombre === 'Yuyito'));
+	await c.p.click('text=Agregar la llave de este aparato'); await c.p.waitForFunction(() => window.pumzaka.perfil.cuenta.llaves === 2, null, { timeout: 8000 }).catch(() => {});
+	await c.p.click('button:text-is("Salir")'); await c.p.waitForFunction(() => !window.pumzaka.perfil.cuenta);
+	await c.p.click('text=Ya tengo cuenta');
+	prueba('se vuelve a entrar con la llave', await c.cuenta(), await c.p.locator('.caja footer').innerText().catch(() => ''));
+	await c.p.reload(); await c.p.waitForFunction(() => window.pumzaka?.pantalla === 'menu'); prueba('al recargar sigues adentro', await c.cuenta());
+	const d = await abre(390, 844, true);
+	await d.p.evaluate(() => { window.pumzaka.ajustes.nombre = 'Tamborito'; }); await d.p.click('.tuyo'); await d.hoja('Cuenta'); await d.p.click('text=Crear cuenta'); await d.cuenta();
+	const mio = await a.p.evaluate(() => window.pumzaka.perfil.cuenta.codigo);
+	await d.hoja('Amigos'); await d.p.fill('#amigo', mio); await d.p.click('form .si'); await d.p.waitForFunction(() => window.pumzaka.perfil.amigos?.pedidos.length === 1);
+	await a.hoja('Amigos'); await a.p.waitForSelector('text=Quiere ser tu amigo'); await a.foto('perfil-piden'); await a.cabe('amigos');
+	await a.p.click('text=Aceptar'); await a.p.waitForFunction(() => window.pumzaka.perfil.amigos.amigos.length === 1);
+	await d.p.click('.caja footer .boton'); await d.p.click('text=Con amigos'); await d.p.waitForFunction(() => window.pumzaka.pantalla === 'jugando', null, { timeout: 15000 });
+	await a.p.evaluate(() => window.pumzaka.perfil.verAmigos()); await a.p.waitForSelector('text=Jugando ahora'); await a.foto('perfil-amigos');
+	await a.p.click('.gente .si'); await a.p.waitForFunction(() => window.pumzaka.pantalla === 'jugando', null, { timeout: 15000 });
+	prueba('un amigo entra a la partida del otro', await a.p.evaluate(() => window.pumzaka.p.jugadores.filter((q) => !q.bot).length) === 2);
+	await a.p.evaluate(() => window.pumzaka.salir()); await a.p.waitForSelector('.tuyo'); await a.p.click('.tuyo'); await a.hoja('Cuenta');
+	await a.p.click('text=Borrar mi cuenta'); await a.p.waitForTimeout(150); await a.foto('perfil-borrar'); await a.cabe('borrar'); await a.p.click('text=Sí, borrar todo');
+	await a.p.waitForFunction(() => !window.pumzaka.perfil.cuenta, null, { timeout: 8000 });
+	await c.p.reload(); await c.p.waitForFunction(() => window.pumzaka?.pantalla === 'menu' && !window.pumzaka.perfil.buscando); prueba('al borrar la cuenta se va de todos los aparatos', await c.p.evaluate(() => !window.pumzaka.perfil.cuenta && window.pumzaka.perfil.nivel.nivel === 1));
+	await d.p.evaluate(() => window.pumzaka.perfil.verAmigos()); prueba('y desaparece de sus amigos', await d.p.evaluate(() => window.pumzaka.perfil.amigos.amigos.length === 0));
+	prueba('sin errores', errores.length === 0, errores.slice(0, 3).join(' | '));
+	casa.kill();
 }
 await b.close();
 s.close();
