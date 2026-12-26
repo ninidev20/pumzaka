@@ -81,7 +81,7 @@
 	@media (max-height: 430px) and (min-aspect-ratio: 1/1) {
 		main { grid-template: auto 1fr auto / minmax(0, 1.2fr) minmax(0, 1fr); }
 		.titulo { padding-top: 2px; } .titulo p, .cual { margin-top: 6px; font-size: 16px; }
-		.mando { grid-area: 3 / 1; gap: 8px; } .quien { grid-area: 3 / 2; margin: 0; align-self: end; }
+		.mando { grid-area: 3 / 1; gap: 8px; } .quien { grid-area: 3 / 2; margin: 0 0 0 10px; align-self: end; gap: 5px; } .quien .baila { padding: 0 11px; font-size: 14px; }
 		.jugar { min-height: 54px; font-size: 25px; }
 	}
 </style>

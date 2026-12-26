@@ -54,6 +54,8 @@ async function zombis(p, f, foto, w, tactil) {
 async function armario(p, f, foto, w) {
 	await f.evaluate(() => { const j = window.pumzaka; if (j.pantalla !== 'menu') j.salir(); });
 	await p.waitForTimeout(300); await foto(`menu-${w}`);
+	const juntos = await f.evaluate(() => { const l = [...document.querySelectorAll('.quien button, .mando button')].map((q) => [q.textContent.trim(), q.getBoundingClientRect()]); return l.flatMap(([n, a], i) => l.slice(i + 1).filter(([, b]) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > -3 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > -3).map(([o]) => `${n} con ${o}`)); });
+	prueba('los botones del menú no se tocan', juntos.length === 0, juntos.join(', '));
 	await f.click('.ropa'); await p.waitForTimeout(500);
 	const malos = [];
 	for (const [hoja, boton] of [['Quién', ''], ['Armas', 'Atardecer'], ['Baile', 'La Lancha'], ['Efecto', 'Pixelazo'], ['Espray', 'Rana dorada']]) {

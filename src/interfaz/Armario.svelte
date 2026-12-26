@@ -55,5 +55,6 @@
 	p { margin: 0; font-size: 16px; line-height: 1.3; }
 	footer { display: grid; grid-template-columns: minmax(0, 1fr) 120px; align-items: center; gap: 10px; } footer span { font-size: 15px; color: #d9cddd; } footer .boton { color: var(--tinta); font-size: 18px; padding: 12px 4px 10px; }
 	@media (min-aspect-ratio: 1/1) { .armario { top: 0; right: auto; height: auto; width: min(500px, 50%); border-top: 0; border-right: 4px solid var(--amarillo); padding-top: var(--arriba); } }
+	@media (max-aspect-ratio: 1/1) { .dentro .tiras { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 	@media (max-width: 380px) { .hojas button { font-size: 15px; } .dentro .cuatro button { font-size: 15px; } .cromo span { font-size: 12px; } }
 </style>

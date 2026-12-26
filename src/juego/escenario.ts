@@ -314,11 +314,11 @@ export class Escenario {
 	}
 	/** Flota delante de la cámara, a un lado del armario. */
 	private mostrar(f: Figura[], cam: Camara) {
-		const q = this.muestra!, asp = this.pintor.ancho / this.pintor.alto, lejos = 2.6, t = Math.tan(cam.fov / 2) * lejos, dx = asp > 1 ? t * asp * 0.48 : 0, dy = (asp > 1 ? -0.02 : t * 0.5) + Math.sin(this.t * 1.6) * 0.02;
+		const q = this.muestra!, asp = this.pintor.ancho / this.pintor.alto, lejos = q.espray !== undefined && asp < 1 ? 3.9 : 2.6, t = Math.tan(cam.fov / 2) * lejos, dx = asp > 1 ? t * asp * 0.48 : 0, dy = (asp > 1 ? -0.02 : t * 0.5) + Math.sin(this.t * 1.6) * 0.02;
 		const v = giroXYZ(cam.x, cam.y, cam.z, cam.alza, cam.giro, 0), p = [0, 1, 2].map((i) => v[i] * dx + v[4 + i] * dy - v[8 + i] * lejos + v[12 + i]);
 		if (q.espray !== undefined) { this.pegados.set(-1, { n: q.espray, t: 1, x: p[0], y: p[1], z: p[2], nx: v[8], ny: v[9], nz: v[10], gira: Math.sin(this.t) * 0.06 }); return; }
 		if (!q.arma) return;
-		const ves = this.vestir(q.arma, q.pinta ?? 0), g = 1.57 + Math.sin(this.t * 0.7) * 0.8, ancho = asp > 1 ? t * asp * 0.95 : t * asp * 1.6, [largo, centro] = ({ metralleta: [0.87, 0.13], sniper: [1.34, 0.31], bazuca: [1.18, 0.03], rifle: [1.13, 0.24], escopeta: [1.1, 0.19], pistola: [0.5, 0.11] } as Record<TipoArma, number[]>)[q.arma], a = Math.min(ancho / largo, 2.6);
+		const ves = this.vestir(q.arma, q.pinta ?? 0), g = 1.57 + Math.sin(this.t * 0.7) * 0.8, ancho = asp > 1 ? t * asp * 0.8 : t * asp * 1.6, [largo, centro] = ({ metralleta: [0.87, 0.13], sniper: [1.34, 0.31], bazuca: [1.18, 0.03], rifle: [1.13, 0.24], escopeta: [1.1, 0.19], pistola: [0.5, 0.11] } as Record<TipoArma, number[]>)[q.arma], a = Math.min(ancho / largo, 2.6);
 		const h = por(por(giroXYZ(p[0], p[1], p[2], cam.alza, cam.giro, 0), giroXYZ(0, 0, 0, 0.1, g, 0)), giroXYZ(0, -0.04 * a, centro * a, 0, 0, 0)), c = new Float32Array(16), luz = { sol: 0.75, cielo: 1, borde: [0.42, 0.36, 0.28] as [number, number, number] };
 		for (let i = 0; i < 12; i++) h[i] *= a;
 		this.enCargador(h, c, q.arma);
