@@ -13,7 +13,7 @@
 </div>
 
 <style>
-	.estreno { position: fixed; left: 0; right: 0; top: 17%; display: grid; justify-items: center; gap: 12px; padding: 0 18px; pointer-events: none; text-align: center; }
+	.estreno { position: fixed; left: 0; right: 0; top: max(17%, 112px); display: grid; justify-items: center; gap: 12px; padding: 0 18px; pointer-events: none; text-align: center; }
 	p { margin: 4px 0 0; font: 400 clamp(20px, 6vw, 34px)/1 var(--letrero); color: var(--crema); -webkit-text-stroke: 8px var(--tinta); paint-order: stroke fill; }
 	span { font-size: 19px; line-height: 1.35; font-weight: 700; background: #1a1622c4; border-radius: 10px; padding: 7px 14px 8px; max-width: 34ch; }
 	@media (max-height: 430px) { .estreno { top: 7%; gap: 7px; } span { max-width: none; font-size: 16px; } }
