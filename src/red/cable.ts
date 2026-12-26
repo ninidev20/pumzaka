@@ -1,5 +1,6 @@
 // Lo que viaja entre el navegador y el servidor. Lo que pasa muchas veces por segundo va en binario;
 // lo que pasa de vez en cuando (entrar, avisos, frases) va en JSON.
+import type { ColaDe, Rango } from '../nucleo/ligas';
 import { ARMAS, CUERPO, type TipoArma } from '../nucleo/datos';
 import { PIEZAS, tipoDe, type Carro } from '../nucleo/carros';
 import type { Cosa } from '../nucleo/objetivos';
@@ -288,24 +289,28 @@ export function leerFoto(r: Lee, carroDe: (id: number) => Carro | undefined = ()
 	return { t, queda, fin: !!(b & 1), ack, propio, rueda, ajenos, puntos, cosas, carros, zonas, ultimo, eventos };
 }
 
+/** Lo que te cambió una partida de liga. */
+export interface Cambio { antes: Rango; ahora: Rango; /** No contó para ti. */ anulada?: boolean; /** Minutos sin poder buscar, si te fuiste. */ castigo?: number }
 // ── Avisos en JSON ────────────────────────────────────────────────────────────────────────────────
 export interface Quien { id: number; nombre: string; bot: boolean; aspecto: number; gala?: Gala; equipo: number; zombi?: boolean }
 export type DelNavegador =
-	| { que: 'hola'; v: number; nombre: string; aspecto: number; gala?: Gala; armas?: TipoArma[]; modo?: Modo; sala?: string; crear?: boolean; ficha?: string; /** Sesión de tu cuenta, si tienes. */ sesion?: string }
+	| { que: 'hola'; v: number; nombre: string; aspecto: number; gala?: Gala; armas?: TipoArma[]; modo?: Modo; sala?: string; crear?: boolean; ficha?: string; /** Sesión de tu cuenta, si tienes. */ sesion?: string; /** Busca partida de liga en esta cola. */ liga?: ColaDe }
 	| { que: 'frase'; n: number }
 	| { que: 'espray' }
 	| { que: 'nace'; n: number }
 	| { que: 'reporta'; id: number; motivo: number }
 	| { que: 'chao' };
 export type DelServidor =
-	| { que: 'entra'; id: number; ficha: string; sala: string; privada: boolean; mapa: string; modo: Modo; semilla: number; t: number; gente: Quien[] }
+	| { que: 'entra'; id: number; ficha: string; sala: string; privada: boolean; mapa: string; modo: Modo; liga?: ColaDe; semilla: number; t: number; gente: Quien[] }
+	| { que: 'fila'; /** Cuántos hay esperando contigo, y hace cuántos segundos. */ hay: number; van: number }
+	| { que: 'rango'; c: Cambio }
 	| { que: 'gente'; gente: Quien[] }
 	| { que: 'lugares'; /** De qué lugar quedó cada quien. */ l: [number, number][] } | { que: 'otra'; en: number }
 	| { que: 'frase'; id: number; n: number }
 	| { que: 'espray'; id: number; n: number; p: Pegado }
 	| { que: 'gano'; g: Ganancia; p: Progreso }
 	| { que: 'gracias' }
-	| { que: 'no'; por: 'version' | 'llena' | 'no-existe' | 'lleno' | 'mal' | 'quieto' };
+	| { que: 'no'; por: 'version' | 'llena' | 'no-existe' | 'lleno' | 'mal' | 'quieto' | 'cuenta' | 'castigo' | 'anulada' | 'acabo'; /** Minutos que faltan del castigo. */ minutos?: number };
 
 /** Frases que se pueden decir en línea. No hay texto libre: así nadie insulta ni manda enlaces. */
 export const FRASES = ['¡Hola!', '¡Buena esa!', 'Gracias', '¡Ayala vida!', '¡Qué xopá!', 'Uy, por poco', 'Buen juego', '¡Otra, otra!'];

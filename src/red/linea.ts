@@ -7,10 +7,11 @@ import { artillero, carroDe, sentar } from '../nucleo/carros';
 import type { Mundo } from '../nucleo/mapa';
 import { MODOS, type Modo } from '../nucleo/reglas';
 import { actuar, crearPartida, empujar, jugadorNuevo, QUIETO, volar, type Entrada, type Evento, type Jugador, type Partida } from '../nucleo/partida';
+import type { ColaDe } from '../nucleo/ligas';
 import type { Ganancia, Progreso } from '../nucleo/progreso';
 import { gala, type Gala, type Pegado } from '../nucleo/galas';
 import { ZOMBIS } from '../nucleo/zombis';
-import { CADA, cadaDe, Escribe, escribirEntradas, Lee, leerFoto, redondear, resta16, TIPO, VERSION, type Ajeno, type DelNavegador, type DelServidor, type Foto, type Orden, type Quien } from './cable';
+import { CADA, cadaDe, Escribe, escribirEntradas, Lee, leerFoto, redondear, resta16, TIPO, VERSION, type Ajeno, type Cambio, type DelNavegador, type DelServidor, type Foto, type Orden, type Quien } from './cable';
 
 export interface Enchufe { enviar(d: string | Uint8Array<ArrayBuffer>): void; cerrar(): void }
 export interface Oidos { abre(): void; llega(d: string | ArrayBuffer | Uint8Array): void; cierra(): void }
@@ -19,10 +20,14 @@ export interface Avisos {
 	/** Empezó una partida (la primera o la siguiente). */
 	empieza(): void;
 	termina(): void;
-	estado(e: Linea['estado'], por?: string): void;
+	estado(e: Linea['estado'], por?: string, minutos?: number): void;
 	frase(id: number, n: number): void;
 	espray?(id: number, n: number, p: Pegado): void;
 	gente(): void;
+	/** Sigues en la fila de las ligas. */
+	fila?(hay: number, van: number): void;
+	/** Cómo quedaste en tu liga. */
+	rango?(c: Cambio): void;
 	/** El servidor sumó esta partida a tu cuenta. */
 	gano?(g: Ganancia, p: Progreso): void;
 	/** Tu cuerpo se corrigió: hay que mover igual lo que se dibuja entre tics. */
@@ -33,11 +38,13 @@ const YA = new Set<Evento['tipo']>(['disparo', 'cohete', 'salto', 'barrida', 'tr
 const INTENTOS = 6;
 
 export class Linea {
-	estado: 'conectando' | 'jugando' | 'fin' | 'volviendo' | 'cerrada' = 'conectando';
+	estado: 'conectando' | 'buscando' | 'jugando' | 'fin' | 'volviendo' | 'cerrada' = 'conectando';
 	p!: Partida;
 	yo: Jugador | null = null;
 	sala = '';
 	privada = false;
+	/** Partida de liga: no hay bots, no hay otra después, e irse cuesta. */
+	liga: ColaDe | null = null;
 	gente: Quien[] = [];
 	/** Ida y vuelta, en milisegundos. */
 	ping = 0;
@@ -66,7 +73,7 @@ export class Linea {
 	private w = new Escribe(600);
 	private intento = 0;
 
-	constructor(private conectar: Conectar, private saludo: { nombre: string; aspecto: number; gala?: Gala; armas?: TipoArma[]; modo?: Modo; sala?: string; crear?: boolean; sesion?: string }, private mundoDe: (mapa: string) => Mundo, private avisos: Avisos, private luego: (f: () => void, ms: number) => void = (f, ms) => void setTimeout(f, ms)) {
+	constructor(private conectar: Conectar, private saludo: { nombre: string; aspecto: number; gala?: Gala; armas?: TipoArma[]; modo?: Modo; sala?: string; crear?: boolean; sesion?: string; liga?: ColaDe }, private mundoDe: (mapa: string) => Mundo, private avisos: Avisos, private luego: (f: () => void, ms: number) => void = (f, ms) => void setTimeout(f, ms)) {
 		this.marcar();
 	}
 	private marcar() {
@@ -83,7 +90,7 @@ export class Linea {
 		this.poner('volviendo');
 		this.luego(() => { if (this.estado === 'volviendo') this.marcar(); }, Math.min(4000, 300 * 2 ** this.intento++));
 	}
-	private cerrarse(por: string) { this.estado = 'cerrada'; const e = this.enchufe; this.enchufe = null; e?.cerrar(); this.avisos.estado('cerrada', por); }
+	private cerrarse(por: string, minutos?: number) { this.estado = 'cerrada'; const e = this.enchufe; this.enchufe = null; e?.cerrar(); this.avisos.estado('cerrada', por, minutos); }
 	private poner(e: Linea['estado']) { if (this.estado !== e) { this.estado = e; this.avisos.estado(e); } }
 	private decir(m: DelNavegador) { this.enchufe?.enviar(JSON.stringify(m)); }
 	frase(n: number) { this.decir({ que: 'frase', n }); }
@@ -111,13 +118,16 @@ export class Linea {
 			case 'frase': this.avisos.frase(m.id, m.n); break;
 			case 'espray': this.avisos.espray?.(m.id, m.n, m.p); break;
 			case 'gano': this.avisos.gano?.(m.g, m.p); break;
-			case 'no': this.cerrarse(m.por); break;
+			case 'fila': this.poner('buscando'); this.avisos.fila?.(m.hay, m.van); break;
+			case 'rango': this.poner('fin'); this.avisos.rango?.(m.c); break;
+			case 'no': this.cerrarse(m.por, m.minutos); break;
 		}
 	}
 
 	private entrar(m: Extract<DelServidor, { que: 'entra' }>) {
 		this.ficha = m.ficha;
 		this.sala = m.sala;
+		this.liga = m.liga ?? null;
 		this.saludo = { ...this.saludo, sala: m.sala, crear: false };
 		this.privada = m.privada;
 		this.intento = 0;

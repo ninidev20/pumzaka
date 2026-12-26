@@ -11,7 +11,7 @@ const PUERTO = Number(process.env.PUERTO ?? 8787), POR_IP = Number(process.env.P
 /** Solo si hay un proxy propio delante, para saber de qué dirección viene cada quien. */
 const DETRAS = process.env.DETRAS_DE_PROXY === '1';
 /** Archivo donde viven las cuentas. Sin él se juega sin cuentas. */
-const cuentas = process.env.CUENTAS ? new Cuentas(process.env.CUENTAS) : null, api = cuentas && new Api(cuentas, PERMITE);
+const cuentas = process.env.CUENTAS ? new Cuentas(process.env.CUENTAS, undefined, Date.parse(process.env.TEMPORADA_DESDE ?? '') || 0) : null, api = cuentas && new Api(cuentas, PERMITE);
 const casa = new Casa({ salas: Number(process.env.SALAS ?? 40) }, undefined, (que, d) => {
 	const l = JSON.stringify({ que, cuando: new Date().toISOString(), ...d });
 	if (REPORTES) void appendFile(REPORTES, l + '\n').catch((e) => console.error('No se guardó el reporte', e)); else console.log(l);

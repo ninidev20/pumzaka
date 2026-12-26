@@ -8,10 +8,12 @@ import { mochila, NOMBRES, TICS, type TipoArma } from '../src/nucleo/datos';
 import { MODOS, type Modo } from '../src/nucleo/reglas';
 import { avanzar, crearPartida, meter, type Entrada, type Evento, type Jugador, type Partida } from '../src/nucleo/partida';
 import { dondePintar, ESPRAY, esGente, G, gala, type Gala } from '../src/nucleo/galas';
-import { cadaDe, Escribe, escribirComun, escribirFoto, FRASES, resta16, type DelServidor, type Orden, type Quien } from '../src/red/cable';
+import { cadaDe, Escribe, escribirComun, escribirFoto, FRASES, resta16, type Cambio, type DelServidor, type Orden, type Quien } from '../src/red/cable';
 import { Cuaderno, type Ganancia, type Progreso, type Resumen } from '../src/nucleo/progreso';
 import { Manada } from '../src/nucleo/manada';
+import { SIN_UNO, TEMPRANO, type ColaDe } from '../src/nucleo/ligas';
 import { apodo } from './filtro';
+import { senales, Vigia, type Informe } from './vigia';
 
 export type Mandar = (d: string | Uint8Array<ArrayBuffer>) => void;
 export interface Persona {
@@ -30,11 +32,17 @@ export interface Persona {
 	/** Su cuenta, o vacío si juega sin ella. */
 	cuenta: string; cuaderno: Cuaderno | null;
 }
+/** Cómo terminó una partida de liga, para sumarla. */
+export interface Acta { cola: ColaDe; modo: Modo; sala: string; /** Quién se fue temprano y la partida no cuenta para los demás. */ anulada: boolean; /** 0, 1, o -1 si empataron. */ gana: number; gente: { cuenta: string; equipo: number; seFue: boolean; peso: number; informe: Informe | null; senales: string[] }[] }
+/** Suma el acta y devuelve qué le cambió a cada cuenta. */
+export type Sentar = (a: Acta) => Map<string, Cambio>;
 export type Premiar = (cuenta: string, r: Resumen) => { g: Ganancia; p: Progreso } | null;
 /** Tope de espera que se le perdona a la red al disparar: un tercio de segundo. */
 const ATRAS = 20;
 /** Lo que se le guarda el puesto a quien se le cae la red. */
 export const GUARDA = 20 * TICS;
+/** En las ligas se espera más: irse cuesta. */
+const GUARDA_LIGA = 60 * TICS;
 const QUIETO_MAX = 90 * TICS;
 const DESCANSO = 10 * TICS;
 /** Hasta cuándo se acepta gente en una partida de Último en pie. */
@@ -61,7 +69,7 @@ export class Sala {
 	sola = 0;
 	jugadas = 0;
 
-	constructor(readonly codigo: string, readonly privada: boolean, readonly modo: Modo, public mapa: string, private caminosDe: (mapa: string) => Caminos, private mapas: string[], semilla: number, private anota: (que: string, datos: object) => void = () => {}, private premiar: Premiar = () => null) {
+	constructor(readonly codigo: string, readonly privada: boolean, readonly modo: Modo, public mapa: string, private caminosDe: (mapa: string) => Caminos, private mapas: string[], semilla: number, private anota: (que: string, datos: object) => void = () => {}, private premiar: Premiar = () => null, readonly liga: ColaDe | null = null, private suma: Sentar = () => new Map()) {
 		this.siguiente = semilla;
 		this.caminos = caminosDe(mapa);
 		this.nueva();
@@ -70,7 +78,7 @@ export class Sala {
 	/** Cuánta gente cabe: ocho, o cuatro contra los zombis. */
 	get plazas() { return MODOS[this.modo].plazas; }
 	/** En Último en pie se entra mientras la gente viene cayendo; después hay que esperar otra. */
-	get cabe() { return this.personas.size < this.plazas && !(this.p.ultimo && !this.p.fin && this.p.t > ENTRADA); }
+	get cabe() { return !this.liga && this.personas.size < this.plazas && !(this.p.ultimo && !this.p.fin && this.p.t > ENTRADA); }
 
 	private nueva() {
 		if (this.jugadas) { this.mapa = this.mapas[(this.mapas.indexOf(this.mapa) + 1) % this.mapas.length]; this.caminos = this.caminosDe(this.mapa); }
@@ -82,8 +90,8 @@ export class Sala {
 		this.rellenar();
 		for (const q of this.personas.values()) this.saludar(q);
 	}
-	private sentar(q: Persona) {
-		const j = meter(this.p, q.nombre, false, q.aspecto, q.armas, this.p.reglas.equipos ? this.lado() : undefined);
+	private sentar(q: Persona, equipo?: number) {
+		const j = meter(this.p, q.nombre, false, q.aspecto, q.armas, this.p.reglas.equipos ? (equipo ?? this.lado()) : undefined);
 		j.gala = q.gala;
 		Object.assign(q, { id: j.id, equipo: j.equipo, pinto: 0, cola: [], credito: 0, llenando: true, hambre: 0, ack: 0, quieto: 0 });
 		q.reportes.clear();
@@ -94,7 +102,7 @@ export class Sala {
 	private lado() { const n = (e: number) => this.p.jugadores.filter((j) => !j.bot && j.equipo === e).length; return n(0) <= n(1) ? 0 : 1; }
 	/** Los bots ocupan los puestos libres y se levantan cuando llega gente. */
 	private rellenar() {
-		if (this.p.horda || (this.p.ultimo && this.p.t > ENTRADA)) return;
+		if (this.liga || this.p.horda || (this.p.ultimo && this.p.t > ENTRADA)) return;
 		while (this.p.jugadores.length < this.plazas) {
 			const z = this.p.azar, usados = this.p.jugadores.map((j) => j.nombre), libres = NOMBRES.filter((n) => !usados.includes(n)), asp = [0, 1, 2, 3, 4, 5, 6, 7].filter((a) => !this.p.jugadores.some((j) => j.aspecto === a));
 			const j = meter(this.p, z.de(libres.length ? libres : NOMBRES), true, asp.length ? z.de(asp) : z.entero(8), armasDeBot(z));
@@ -115,17 +123,17 @@ export class Sala {
 	private quitar(id: number) { this.p.jugadores = this.p.jugadores.filter((j) => j.id !== id); this.bots = this.bots.filter((b) => b.id !== id); }
 	private lista(): Quien[] { return this.p.jugadores.map((j) => ({ id: j.id, nombre: j.nombre, bot: j.bot, aspecto: j.aspecto, equipo: j.equipo, ...(j.zombi ? { zombi: true } : { gala: j.gala }) })); }
 	private saludar(q: Persona) {
-		this.json(q, { que: 'entra', id: q.id, ficha: q.ficha, sala: this.codigo, privada: this.privada, mapa: this.mapa, modo: this.modo, semilla: this.p.semilla, t: this.p.t, gente: this.lista() });
-		if (this.p.fin) this.json(q, { que: 'otra', en: Math.ceil((DESCANSO - this.descansa) / TICS) });
+		this.json(q, { que: 'entra', id: q.id, ficha: q.ficha, sala: this.codigo, privada: this.privada, mapa: this.mapa, modo: this.modo, ...(this.liga ? { liga: this.liga } : {}), semilla: this.p.semilla, t: this.p.t, gente: this.lista() });
+		if (this.p.fin && !this.liga) this.json(q, { que: 'otra', en: Math.ceil((DESCANSO - this.descansa) / TICS) });
 	}
 	private json(q: Persona, m: DelServidor) { q.mandar?.(JSON.stringify(m)); }
 	private aTodos(m: DelServidor, menos?: Persona) { const s = JSON.stringify(m); for (const q of this.personas.values()) if (q !== menos) q.mandar?.(s); }
 
-	entrar(ficha: string, nombre: unknown, aspecto: unknown, armas: unknown, mandar: Mandar, ropa?: unknown, cuenta = ''): Persona {
+	entrar(ficha: string, nombre: unknown, aspecto: unknown, armas: unknown, mandar: Mandar, ropa?: unknown, cuenta = '', equipo?: number): Persona {
 		const n = apodo(nombre, this.p.jugadores.filter((j) => !j.bot).map((j) => j.nombre)), a = esGente(aspecto) ? aspecto : 0;
 		const q: Persona = { ficha, nombre: n, aspecto: a, gala: gala(ropa), pinto: 0, armas: mochila(armas), mandar, id: 0, equipo: -1, cola: [], credito: 0, llenando: true, hambre: 0, ack: 0, caido: -1, frases: 0, reportes: new Set(), quieto: 0, ultima: '', cuenta, cuaderno: null };
 		this.personas.set(ficha, q);
-		this.sentar(q);
+		this.sentar(q, equipo);
 		this.rellenar();
 		this.sola = 0;
 		this.saludar(q);
@@ -137,6 +145,7 @@ export class Sala {
 	volver(q: Persona, mandar: Mandar) { q.mandar = mandar; q.caido = -1; Object.assign(q, { cola: [], credito: 0, llenando: true, hambre: 0, ack: 0, quieto: 0 }); this.saludar(q); }
 	salir(q: Persona) {
 		if (!this.personas.delete(q.ficha)) return;
+		if (this.liga && !this.p.fin && !this.cerrada) this.abandono(q);
 		this.pagar(q);
 		this.quitar(q.id);
 		this.rellenar();
@@ -198,8 +207,33 @@ export class Sala {
 		return l;
 	}
 
+	// ── Ligas ─────────────────────────────────────────────────────────────────────────────────────
+	private vigia = new Vigia();
+	private idos: { cuenta: string; equipo: number; t: number; informe: Informe | null }[] = [];
+	/** La partida de liga ya se sumó: no se suma dos veces. */
+	cerrada = false;
+	private abandono(q: Persona) {
+		this.idos.push({ cuenta: q.cuenta, equipo: q.equipo, t: this.p.t, informe: this.vigia.informe(q.id) });
+		if (this.p.t < TEMPRANO * TICS) this.levantar(true);
+	}
+	/** Suma la partida de liga y le dice a cada quien cómo quedó. */
+	private levantar(anulada = false) {
+		if (!this.liga || this.cerrada) return;
+		this.cerrada = true;
+		const [a, b] = this.p.puntos, gana = a === b ? -1 : a > b ? 0 : 1, falta = [0, 1].map((e) => this.idos.some((q) => q.equipo === e));
+		const gente = [...this.personas.values()].map((q) => ({ cuenta: q.cuenta, equipo: q.equipo, seFue: false, peso: falta[q.equipo] && gana !== q.equipo ? SIN_UNO : 1, informe: this.vigia.informe(q.id) })), idos = this.idos.map((q) => ({ cuenta: q.cuenta, equipo: q.equipo, seFue: true, peso: 1, informe: q.informe }));
+		const r = this.suma({ cola: this.liga, modo: this.modo, sala: this.codigo, anulada, gana, gente: [...gente, ...idos].map((q) => ({ ...q, senales: q.informe ? senales(q.informe) : [] })) });
+		for (const q of this.personas.values()) { const c = r.get(q.cuenta); if (c) this.json(q, { que: 'rango', c }); if (anulada) this.json(q, { que: 'no', por: 'anulada' }); }
+	}
+
 	tic() {
 		const p = this.p;
+		if (this.liga && this.cerrada) {
+			// Una sola partida: se mira el final un rato y la sala se cierra.
+			if (++this.descansa === 45 * TICS) for (const q of this.personas.values()) this.json(q, { que: 'no', por: 'acabo' });
+			for (const q of this.personas.values()) q.cola = [];
+			return;
+		}
 		if (p.fin) {
 			if (++this.descansa >= DESCANSO) this.nueva();
 			else if (this.descansa % 60 === 0) this.aTodos({ que: 'otra', en: Math.ceil((DESCANSO - this.descansa) / TICS) });
@@ -211,7 +245,7 @@ export class Sala {
 		if (p.horda) this.manada.decidir(p, this.caminos, m);
 		for (const q of this.personas.values()) {
 			if (q.frases > 0) q.frases--;
-			if (!q.mandar) { if (++q.caido > GUARDA) { this.salir(q); continue; } }
+			if (!q.mandar) { if (++q.caido > (this.liga ? GUARDA_LIGA : GUARDA)) { this.salir(q); continue; } }
 			const l = this.tomar(q);
 			// Quien ya quedó fuera de un Último en pie puede mirar sin que lo saquen por quieto.
 			if (q.mandar && !(p.ultimo && p.jugadores.some((j) => j.id === q.id && j.lugar))) {
@@ -221,7 +255,10 @@ export class Sala {
 			// A quien se le cayó la red, su cuerpo se queda parado y sigue contando el tiempo.
 			if (q.mandar) m.set(q.id, l);
 		}
+		// Si un equipo entero se fue, gana el otro sin esperar el reloj.
+		if (this.liga) { if (this.cerrada) return; for (const e of [0, 1]) if (![...this.personas.values()].some((q) => q.equipo === e)) { p.puntos[1 - e] = Math.max(p.puntos[1 - e], p.puntos[e] + 1); p.queda = 0; } }
 		avanzar(p, m);
+		if (this.liga) for (const q of this.personas.values()) { const j = p.jugadores.find((o) => o.id === q.id), l = m.get(q.id); if (j) this.vigia.mira(p, j, Array.isArray(l) ? l[l.length - 1] : l); }
 		const h = new Map<number, Huella>();
 		for (const j of p.jugadores) if (j.vivo) h.set(j.id, { x: j.x, y: j.y, z: j.z, alto: j.alto });
 		this.huellas[p.t % 32] = h;
@@ -230,7 +267,7 @@ export class Sala {
 		for (const q of this.personas.values()) q.cuaderno?.lee(p);
 		if (p.fin && p.ultimo) this.aTodos({ que: 'lugares', l: p.jugadores.map((j) => [j.id, j.lugar]) });
 		if (p.t % cadaDe(this.plazas) === 0 || p.fin) this.repartir();
-		if (p.fin) { this.aTodos({ que: 'otra', en: DESCANSO / TICS }); for (const q of this.personas.values()) this.pagar(q); }
+		if (p.fin) { if (this.liga) this.levantar(); else this.aTodos({ que: 'otra', en: DESCANSO / TICS }); for (const q of this.personas.values()) this.pagar(q); }
 	}
 	/** Lo que hizo va a su cuenta, una sola vez por partida. */
 	private pagar(q: Persona) {

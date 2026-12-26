@@ -5,10 +5,12 @@ import { Mundo } from '../src/nucleo/mapa';
 import { MAPAS, mapasDe } from '../src/nucleo/mapas';
 import { Lee, leerEntradas, TIPO, VERSION, type DelNavegador, type DelServidor } from '../src/red/cable';
 import { esModo, type Modo } from '../src/nucleo/reglas';
-import { Sala, type Mandar, type Persona, type Premiar } from './sala';
+import { esCola, MODOS_LIGA, type ColaDe, type Marca } from '../src/nucleo/ligas';
+import { Fila } from './cola';
+import { Sala, type Mandar, type Persona, type Premiar, type Sentar } from './sala';
 
 /** Lo que la casa necesita de las cuentas. Sin ellas se juega igual. */
-export interface Registro { deSesion(s: unknown): string; ropa(id: string, aspecto: unknown, gala: unknown): { nombre: string; aspecto: number; gala: number[] }; premiar: Premiar }
+export interface Registro { /** En qué anda alguien en las ligas: su marca y los minutos de castigo que le faltan. */ paraLiga?(id: string, cola: ColaDe): { marca: Marca; castigo: number }; sumarLiga?: Sentar; armas?(id: string): unknown; deSesion(s: unknown): string; ropa(id: string, aspecto: unknown, gala: unknown): { nombre: string; aspecto: number; gala: number[] }; premiar: Premiar }
 
 const LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export interface Topes { salas: number }
@@ -20,7 +22,9 @@ export class Visita {
 	/** Mensajes que puede mandar: se gastan al hablar y vuelven con el tiempo. */
 	aire = 120;
 	constructor(private casa: Casa, readonly mandar: Mandar, readonly cerrar: () => void) {}
-	private no(por: Extract<DelServidor, { que: 'no' }>['por']) { this.mandar(JSON.stringify({ que: 'no', por } satisfies DelServidor)); this.cerrar(); }
+	/** Esperando partida de liga: en qué cola, con qué cuenta y qué trae puesto. */
+	fila: { cola: ColaDe; cuenta: string; aspecto: unknown; gala: unknown; armas: unknown; desde: number } | null = null;
+	no(por: Extract<DelServidor, { que: 'no' }>['por'], minutos?: number) { this.mandar(JSON.stringify({ que: 'no', por, ...(minutos ? { minutos } : {}) } satisfies DelServidor)); this.cerrar(); }
 
 	llega(d: string | Uint8Array) {
 		if (--this.aire < 0) { this.cerrar(); return; }
@@ -33,10 +37,17 @@ export class Visita {
 			}
 		} catch { this.no('mal'); }
 	}
+	/** Se sienta en una sala de liga que ya tiene su equipo escogido. */
+	sentar(s: Sala, equipo: number) {
+		const f = this.fila!, q = this.casa.registro!.ropa(f.cuenta, f.aspecto, f.gala);
+		this.fila = null; this.sala = s;
+		this.persona = s.entrar(this.casa.nuevaFicha(s), q.nombre, q.aspecto, f.armas, this.mandar, q.gala, f.cuenta, equipo);
+		this.casa.visitas.set(this.persona, this);
+	}
 	private aviso(m: DelNavegador) {
 		if (!m || typeof m !== 'object') throw new Error('mal');
 		if (m.que === 'hola') {
-			if (this.sala) return;
+			if (this.sala || this.fila) return;
 			if (m.v !== VERSION) { this.no('version'); return; }
 			const ya = typeof m.ficha === 'string' ? this.casa.fichas.get(m.ficha) : undefined;
 			if (ya) {
@@ -44,6 +55,7 @@ export class Visita {
 				if (q) { this.casa.echar(q); this.sala = ya; this.persona = q; ya.volver(q, this.mandar); this.casa.visitas.set(q, this); return; }
 				this.casa.fichas.delete(m.ficha as string);
 			}
+			if (m.liga !== undefined) { if (esCola(m.liga)) this.casa.formar(this, m.liga, m); else this.no('mal'); return; }
 			let s: Sala | null;
 			const modo: Modo = esModo(m.modo) ? m.modo : 'todos';
 			if (m.crear) { s = this.casa.abrir(true, modo); if (!s) { this.no('lleno'); return; } }
@@ -58,6 +70,7 @@ export class Visita {
 			this.casa.visitas.set(this.persona, this);
 			return;
 		}
+		if (this.fila && m.que === 'chao') { this.casa.desformar(this); return; }
 		if (!this.sala || !this.persona) return;
 		if (m.que === 'frase') this.sala.frase(this.persona, m.n);
 		else if (m.que === 'espray') this.sala.espray(this.persona);
@@ -66,7 +79,7 @@ export class Visita {
 		else if (m.que === 'chao') { const s = this.sala, q = this.persona; this.sala = null; this.persona = null; s.salir(q); this.casa.fichas.delete(q.ficha); this.casa.visitas.delete(q); }
 	}
 	/** Se cerró el socket. */
-	seFue() { if (this.sala && this.persona && this.casa.visitas.get(this.persona) === this) { this.sala.perder(this.persona); this.casa.visitas.delete(this.persona); } this.sala = null; this.persona = null; }
+	seFue() { if (this.fila) this.casa.desformar(this); if (this.sala && this.persona && this.casa.visitas.get(this.persona) === this) { this.sala.perder(this.persona); this.casa.visitas.delete(this.persona); } this.sala = null; this.persona = null; }
 	soltar() { this.sala = null; this.persona = null; this.cerrar(); }
 }
 
@@ -78,16 +91,48 @@ export class Casa {
 	private tics = 0;
 	constructor(private topes: Topes = { salas: 40 }, private azar: () => number = () => crypto.getRandomValues(new Uint32Array(1))[0], private anota: (que: string, datos: object) => void = () => {}, readonly registro: Registro | null = null) {}
 
+	// ── Ligas ─────────────────────────────────────────────────────────────────────────────────────
+	private filas: Record<ColaDe, Fila<Visita>> = { dedos: new Fila(), mouse: new Fila() };
+	/** Cuánta gente espera en cada cola. */
+	esperan(c: ColaDe) { return this.filas[c].l.length; }
+	private seg() { return this.tics / TICS; }
+	formar(v: Visita, cola: ColaDe, m: { sesion?: unknown; aspecto?: unknown; gala?: unknown; armas?: unknown }) {
+		const r = this.registro, c = r?.deSesion(m.sesion) ?? '';
+		if (!c || !r?.paraLiga) { v.no('cuenta'); return; }
+		// Recargó la página a media partida: vuelve a su puesto.
+		for (const s of this.salas.values()) if (s.liga && !s.cerrada) for (const q of s.personas.values()) if (q.cuenta === c) { this.echar(q); v.sala = s; v.persona = q; s.volver(q, v.mandar); this.visitas.set(q, v); return; }
+		const { marca, castigo } = r.paraLiga(c, cola);
+		if (castigo > 0) { v.no('castigo', castigo); return; }
+		for (const f of Object.values(this.filas)) { const ya = f.l.find((q) => q.cuenta === c); if (ya) { f.sale(c); ya.quien.fila = null; ya.quien.no('acabo'); } }
+		v.fila = { cola, cuenta: c, aspecto: m.aspecto, gala: m.gala, armas: m.armas, desde: this.seg() };
+		this.filas[cola].entra({ cuenta: c, marca, desde: v.fila.desde, quien: v });
+		this.contarFila(v);
+	}
+	desformar(v: Visita) { if (v.fila) { this.filas[v.fila.cola].sale(v.fila.cuenta); v.fila = null; } }
+	private contarFila(v: Visita) { if (v.fila) v.mandar(JSON.stringify({ que: 'fila', hay: this.filas[v.fila.cola].l.length, van: Math.round(this.seg() - v.fila.desde) } satisfies DelServidor)); }
+	private emparejar() {
+		for (const cola of ['dedos', 'mouse'] as const) {
+			const f = this.filas[cola];
+			if (this.salas.size < this.topes.salas) for (const [a, b] of f.paso(this.seg())) {
+				const s = this.abrir(true, MODOS_LIGA[this.azar() % MODOS_LIGA.length], undefined, cola);
+				// Sin sala libre vuelven a la fila con lo que ya habían esperado.
+				if (!s) { for (const q of [...a, ...b]) f.entra(q); break; }
+				a.forEach((q) => q.quien.sentar(s, 0)); b.forEach((q) => q.quien.sentar(s, 1));
+			}
+			for (const q of f.l) this.contarFila(q.quien);
+		}
+	}
+
 	visita(mandar: Mandar, cerrar: () => void) { return new Visita(this, mandar, cerrar); }
 	private caminos = (mapa: string) => { let c = this.mundos.get(mapa); if (!c) this.mundos.set(mapa, (c = new Caminos(new Mundo(MAPAS[mapa]())))); return c; };
 	/** Deja listos los caminos de todos los mapas, para que abrir una sala no trabe a las demás. */
 	calentar() { for (const id of Object.keys(MAPAS)) { const c = this.caminos(id); if (c.mundo.datos.lugares.carros) void c.carros; } }
-	abrir(privada: boolean, modo: Modo = 'todos', mapa?: string): Sala | null {
+	abrir(privada: boolean, modo: Modo = 'todos', mapa?: string, liga: ColaDe | null = null): Sala | null {
 		if (this.salas.size >= this.topes.salas) return null;
 		let c = '';
 		const l = mapasDe(modo);
 		do { c = ''; for (let i = 0; i < 5; i++) c += LETRAS[this.azar() % LETRAS.length]; } while (this.salas.has(c));
-		const s = new Sala(c, privada, modo, mapa ?? l[this.azar() % l.length], this.caminos, l, this.azar() & 0x7fffffff, this.anota, (c, r) => { try { return this.registro?.premiar(c, r) ?? null; } catch { return null; } });
+		const s = new Sala(c, privada, modo, mapa ?? l[this.azar() % l.length], this.caminos, l, this.azar() & 0x7fffffff, this.anota, (c, r) => { try { return this.registro?.premiar(c, r) ?? null; } catch { return null; } }, liga, (a) => { try { return this.registro?.sumarLiga?.(a) ?? new Map(); } catch (e) { this.anota('falla', { que: 'liga', por: String(e) }); return new Map(); } });
 		this.salas.set(c, s);
 		return s;
 	}
@@ -106,8 +151,9 @@ export class Casa {
 			s.tic();
 			s.sola = s.conectadas ? 0 : s.sola + 1;
 			// Una sala con enlace espera un rato a que lleguen; una pública sin gente se cierra enseguida.
-			if (s.sola > (s.privada ? 60 : 21) * TICS) this.salas.delete(s.codigo);
+			if (s.sola > (s.liga ? (s.cerrada ? 1 : 90) : s.privada ? 60 : 21) * TICS) this.salas.delete(s.codigo);
 		}
+		if (this.tics % TICS === 0) this.emparejar();
 		if (++this.tics % 300 === 0) for (const [f, s] of this.fichas) if (!s.personas.has(f) || !this.salas.has(s.codigo)) this.fichas.delete(f);
 		if (this.tics % 6 === 0) for (const v of this.visitas.values()) v.aire = Math.min(120, v.aire + 8);
 	}

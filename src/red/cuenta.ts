@@ -1,5 +1,6 @@
 // Lo que el navegador y el servidor se dicen de las cuentas, y quien lo pide desde el navegador.
 import { startAuthentication, startRegistration } from '@simplewebauthn/browser';
+import type { Rango } from '../nucleo/ligas';
 import type { TipoArma } from '../nucleo/datos';
 import type { Gala } from '../nucleo/galas';
 import type { Ganancia, Progreso, Resumen } from '../nucleo/progreso';
@@ -7,6 +8,8 @@ import type { Ganancia, Progreso, Resumen } from '../nucleo/progreso';
 export interface Ficha { codigo: string; nombre: string; aspecto: number; gala: Gala; armas: TipoArma[]; progreso: Progreso; visible: boolean; llaves: number }
 export interface Amigo { codigo: string; nombre: string; aspecto: number; nivel: number; conectado?: boolean; sala?: string }
 export interface Amigos { amigos: Amigo[]; piden: Amigo[]; pedidos: Amigo[]; bloqueados: Amigo[] }
+export interface EnLiga { rango: Rango; jugadas: number; ganadas: number; clasificados: number; mejores: { nombre: string; aspecto: number; rango: Rango; yo: boolean }[] }
+export interface Ligas { temporada: number; hasta: number; /** Minutos sin poder buscar. */ castigo: number; dedos: EnLiga; mouse: EnLiga }
 export interface Entrada { sesion: string; yo: Ficha }
 export class Fallo extends Error { constructor(readonly codigo: number, m: string) { super(m); } }
 
@@ -35,6 +38,7 @@ export class Oficina {
 	usarCodigo(codigo: string) { return this.pide<Entrada>('codigo/usar', { codigo }); }
 	amigos() { return this.pide<Amigos>('amigos'); }
 	amistad(que: 'pedir' | 'quitar' | 'bloquear', codigo: string) { return this.pide<Amigos>('amistad', { que, codigo }); }
+	ligas() { return this.pide<Ligas>('ligas'); }
 	datos() { return this.pide<object>('datos'); }
 	salir() { return this.pide<object>('salir'); }
 	salirDeTodo() { return this.pide<object>('salir/todo'); }

@@ -81,6 +81,7 @@ export class Api {
 			case 'llave': return c.sumarLlave(id, d.llave as never, s);
 			case 'amigos': return c.amigos(id);
 			case 'amistad': return c.amistad(id, d.que, d.codigo);
+			case 'ligas': return c.ligas(id);
 			case 'datos': return c.datos(id);
 			case 'salir': c.salir(sesion); return {};
 			case 'salir/todo': c.salirDeTodo(id, sesion); return {};

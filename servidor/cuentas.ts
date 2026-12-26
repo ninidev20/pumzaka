@@ -5,8 +5,11 @@ import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthe
 import { mochila, type TipoArma } from '../src/nucleo/datos';
 import { esGente, gala, type Gala } from '../src/nucleo/galas';
 import { diaDe, juntar, nivelDe, progresoDe, progresoNuevo, sumar, vestible, type Ganancia, type Progreso, type Resumen } from '../src/nucleo/progreso';
-import type { Amigo, Amigos, Ficha } from '../src/red/cuenta';
+import type { Amigo, Amigos, Ficha, Ligas } from '../src/red/cuenta';
+import { CASTIGOS, CIMA_CABEN, CIMA_CON, COLOCACION, marcaNueva, mover, rangoDe, renovar, temporada, type ColaDe, type Marca, type Rango } from '../src/nucleo/ligas';
+import type { Cambio } from '../src/red/cable';
 import { apodo } from './filtro';
+import type { Acta } from './sala';
 
 /** De dónde viene la página: a ese dominio quedan amarradas las llaves. */
 export interface Sitio { rp: string; origen: string }
@@ -34,14 +37,18 @@ export class Cuentas {
 	/** Quién está conectado y en qué sala, si se puede entrar. Lo pone la casa. */
 	donde: (cuenta: string) => { sala: string } | null = () => null;
 
-	constructor(ruta = ':memory:', private ahora: () => number = Date.now) {
+	/** `desde`: cuándo empieza la primera temporada de ligas. En cero, la de prueba sigue abierta. */
+	constructor(ruta = ':memory:', private ahora: () => number = Date.now, private desde = 0) {
 		this.db = new Database(ruta, { create: true, strict: true });
 		this.db.exec(`PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON; PRAGMA busy_timeout = 3000;
 			CREATE TABLE IF NOT EXISTS cuentas (id TEXT PRIMARY KEY, codigo TEXT NOT NULL UNIQUE, nombre TEXT NOT NULL, aspecto INTEGER NOT NULL, gala TEXT NOT NULL, armas TEXT NOT NULL, progreso TEXT NOT NULL, suelto_dia INTEGER NOT NULL DEFAULT 0, suelto_xp INTEGER NOT NULL DEFAULT 0, visible INTEGER NOT NULL DEFAULT 1, creada INTEGER NOT NULL, vista INTEGER NOT NULL) STRICT;
 			CREATE TABLE IF NOT EXISTS llaves (id TEXT PRIMARY KEY, cuenta TEXT NOT NULL REFERENCES cuentas(id) ON DELETE CASCADE, publica BLOB NOT NULL, usos INTEGER NOT NULL, por TEXT NOT NULL, creada INTEGER NOT NULL) STRICT;
 			CREATE TABLE IF NOT EXISTS sesiones (huella TEXT PRIMARY KEY, cuenta TEXT NOT NULL REFERENCES cuentas(id) ON DELETE CASCADE, vista INTEGER NOT NULL) STRICT;
 			CREATE TABLE IF NOT EXISTS lazos (de TEXT NOT NULL REFERENCES cuentas(id) ON DELETE CASCADE, a TEXT NOT NULL REFERENCES cuentas(id) ON DELETE CASCADE, que TEXT NOT NULL CHECK (que IN ('pide', 'amigo', 'bloquea')), PRIMARY KEY (de, a)) STRICT;
-			CREATE INDEX IF NOT EXISTS lazos_a ON lazos(a); CREATE INDEX IF NOT EXISTS llaves_cuenta ON llaves(cuenta); CREATE INDEX IF NOT EXISTS sesiones_cuenta ON sesiones(cuenta);`);
+			CREATE TABLE IF NOT EXISTS ligas (cuenta TEXT NOT NULL REFERENCES cuentas(id) ON DELETE CASCADE, cola TEXT NOT NULL, temporada INTEGER NOT NULL, mu REAL NOT NULL, duda REAL NOT NULL, jugadas INTEGER NOT NULL, ganadas INTEGER NOT NULL, PRIMARY KEY (cuenta, cola, temporada)) STRICT;
+			CREATE TABLE IF NOT EXISTS castigos (cuenta TEXT PRIMARY KEY REFERENCES cuentas(id) ON DELETE CASCADE, veces INTEGER NOT NULL, ultima INTEGER NOT NULL, hasta INTEGER NOT NULL) STRICT;
+			CREATE TABLE IF NOT EXISTS revision (id INTEGER PRIMARY KEY, cuenta TEXT NOT NULL REFERENCES cuentas(id) ON DELETE CASCADE, cuando INTEGER NOT NULL, cola TEXT NOT NULL, modo TEXT NOT NULL, senales TEXT NOT NULL, informe TEXT NOT NULL, vista INTEGER NOT NULL DEFAULT 0) STRICT;
+			CREATE INDEX IF NOT EXISTS ligas_tabla ON ligas(temporada, cola, mu); CREATE INDEX IF NOT EXISTS revision_cuenta ON revision(cuenta); CREATE INDEX IF NOT EXISTS lazos_a ON lazos(a); CREATE INDEX IF NOT EXISTS llaves_cuenta ON llaves(cuenta); CREATE INDEX IF NOT EXISTS sesiones_cuenta ON sesiones(cuenta);`);
 	}
 	cerrar() { this.db.close(); }
 	/** Bota lo vencido. Se llama de vez en cuando. */
@@ -49,6 +56,7 @@ export class Cuentas {
 		const t = this.ahora();
 		for (const m of [this.espera, this.codigos]) for (const [k, v] of m) if (v.vence < t) m.delete(k);
 		this.db.query('DELETE FROM sesiones WHERE vista < ?').run(t - SESION);
+		this.db.query('DELETE FROM revision WHERE cuando < ?').run(t - 60 * DIA);
 	}
 	private fila(id: string): Fila { const f = this.db.query<Fila, [string]>('SELECT * FROM cuentas WHERE id = ?').get(id); if (!f) throw new Malo(401, 'Vuelve a entrar a tu cuenta.'); return f; }
 	private esperar(que: 'crear' | 'entrar' | 'llave', reto: string, id: string, sitio: Sitio) {
@@ -188,10 +196,70 @@ export class Cuentas {
 		return this.amigos(id);
 	}
 
+	// ── Ligas ─────────────────────────────────────────────────────────────────────────────────────
+	private marca(id: string, cola: ColaDe): Marca {
+		const n = temporada(this.ahora(), this.desde).n, q = this.db.query<Marca & { temporada: number }, [string, string]>('SELECT mu, duda, jugadas, ganadas, temporada FROM ligas WHERE cuenta = ? AND cola = ? ORDER BY temporada DESC LIMIT 1').get(id, cola);
+		if (!q) return marcaNueva();
+		const m = { mu: q.mu, duda: q.duda, jugadas: q.jugadas, ganadas: q.ganadas };
+		return q.temporada === n ? m : renovar(m);
+	}
+	private anotar(id: string, cola: ColaDe, m: Marca) { this.db.query('INSERT INTO ligas (cuenta, cola, temporada, mu, duda, jugadas, ganadas) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (cuenta, cola, temporada) DO UPDATE SET mu = excluded.mu, duda = excluded.duda, jugadas = excluded.jugadas, ganadas = excluded.ganadas').run(id, cola, temporada(this.ahora(), this.desde).n, m.mu, m.duda, m.jugadas, m.ganadas); }
+	private clasificados(cola: ColaDe) { return this.db.query<{ n: number }, [string, number, number]>('SELECT COUNT(*) n FROM ligas WHERE cola = ? AND temporada = ? AND jugadas >= ?').get(cola, temporada(this.ahora(), this.desde).n, COLOCACION)!.n; }
+	private rango(id: string, cola: ColaDe, m = this.marca(id, cola)): Rango {
+		if (m.jugadas < COLOCACION || this.clasificados(cola) < CIMA_CON) return rangoDe(m);
+		const arriba = this.db.query<{ n: number }, [string, number, number, number, string]>('SELECT COUNT(*) n FROM ligas WHERE cola = ? AND temporada = ? AND jugadas >= ? AND mu > ? AND cuenta <> ?').get(cola, temporada(this.ahora(), this.desde).n, COLOCACION, m.mu, id)!.n;
+		return rangoDe(m, arriba < CIMA_CABEN);
+	}
+	/** Minutos que le faltan a un castigo por irse. */
+	private castigo(id: string) { const q = this.db.query<{ hasta: number }, [string]>('SELECT hasta FROM castigos WHERE cuenta = ?').get(id); return q ? Math.max(0, Math.ceil((q.hasta - this.ahora()) / MIN)) : 0; }
+	private castigar(id: string) {
+		const t = this.ahora(), q = this.db.query<{ veces: number; ultima: number }, [string]>('SELECT veces, ultima FROM castigos WHERE cuenta = ?').get(id), veces = Math.min(CASTIGOS.length, Math.max(0, (q?.veces ?? 0) - Math.floor((t - (q?.ultima ?? t)) / DIA)) + 1), m = CASTIGOS[veces - 1];
+		this.db.query('INSERT INTO castigos (cuenta, veces, ultima, hasta) VALUES (?, ?, ?, ?) ON CONFLICT (cuenta) DO UPDATE SET veces = excluded.veces, ultima = excluded.ultima, hasta = excluded.hasta').run(id, veces, t, t + m * MIN);
+		return m;
+	}
+	paraLiga(id: string, cola: ColaDe) { return { marca: this.marca(id, cola), castigo: this.castigo(id) }; }
+	/** Suma una partida de liga, toda o nada. Lo sospechoso se guarda para que lo mire una persona. */
+	sumarLiga(a: Acta): Map<string, Cambio> {
+		return this.db.transaction(() => {
+			const r = new Map<string, Cambio>(), gente = a.gente.filter((q) => this.db.query('SELECT 1 FROM cuentas WHERE id = ?').get(q.cuenta)), marcas = new Map(gente.map((q) => [q.cuenta, this.marca(q.cuenta, a.cola)])), del = (e: number) => gente.filter((q) => q.equipo === e).map((q) => marcas.get(q.cuenta)!);
+			const antes = new Map(gente.map((q) => [q.cuenta, this.rango(q.cuenta, a.cola)]));
+			for (const q of gente) {
+				if (a.anulada && !q.seFue) continue;
+				const otros = del(1 - q.equipo), s = q.seFue ? 0 : a.gana < 0 ? 0.5 : a.gana === q.equipo ? 1 : 0;
+				if (otros.length) this.anotar(q.cuenta, a.cola, mover(marcas.get(q.cuenta)!, del(q.equipo), otros, s, q.peso));
+			}
+			for (const q of gente) {
+				const c: Cambio = { antes: antes.get(q.cuenta)!, ahora: this.rango(q.cuenta, a.cola) };
+				if (a.anulada && !q.seFue) c.anulada = true;
+				if (q.seFue) c.castigo = this.castigar(q.cuenta);
+				r.set(q.cuenta, c);
+				if (q.informe && q.senales.length) this.db.query('INSERT INTO revision (cuenta, cuando, cola, modo, senales, informe) VALUES (?, ?, ?, ?, ?, ?)').run(q.cuenta, this.ahora(), a.cola, a.modo, JSON.stringify(q.senales), JSON.stringify(q.informe));
+			}
+			return r;
+		}).immediate();
+	}
+	/** Tu lugar en las dos colas y los mejores de cada una. */
+	ligas(id: string): Ligas {
+		const t = temporada(this.ahora(), this.desde), una = (cola: ColaDe) => {
+			const m = this.marca(id, cola), n = this.clasificados(cola), cima = n >= CIMA_CON;
+			const l = this.db.query<Marca & { nombre: string; aspecto: number; cuenta: string }, [string, number, number]>('SELECT l.*, c.nombre, c.aspecto FROM ligas l JOIN cuentas c ON c.id = l.cuenta WHERE l.cola = ? AND l.temporada = ? AND l.jugadas >= ? ORDER BY l.mu DESC LIMIT 20').all(cola, t.n, COLOCACION);
+			return { rango: this.rango(id, cola, m), jugadas: m.jugadas, ganadas: m.ganadas, clasificados: n, mejores: l.map((q) => ({ nombre: q.nombre, aspecto: q.aspecto, rango: rangoDe(q, cima), yo: q.cuenta === id })) };
+		};
+		return { temporada: t.n, hasta: t.hasta, castigo: this.castigo(id), dedos: una('dedos'), mouse: una('mouse') };
+	}
+	/** Casos para mirar: dos señales en una partida, o la misma en tres. */
+	casos() {
+		const l = this.db.query<{ id: number; cuenta: string; codigo: string; nombre: string; cuando: number; cola: string; modo: string; senales: string; informe: string }, []>('SELECT r.*, c.codigo, c.nombre FROM revision r JOIN cuentas c ON c.id = r.cuenta WHERE r.vista = 0 ORDER BY r.cuando').all(), por = new Map<string, typeof l>();
+		for (const q of l) por.set(q.cuenta, [...(por.get(q.cuenta) ?? []), q]);
+		return [...por.values()].filter((g) => { const s = g.map((q) => JSON.parse(q.senales) as string[]); return s.some((q) => q.length > 1) || s.flat().some((x, _i, t) => t.filter((y) => y === x).length > 2); }).map((g) => ({ codigo: g[0].codigo, nombre: g[0].nombre, partidas: g.map((q) => ({ id: q.id, cuando: new Date(q.cuando).toISOString(), cola: q.cola, modo: q.modo, senales: JSON.parse(q.senales) as string[], informe: JSON.parse(q.informe) as object })) }));
+	}
+	/** Ya se miraron: no vuelven a salir. */
+	visto(codigo: string) { this.db.query('UPDATE revision SET vista = 1 WHERE cuenta = (SELECT id FROM cuentas WHERE codigo = ?)').run(codigo); }
+
 	/** Todo lo que se sabe de alguien, para que se lo lleve. */
 	datos(id: string) {
 		const f = this.fila(id), { codigo, nombre, aspecto, creada, vista } = f, a = this.amigos(id), n = (l: Amigo[]) => l.map((q) => ({ nombre: q.nombre, codigo: q.codigo }));
-		return { codigo, nombre, aspecto, gala: JSON.parse(f.gala), armas: JSON.parse(f.armas), progreso: JSON.parse(f.progreso), visible: !!f.visible, creada: new Date(creada).toISOString(), ultimaVisita: new Date(vista).toISOString(), llaves: this.db.query<Llave, [string]>('SELECT * FROM llaves WHERE cuenta = ?').all(id).map((l) => ({ id: l.id, creada: new Date(l.creada).toISOString() })), amigos: n(a.amigos), pedidos: n(a.pedidos), bloqueados: n(a.bloqueados) };
+		return { codigo, nombre, aspecto, gala: JSON.parse(f.gala), armas: JSON.parse(f.armas), progreso: JSON.parse(f.progreso), visible: !!f.visible, creada: new Date(creada).toISOString(), ultimaVisita: new Date(vista).toISOString(), llaves: this.db.query<Llave, [string]>('SELECT * FROM llaves WHERE cuenta = ?').all(id).map((l) => ({ id: l.id, creada: new Date(l.creada).toISOString() })), ligas: this.db.query('SELECT cola, temporada, mu, duda, jugadas, ganadas FROM ligas WHERE cuenta = ?').all(id), castigo: this.db.query('SELECT veces, ultima, hasta FROM castigos WHERE cuenta = ?').get(id), revision: this.db.query<{ cuando: number; senales: string; informe: string }, [string]>('SELECT cuando, senales, informe FROM revision WHERE cuenta = ?').all(id).map((q) => ({ cuando: new Date(q.cuando).toISOString(), senales: JSON.parse(q.senales), informe: JSON.parse(q.informe) })), amigos: n(a.amigos), pedidos: n(a.pedidos), bloqueados: n(a.bloqueados) };
 	}
 	/** Borra la cuenta y todo lo que cuelga de ella. No hay copia escondida ni vuelta atrás. */
 	borrar(id: string) {
