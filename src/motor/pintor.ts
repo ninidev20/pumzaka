@@ -441,7 +441,7 @@ function letreros(m: Mundo, cs: Cara[]): (Cara & { tinte: number })[] {
 			else pega(c, 'canal', 0.6, 1.6, 2.6);
 			pega(c, 'serie', 4.1, 0.32, 1.4);
 		} else if (c.tex === 'contPunta' && c.U > 2) pega(c, 'serie', 1.35, 1.86, 0.8);
-		else if (c.b.mat === 'concreto' && c.n[1] < 0.5 && c.U >= 2.9 && c.V < 1.1) pega(c, 'peligro', 0.1, 0.28, c.U - 0.2);
+		else if (c.b.mat === 'concreto' && c.n[1] < 0.5 && c.U >= 2.9 && c.V < 1.1 && c.V > 0.6) pega(c, 'peligro', 0.1, 0.28, c.U - 0.2);
 	}
 	// Rayas amarillas en el asfalto.
 	const piso = cs.find((c) => c.tex === 'asfalto');

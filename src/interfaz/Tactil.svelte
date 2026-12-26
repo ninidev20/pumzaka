@@ -37,9 +37,9 @@
 		<button class="recarga" aria-label="Recargar" data-b="recargar"><b class={{ pocas: h.balas <= h.cargador * 0.2 }}>{h.balas}</b><small>{h.recarga ? 'cargando' : 'recargar'}</small></button>
 		<div class="armas">{#each h.armas as a, i (a)}<button class={{ puesta: i === h.arma }} aria-label={a} data-b="arma{i}"><Arma n={a} alto={15} /></button>{/each}</div>
 	{/if}
-	{#if carro}<button class="sube" aria-label="Bajarte del carro" data-b="usar">Bajarte</button>{:else if h.sube}<button class="sube si" data-b="usar">{h.sube}</button>{/if}
+	{#if carro}<button class="sube baja" aria-label="Bajarte del carro" data-b="usar">Bajarte</button>{:else if h.sube}<button class="sube si" data-b="usar">{h.sube}</button>{/if}
 	<button class="pausa" aria-label="Pausa" data-b="pausa">II</button>
-	<button class="baila pinta" aria-label="Pintar" data-b="pinta">Pintar</button>
+	{#if !carro}<button class="baila pinta" aria-label="Pintar" data-b="pinta">Pintar</button>{/if}
 	{#if h.granadas && !carro}<button class="bomba" aria-label="Tirar granada" data-b="lanzar"><Arma n="granada" alto={20} /><small>{h.granadas}</small></button>{/if}
 	{#if h.compra}<button class={['compra', { no: h.compra.no }]} data-b="usar"><b>{h.compra.nombre}</b><small>{h.compra.no || `Comprar por ${h.compra.precio}`}</small></button>{/if}
 	{#if !carro}<button class="baila" aria-label="Bailar" data-b="bailar">Bailar</button>{/if}
@@ -69,6 +69,7 @@
 	.dispara.turbo { background: #1f8f94c8; } .dispara b { font: 400 16px/1 var(--letrero); } .freno, .pita { font: 700 14px/1 var(--texto); }
 	.sube { left: 50%; bottom: calc(var(--abajo) + 26px); transform: translateX(-50%); width: auto; min-width: 104px; height: 48px; padding: 0 16px; border-radius: 12px; font-size: 16px; font-weight: 700; } .sube.si { background: var(--amarillo); color: var(--tinta); border-color: var(--tinta); }
 	@media (max-aspect-ratio: 1/1) { .sube { bottom: calc(var(--abajo) + 224px); left: 32%; } }
+	.zona .baja { left: calc(var(--orilla) + 52px); right: auto; bottom: auto; top: calc(var(--arriba) + 44px); transform: none; height: 44px; min-width: 92px; padding: 0 12px; border-radius: 10px; }
 	.habla { right: var(--orillad); top: 27%; width: auto; padding: 0 12px; height: 44px; border-radius: 10px; font-size: 15px; font-weight: 700; }
 	.baila { left: calc(var(--orilla) + 52px); top: calc(var(--arriba) + 44px); width: auto; padding: 0 12px; height: 44px; border-radius: 10px; font-size: 15px; font-weight: 700; }
 	.pinta { left: calc(var(--orilla) + 126px); }

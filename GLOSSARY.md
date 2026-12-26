@@ -17,9 +17,12 @@
 - **Puesto:** el carrito donde se compra con los puntos de la partida. Esos puntos no salen de ella.
 - **Taller:** el puesto que hace que el arma que llevas pegue el doble.
 - **Manada:** quien piensa por todos los zombis a la vez, con un solo mapa de distancias.
-- **Gala:** lo que alguien lleva puesto: una pintura por arma, baile, efecto y espray. Nunca cambia la pelea.
+- **Gala:** lo que alguien lleva puesto: una pintura por arma, baile, efecto, espray, carro y bocina. Nunca cambia la pelea.
 - **Pintura:** el dibujo que cubre un arma. **Muda:** cada una de las tres combinaciones de ropa de un personaje.
 - **Espray:** dibujo que se pega en una pared o el piso durante la partida. **Efecto:** lo que salta cuando tumbas a alguien.
 - **Llave:** la passkey del aparato. Es la única manera de abrir una cuenta, junto con el código para otro aparato.
 - **Reto:** una meta del día que deja experiencia. **Premio:** lo que abre cada nivel.
 - **Suelta:** partida contra bots jugada en el aparato de alguien, que el servidor no pudo ver.
+- **Carro:** el pickup o el tanque de una partida. **Paila:** la parte de atrás del pickup, donde la gente va parada y dispara.
+- **Timón:** el puesto de quien maneja. **Artillero:** quien dispara el cañón; si el tanque lleva a uno solo, hace las dos cosas y carga más lento.
+- **Rodada:** dónde estaba cada carro hace un momento. El servidor las guarda para dar por bueno el tiro que tú viste.

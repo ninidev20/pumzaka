@@ -19,7 +19,7 @@
 		<div class="marcador">{#if h.horda}<b>{h.nuestros ? `Oleada ${h.nuestros}` : 'Prepárate'}</b>{#if h.ellos}<span><strong>{h.ellos}</strong> quedan</span>{:else if h.nuestros}<span>Respira</span>{/if}{:else if h.equipos}<span class="nos" aria-label="Nosotros">{h.nuestros}</span><span class="meta">a {h.meta}</span><span class="ellos" aria-label="Ellos">{h.ellos}</span>{:else}<b class={{ gana: h.puesto === 1 }}>{h.puesto}.º</b><span><strong>{h.bajas}</strong> / {h.meta}</span>{/if}{#if !h.horda}<time class={{ poco: h.queda <= 30 }}>{reloj}</time>{/if}</div>
 		{#if h.jefe}<div class="jefe"><span>Don Lunes</span><div><i style:transform="scaleX({h.jefe})"></i></div></div>{/if}
 	</div>
-	{#if j.pistas && !h.muerto && !(h.horda && h.nuestros)}<div class={['lema', { horda: h.horda }]}>{h.lema}</div>{/if}
+	{#if j.pistas && !h.muerto && !h.carro && !(h.horda && h.nuestros)}<div class={['lema', { horda: h.horda }]}>{h.lema}</div>{/if}
 	{#each j.marcas as m (m.k)}<div class={['marca', m.tipo, { mio: m.mio, borde: m.borde }]} style:left="{m.x}%" style:top="{m.y}%">{#if m.tipo === 'aliado'}{m.texto}{:else}<i></i><span>{m.texto} <small>{m.lejos} m</small></span>{/if}</div>{/each}
 	<ul class="avisos" aria-live="polite">{#each j.avisos as q (q.k)}<li class={{ bueno: q.bueno }}>{q.texto}</li>{/each}</ul>
 	<ul class="feed">

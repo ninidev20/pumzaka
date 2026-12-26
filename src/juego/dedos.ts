@@ -42,7 +42,7 @@ export class Dedos {
 		const b = (document.elementFromPoint(x, y) as Element | null)?.closest<HTMLElement>('[data-b]')?.dataset.b as Boton | undefined;
 		if (b) {
 			this.dedos.set(id, { que: b, x, y, t: performance.now() });
-			if (SOSTIENE.includes(b)) { (this.c.dedo as Record<string, unknown>)[b] = true; if (b === 'saltar') this.c.tocar('salta'); }
+			if (SOSTIENE.includes(b)) { (this.c.dedo as Record<string, unknown>)[b] = true; if (b === 'saltar') this.c.tocar('salta'); else if (b === 'disparar') this.c.tocar('dispara'); }
 			else this.avisa.toca(b);
 			return;
 		}

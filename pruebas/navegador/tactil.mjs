@@ -64,27 +64,27 @@ async function carros(p, f, foto, w, tactil) {
 	await f.evaluate(() => { const j = window.pumzaka; if (j.pantalla !== 'menu') j.salir(); j.ajustes.modo = 'choques'; j.ajustes.mapa = ''; });
 	await p.waitForTimeout(300); await f.click('.cual'); await p.waitForTimeout(400); await foto(`choques-escoger-${w}`);
 	await f.evaluate(() => {
-		const j = window.pumzaka; j.jugar();
+		const j = window.pumzaka; j.jugar(); j.bots = [];
 		setInterval(() => { const y = j.yo; if (!y) return; y.vida = 100; y.protegido = 1; const c = j.p.carros.find((q) => q.id === y.en); if (c) c.vida = Math.max(c.vida, 300); }, 8);
 		window.__junto = (t) => { const q = j.p.carros.find((c) => c.clase === t && c.vuelve <= 0 && !c.gente.some(Boolean)), l = t === 'pickup' ? 1.9 : 2.3; Object.assign(j.yo, { x: q.x + l * Math.cos(q.giro), y: q.y, z: q.z - l * Math.sin(q.giro), vx: 0, vz: 0 }); j.controles.giro = q.giro + 0.9; j.controles.alza = -0.15; };
 	});
 	const est = () => f.evaluate(() => { const j = window.pumzaka, c = j.p.carros.find((q) => q.id === j.yo.en); return { en: j.yo.en, hud: j.hud.carro, x: c?.x, z: c?.z, fps: j.medida.fps }; });
 	const oprime = async (q, tecla) => { if (tactil) await f.tap(q); else await p.keyboard.press(tecla, { delay: 150 }); await p.waitForTimeout(700); };
 	for (const t of ['pickup', 'tanque']) {
-		await p.waitForTimeout(500); await f.evaluate((t) => window.__junto(t), t); await p.waitForTimeout(400);
-		await foto(`${t}-a-la-mano-${w}`); if (tactil) await sueltos(f, w, 'junto al ' + t);
-		await oprime('.sube', 'KeyF');
+		await p.waitForTimeout(500); await f.evaluate((t) => window.__junto(t), t); await f.waitForFunction(() => window.pumzaka.hud.sube, null, { timeout: 9000 }).catch(() => {}); await foto(`${t}-a-la-mano-${w}`); if (tactil) await sueltos(f, w, 'junto al ' + t);
+		await oprime('.sube', 'KeyF'); await f.waitForFunction(() => window.pumzaka.hud.carro, null, { timeout: 9000 }).catch(() => {}); await p.waitForTimeout(700);
 		const a = await est(); prueba(`te subes al ${t}`, !!a.en && a.hud?.maneja && a.hud.tanque === (t === 'tanque'));
 		await f.evaluate(() => { window.__m = setInterval(() => { window.pumzaka.controles.dedo.mz = 1; }, 8); });
 		if (!tactil) await p.keyboard.down('KeyW');
-		await p.waitForTimeout(1500);
+		// Sin tarjeta va a pocos cuadros: se espera a que avance, no un rato fijo.
+		await f.waitForFunction(([x, z]) => { const j = window.pumzaka, c = j.p.carros.find((q) => q.id === j.yo.en); return c && Math.hypot(c.x - x, c.z - z) > 3; }, [a.x, a.z], { timeout: 12000 }).catch(() => {});
 		const v = await est(); prueba(`el ${t} anda`, Math.hypot(v.x - a.x, v.z - a.z) > 1.5, `${v.hud?.v} km/h, ${v.fps} cuadros`);
 		if (tactil) await sueltos(f, w, 'manejando el ' + t);
-		if (t === 'tanque') { if (tactil) await f.tap('.dispara'); else { await p.mouse.down(); await p.waitForTimeout(120); await p.mouse.up(); } await p.waitForTimeout(150); prueba('el cañón dispara', (await est()).hud?.carga < 1); }
+		if (t === 'tanque') { if (tactil) await f.tap('.dispara'); else { await p.mouse.down(); await p.waitForTimeout(120); await p.mouse.up(); } prueba('el cañón dispara', await f.waitForFunction(() => window.pumzaka.hud.carro?.carga < 1, null, { timeout: 5000 }).then(() => true, () => false)); }
 		await foto(`${t}-manejando-${w}`);
 		if (!tactil) await p.keyboard.up('KeyW');
 		await f.evaluate(() => { clearInterval(window.__m); window.pumzaka.controles.dedo.mz = 0; });
-		await oprime('.sube', 'KeyF'); prueba(`te bajas del ${t}`, !(await est()).en);
+		await oprime('.sube', 'KeyF'); await f.waitForFunction(() => !window.pumzaka.yo.en, null, { timeout: 5000 }).catch(() => {}); prueba(`te bajas del ${t}`, !(await est()).en);
 	}
 }
 
