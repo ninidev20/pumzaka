@@ -22,7 +22,7 @@ Metralleta, rifle, escopeta, pistola, sniper y bazuca. Se llevan tres, más dos 
 Casco Viejo y La Quebrada son iguales de media vuelta (`Piezas.par`), así que lo que tiene un equipo lo tiene el otro. Cada mapa trae su aire (`src/motor/cielo.ts`), su luz horneada y sus adornos (`src/motor/adornos.ts`).
 
 ## Medido el 26 de diciembre de 2026
-`bun run parejo` juega diez partidas de bots por modo y mapa y suma los puntos de cada lado. Encontró que en El Patio un equipo hacía casi el triple de puntos con la bola; se movieron las bases y la bola, y ahora ningún mapa pasa de 1,4 a 1.
+`bun run parejo` juega diez partidas de bots por modo y mapa y suma los puntos de cada lado. Encontró que en El Patio un equipo hacía casi el triple de puntos con la bola; se movieron las bases y la bola, y ahora ningún mapa pasa de 1,4 a 1. En la etapa 6 la bandera de El Patio se volvió a inclinar (los bots dejaron de intentar saltos imposibles) y se movió una base: 131 a 124 capturas en 60 partidas.
 
 Primera carga con los tres mapas: 179 KB con gzip (tope: 500 KB).
 

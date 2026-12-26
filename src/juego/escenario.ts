@@ -4,10 +4,11 @@ import { Azar } from '../nucleo/azar';
 import { ARMAS, CUERPO, type TipoArma } from '../nucleo/datos';
 import { cargaDe } from '../nucleo/objetivos';
 import { enemigos, type Jugador, type Partida } from '../nucleo/partida';
+import type { Venta } from '../nucleo/zombis';
 import { huesosNuevos, posar, posarManos, type Manos } from '../motor/animar';
 import { Chispas, plano, S } from '../motor/chispas';
 import { giroCorto, giroXYZ, hacia, mezclar, topar } from '../motor/mates';
-import { arma, bandera, bola, brazoPropio, cargador, cohete, granada, personaje, PINTA, PUNTOS } from '../motor/modelos';
+import { arma, bandera, bola, brazoPropio, cargador, cohete, engranaje, granada, olla, personaje, puesto, PINTA, PUNTOS } from '../motor/modelos';
 import { Quads, type Camara, type Escena, type Figura, type Luz, type Malla, type Pintor } from '../motor/pintor';
 import { ASPECTOS, paletaDe } from './aspectos';
 
@@ -20,10 +21,14 @@ interface Vista {
 	caido: number; caeA: number; donde: [number, number, number, number];
 	huesos: Float32Array; arma: Float32Array; carga: Float32Array;
 	paleta: Float32Array; colores: number[][]; aspecto: number;
+	/** Zombi: segundos saliendo del piso y golpeando. Gente: qué tan tumbado está. */
+	nace: number; zarpa: number; tumbado: number;
 }
 export const BORDES: Record<string, [number, number, number]> = { rojo: [1.25, 0.16, 0.1], amarillo: [1.2, 0.95, 0.1], celeste: [0.1, 0.95, 1.3] };
 /** Los de tu equipo se ven en azul; si escogiste celeste para los enemigos, en verde. */
 export const ALIADO: [number, number, number] = [0.12, 0.5, 1.5], ALIADO2: [number, number, number] = [0.2, 1.1, 0.35];
+/** Lo que tarda un zombi en salir del piso. */
+const NACE = 1.1;
 const TIPOS = Object.keys(ARMAS) as TipoArma[];
 
 const rgb = (r: number, g: number, b: number) => { const q = (v: number) => Math.min(255, Math.round((0.12 + v * 0.62) * 255)); return (q(r) << 16) | (q(g) << 8) | q(b); };
@@ -31,7 +36,7 @@ const rgb = (r: number, g: number, b: number) => { const q = (v: number) => Math
 export class Escenario {
 	readonly chispas: Chispas;
 	private vistas = new Map<number, Vista>();
-	private cuerpos: Malla[]; private armas: Record<string, Malla> = {}; private cargas: Record<string, Malla> = {}; private brazos: Malla[]; private cohete: Malla; private granada: Malla; private bandera: Malla; private bola: Malla;
+	private cuerpos: Malla[]; private armas: Record<string, Malla> = {}; private cargas: Record<string, Malla> = {}; private brazos: Malla[]; private cohete: Malla; private granada: Malla; private bandera: Malla; private bola: Malla; private puesto: Malla; private olla: Malla; private engranaje: Malla;
 	private pintas: Record<string, Float32Array> = {};
 	private manchas = new Quads(420); private quads = new Quads(1400); private destellos = new Quads(16);
 	private luces: (Luz & { t: number; dura: number })[] = [];
@@ -50,13 +55,16 @@ export class Escenario {
 
 	constructor(private pintor: Pintor, private z = new Azar(99)) {
 		this.chispas = new Chispas(z);
-		this.cuerpos = [0, 1, 2, 3].map((i) => pintor.malla(personaje(i)));
+		this.cuerpos = [0, 1, 2, 3, 4, 5].map((i) => pintor.malla(personaje(i)));
 		for (const t of TIPOS) { this.armas[t] = pintor.malla(arma(t)); this.cargas[t] = pintor.malla(cargador(t)); this.pintas[t] = paletaDe(PINTA[t]); }
 		this.brazos = [-1, 1].map((s) => pintor.malla(brazoPropio(s)));
 		this.cohete = pintor.malla(cohete());
 		this.granada = pintor.malla(granada());
 		this.bandera = pintor.malla(bandera());
 		this.bola = pintor.malla(bola());
+		this.puesto = pintor.malla(puesto());
+		this.olla = pintor.malla(olla());
+		this.engranaje = pintor.malla(engranaje());
 	}
 	limpiar() { this.vistas.clear(); this.chispas.limpiar(); this.cohetes.clear(); this.luces = []; }
 
@@ -64,7 +72,7 @@ export class Escenario {
 		let v = this.vistas.get(j.id);
 		if (!v) {
 			const a = ASPECTOS[j.aspecto % ASPECTOS.length];
-			v = { x: j.x, y: j.y, z: j.z, giro: j.giro, alza: j.alza, ax: j.x, ay: j.y, az: j.z, ag: j.giro, aa: j.alza, fase: 0, pisada: 0, baja: 0, barre: 0, aire: 0, tiro: 0, golpe: 0, sol: 1, cielo: 1, mSol: 1, mCielo: 1, mira: j.id % 7, caido: -1, caeA: 1, donde: [0, 0, 0, 0], huesos: huesosNuevos(), arma: new Float32Array(16), carga: new Float32Array(16), paleta: paletaDe(a.colores), colores: a.colores.slice(0, 3).map((h) => [((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255]), aspecto: j.aspecto };
+			v = { x: j.x, y: j.y, z: j.z, giro: j.giro, alza: j.alza, ax: j.x, ay: j.y, az: j.z, ag: j.giro, aa: j.alza, fase: 0, pisada: 0, baja: 0, barre: 0, aire: 0, tiro: 0, golpe: 0, sol: 1, cielo: 1, mSol: 1, mCielo: 1, mira: j.id % 7, caido: -1, caeA: 1, donde: [0, 0, 0, 0], huesos: huesosNuevos(), arma: new Float32Array(16), carga: new Float32Array(16), paleta: paletaDe(a.colores), colores: a.colores.slice(0, 3).map((h) => [((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255]), aspecto: j.aspecto, nace: 0, zarpa: 0, tumbado: 0 };
 			this.vistas.set(j.id, v);
 		}
 		return v;
@@ -114,10 +122,14 @@ export class Escenario {
 				this.sacude = Math.min(1.2, this.sacude + topar(1.25 - d / 16, 0, 1));
 				break;
 			}
-			case 'aparece': { const j = p.jugadores.find((q) => q.id === e.id)!, v = this.vista(j); Object.assign(v, { ax: j.x, ay: j.y, az: j.z, ag: j.giro, x: j.x, y: j.y, z: j.z, caido: -1, golpe: 0 }); if (e.id !== yo) c.aparece(j.x, j.y, j.z, v.colores[0][0], v.colores[0][1], v.colores[0][2]); break; }
+			case 'aparece': { const j = p.jugadores.find((q) => q.id === e.id)!, v = this.vista(j); Object.assign(v, { ax: j.x, ay: j.y, az: j.z, ag: j.giro, x: j.x, y: j.y, z: j.z, caido: -1, golpe: 0, zarpa: 0, tumbado: 0, nace: j.zombi ? NACE : 0 }); if (j.zombi) { c.polvo(j.x, j.y, j.z, 14, 1.6); break; } if (e.id !== yo) c.aparece(j.x, j.y, j.z, v.colores[0][0], v.colores[0][1], v.colores[0][2]); break; }
 			case 'cae': { const v = this.vistas.get(e.id); if (v) c.polvo(v.x, v.y, v.z, 3 + e.fuerza * 0.4, 1); if (e.id === yo) this.manos.cae = Math.min(1.4, e.fuerza / 11); break; }
 			case 'barrida': { const v = this.vistas.get(e.id); if (v) c.polvo(v.x, v.y, v.z, 7, 1.3); break; }
 			case 'trampolin': { const v = this.vistas.get(e.id); if (v) c.aparece(v.x, v.y, v.z, 0.3, 1, 0.9); break; }
+			case 'zarpa': { const v = this.vistas.get(e.id); if (v) v.zarpa = 0.01; break; }
+			case 'ruge': { const v = this.vistas.get(e.id); if (v) v.zarpa = 0.01; break; }
+			case 'pisoton': { const v = this.vistas.get(e.id); if (v) { for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2; c.polvo(v.x + Math.cos(a) * (1.2 + (k % 3) * 1.4), v.y, v.z + Math.sin(a) * (1.2 + (k % 3) * 1.4), 3, 1.8); } this.sacude = Math.min(1.2, this.sacude + topar(1.3 - Math.hypot(v.x - cam.x, v.z - cam.z) / 14, 0, 1)); } break; }
+			case 'levanta': case 'compra': { const v = this.vistas.get(e.id); if (v) c.aparece(v.x, v.y, v.z, 0.4, 1, 0.5); break; }
 			case 'recarga': break;
 		}
 	}
@@ -157,6 +169,9 @@ export class Escenario {
 			v.tiro = Math.max(0, v.tiro - dt * 8);
 			v.golpe = Math.max(0, v.golpe - dt * 9);
 			if (v.caido >= 0) v.caido += dt;
+			v.nace = Math.max(0, v.nace - dt);
+			if (v.zarpa > 0) { v.zarpa += dt * (j.zombi === 4 ? 1.1 : j.zombi === 3 ? 1.25 : 1.9); if (v.zarpa >= 1) v.zarpa = 0; }
+			v.tumbado = hacia(v.tumbado, j.derribo > 0 ? 1 : 0, 12, dt);
 			// Cuánto sol y cielo le llega, preguntando de vez en cuando.
 			if (++v.mira % 7 === 0) {
 				v.mSol = m.rayo(v.x, v.y + 1.1, v.z, sx, sy, sz, 60) ? 0 : 1;
@@ -210,7 +225,7 @@ export class Escenario {
 		for (const j of this.todos(p)) {
 			const v = this.vista(j), muerto = !j.vivo;
 			if (muerto && (v.caido < 0 || v.caido > 6)) continue;
-			if (!muerto) sombras.push([v.x, v.y, v.z, 0.5]);
+			if (!muerto) sombras.push([v.x, v.y, v.z, 0.5 * j.talla]);
 			if (propia && j === yo) continue;
 			// Lo que queda a la espalda no se dibuja.
 			const dx = v.x - cam.x, dz = v.z - cam.z;
@@ -218,14 +233,16 @@ export class Escenario {
 			const s = Math.sin(v.giro), q = Math.cos(v.giro), t = j.armas[j.arma], a = ARMAS[t];
 			posar({
 				x: muerto ? v.donde[0] : v.x, y: muerto ? v.donde[1] : v.y, z: muerto ? v.donde[2] : v.z, giro: muerto ? v.donde[3] : v.giro, alza: v.alza, lado: j.vx * q - j.vz * s, frente: -j.vx * s - j.vz * q,
-				fase: v.fase, baja: v.baja, barre: v.barre, aire: v.aire * (1 - v.barre), arma: t, recarga: j.recarga > 0 ? 1 - j.recarga / a.recarga : 0, tiro: v.tiro, baile: j.vivo ? j.baile : 0, cualBaile: j.id % 2, caido: muerto ? v.caido : -1, caeA: v.caeA, t: this.t + j.id
+				fase: v.fase * (j.zombi ? 1.25 / j.talla : 1), baja: v.baja * (1 - v.tumbado), zombi: j.zombi > 0, zarpa: v.zarpa, tumbado: v.tumbado, barre: v.barre, aire: v.aire * (1 - v.barre), arma: t, recarga: j.recarga > 0 ? 1 - j.recarga / a.recarga : 0, tiro: v.tiro, baile: j.vivo ? j.baile : 0, cualBaile: j.id % 2, caido: muerto ? v.caido : -1, caeA: v.caeA, t: this.t + j.id
 			}, v.huesos, v.arma);
+			if (j.zombi) { v.arma.fill(0); this.crecer(v.huesos, muerto ? v.donde[0] : v.x, muerto ? v.donde[1] : v.y, muerto ? v.donde[2] : v.z, j.talla, muerto ? 0 : -1.75 * (v.nace / NACE) ** 1.6 * j.talla); }
 			const lleva = p.cosas.length ? cargaDe(p, j) : undefined, borde = j === yo || !yo ? undefined : enemigos(yo, j) ? this.borde : this.aliado, luz = { sol: v.sol, cielo: v.cielo, golpe: Math.max(v.golpe * 0.75, j.protegido > 0 ? 0.25 + Math.sin(this.t * 24) * 0.2 : 0), borde };
 			f.push({ malla: this.cuerpos[ASPECTOS[j.aspecto % ASPECTOS.length].cabeza], huesos: v.huesos, paleta: v.paleta, ...luz });
 			if (lleva?.clase === 'bola' && !muerto) { const m = new Float32Array(16); if (v.arma[15]) { m.set(v.arma); m[13] += 0.06; f.push({ malla: this.bola, huesos: m, paleta: this.pintas.bazuca, sol: v.sol, cielo: v.cielo }); } }
 			else if (v.arma[15]) { f.push({ malla: this.armas[t], huesos: v.arma, paleta: this.pintas[t], ...luz }); this.enCargador(v.arma, v.carga, t); if (!(t === 'bazuca' && j.balas[j.arma] === 0)) f.push({ malla: this.cargas[t], huesos: v.carga, paleta: this.pintas[t], ...luz }); }
 		}
 		this.ponerCosas(p, f, mq, yo, cam);
+		if (p.horda) this.ponerPuestos(p, f, mq);
 		for (const c of p.cohetes) {
 			if (c.granada) {
 				const r = this.cohetes.get(c.id), g = giroXYZ(r ? mezclar(r.x, c.x, k) : c.x, (r ? mezclar(r.y, c.y, k) : c.y) + 0.01, r ? mezclar(r.z, c.z, k) : c.z, c.vida * 7, c.vida * 3, c.vida * 5);
@@ -263,6 +280,24 @@ export class Escenario {
 		} else if (propia && yo?.vivo) posarManos(m, this.mm[0], this.mm[1], this.mm[2], this.mm[3]);
 		const luces = [...this.luces].sort((a, b) => b.r * (1 - b.t / b.dura) - a.r * (1 - a.t / a.dura)).slice(0, 3).map((l) => { const q = (1 - l.t / l.dura) * (this.calma ? 0.5 : 1); return { ...l, r: l.r * q, g: l.g * q, b: l.b * q }; });
 		return { camara: cam, t: this.t, figuras: f, manos, fovManos: this.fovManos, destellos: this.destellos, luces, manchas: mq, chispas: this.quads, gris };
+	}
+	/** Agranda un cuerpo desde sus pies y lo hunde en el piso mientras sale. */
+	private crecer(h: Float32Array, x: number, y: number, z: number, s: number, hundido: number) {
+		const o = [x, y, z];
+		for (let i = 0; i < h.length; i += 16) {
+			for (let k = 0; k < 11; k++) h[i + k] *= s;
+			for (let k = 0; k < 3; k++) h[i + 12 + k] = o[k] + (h[i + 12 + k] - o[k]) * s;
+			h[i + 13] += hundido;
+		}
+	}
+	private ponerPuestos(p: Partida, f: Figura[], mq: Quads) {
+		for (const s of p.mundo.datos.lugares.puestos ?? []) {
+			const a = Math.atan2(s.x, s.z), v = s.vende as Venta, y = s.y + 1.62 + Math.sin(this.t * 2 + s.x) * 0.06, g = this.t * 1.1 + s.z;
+			f.push({ malla: this.puesto, huesos: giroXYZ(s.x, s.y, s.z, 0, a, 0), paleta: this.pintas.bazuca, sol: 0.8, cielo: 1 });
+			const m = v === 'granadas' ? this.granada : v === 'botiquin' ? this.olla : v === 'taller' ? this.engranaje : this.armas[v];
+			f.push({ malla: m, huesos: giroXYZ(s.x, y, s.z, 0, g, 0), paleta: this.pintas[v] ?? this.pintas.bazuca, sol: 1, cielo: 1, borde: [0.9, 0.75, 0.2] });
+			plano(mq, s.x, s.y + 0.02, s.z, 0, 1, 0, 1.5, 0, S.brillo, 1, 0.8, 0.25, 0.4 + Math.sin(this.t * 3) * 0.1);
+		}
 	}
 	/** Banderas en su base, tiradas o en la espalda de alguien, y la bola si nadie la lleva. */
 	private ponerCosas(p: Partida, f: Figura[], mq: Quads, yo: Jugador | undefined, cam: Camara) {

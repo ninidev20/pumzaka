@@ -13,6 +13,40 @@ const UA = 'Mozilla/5.0 (Linux; Android 14; SM-G990E) AppleWebKit/537.36 (KHTML,
 let malas = 0;
 const prueba = (n, ok, d = '') => { console.log(ok ? '✓' : '✗', n, d); if (!ok) malas++; };
 
+/** Zombis: la horda, comprar en un puesto, quedar tumbado y el jefe. */
+async function zombis(p, f, foto, w, tactil) {
+	await f.evaluate(() => { const j = window.pumzaka; clearInterval(window.__inmortal); if (j.pantalla !== 'menu') j.salir(); j.ajustes.mapa = 'casco'; j.ajustes.modo = 'zombis'; j.ajustes.compas = 1; });
+	await p.waitForTimeout(300);
+	await f.click('.cual'); await p.waitForTimeout(400); await foto(`zombis-escoger-${w}`);
+	await f.evaluate(() => {
+		const j = window.pumzaka; j.jugar();
+		window.__planta = (que) => { clearInterval(window.__p); window.__p = setInterval(() => { const y = j.yo, z = j.p; if (!y) return;
+			if (que === 'puesto') { const s = z.mundo.datos.lugares.puestos.find((q) => q.vende === 'rifle'); Object.assign(y, { x: s.x, y: s.y, z: s.z, vx: 0, vz: 0, vida: 100, protegido: 1, vivo: true, derribo: 0 }); }
+			if (que === 'tumbado') { y.vida = 1; y.derribo = 17; y.seguros = 0; y.ayuda = 0.55; for (const q of z.jugadores) if (!q.zombi && q !== y) { q.vida = 100; q.protegido = 1; } }
+			if (que === 'jefe') { y.derribo = 0; y.vida = 100; y.protegido = 1; } }, 8); };
+		window.__planta('puesto'); j.yo.puntos = 5000;
+	});
+	await p.waitForTimeout(900);
+	await foto(`zombis-puesto-${w}`);
+	if (tactil) {
+		prueba('sale el botón de comprar', await f.locator('.compra').count() === 1);
+		const cajas = await f.evaluate(() => [...document.querySelectorAll('.zona button, .zona .quieta, .marcador, .hud .vida, .hud .puntos')].filter((q) => q.offsetParent !== null || getComputedStyle(q).position === 'fixed').map((q) => { const r = q.getBoundingClientRect(); return { n: q.getAttribute('aria-label') || q.className, a: r.left, b: r.top, c: r.right, d: r.bottom }; }));
+		const choques = []; for (const [i, q] of cajas.entries()) { if (q.a < -1 || q.c > w + 1) choques.push(q.n + ' se sale'); for (const o of cajas.slice(i + 1)) if (Math.min(q.c, o.c) - Math.max(q.a, o.a) > 6 && Math.min(q.d, o.d) - Math.max(q.b, o.b) > 6) choques.push(`${q.n} con ${o.n}`); }
+		prueba('ningún botón se monta sobre otro', choques.length === 0, choques.join(', '));
+		await f.tap('.compra'); await p.waitForTimeout(200);
+	} else { await p.keyboard.press('KeyF', { delay: 120 }); await p.waitForTimeout(200); }
+	prueba('se compra el rifle', await f.evaluate(() => window.pumzaka.yo.armas.includes('rifle')));
+	await f.evaluate(() => { const j = window.pumzaka, h = j.p.horda; window.__planta('jefe'); h.oleada = 4; h.porSalir = 0; h.descanso = 0.1; for (const q of j.p.jugadores) if (q.zombi) q.vivo = false; });
+	await f.waitForFunction(() => window.pumzaka.p.jugadores.some((q) => q.zombi === 4 && q.vivo && q.saca <= 0), null, { timeout: 60000 });
+	await f.evaluate(() => { const j = window.pumzaka, y = j.yo, z = j.p.jugadores.find((q) => q.zombi === 4); Object.assign(y, { x: 1.8, y: 0, z: 18 }); Object.assign(z, { x: 2, y: 0, z: 12.8, golpea: 0 }); j.controles.giro = 0; j.controles.alza = 0; });
+	await p.waitForTimeout(350); await foto(`zombis-jefe-${w}`);
+	await f.evaluate(() => window.__planta('tumbado')); await p.waitForTimeout(500); await foto(`zombis-tumbado-${w}`);
+	await f.evaluate(() => { const j = window.pumzaka; clearInterval(window.__p); for (const q of j.p.jugadores) if (!q.zombi) { q.seguros = 0; q.derribo = 0.01; q.ayuda = 0; q.vida = 1; } });
+	await f.waitForFunction(() => window.pumzaka.pantalla === 'fin', null, { timeout: 20000 });
+	await p.waitForTimeout(900); await foto(`zombis-fin-${w}`);
+	prueba('la partida de zombis termina', true);
+}
+
 for (const [nombre, w, h, ruta] of [['parado', 360, 780, '/'], ['acostado', 780, 360, '/'], ['en marco', 360, 780, '/marco'], ['dice que tiene mouse', 390, 844, '/']]) {
 	const c = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: UA }), p = await c.newPage(), errores = [];
 	if (nombre.startsWith('dice')) await p.addInitScript(() => { const m = window.matchMedia.bind(window); window.matchMedia = (q) => (q.includes('any-pointer: fine') ? { matches: true, addEventListener() {} } : m(q)); });
@@ -105,6 +139,19 @@ for (const [nombre, w, h, ruta] of [['parado', 360, 780, '/'], ['acostado', 780,
 		prueba(`abre ${m}`, await J(() => window.pumzaka.pantalla === 'jugando' && window.pumzaka.p.mundo.datos.id) === m);
 		await foto(m);
 	}
+	if (nombre === 'parado' || nombre === 'acostado') await zombis(p, f, foto, w, true);
+	await c.close();
+}
+
+// Las medidas más chicas, un celular alto y una computadora: que nada se monte encima de nada.
+for (const [w, h, tactil] of [[320, 568, true], [390, 844, true], [1280, 720, false]]) {
+	const c = await b.newContext(tactil ? { viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: UA } : { viewport: { width: w, height: h } }), p = await c.newPage(), errores = [];
+	p.on('pageerror', (e) => errores.push(e.message));
+	await p.goto('http://localhost:8123/#prueba');
+	await p.waitForFunction(() => window.pumzaka?.pantalla === 'menu');
+	console.log(`\nzombis ${w}×${h}`);
+	await zombis(p, p, async (n) => { if (process.env.FOTOS_EN_REGISTRO) console.log(`FOTO ${n} ${(await p.screenshot({ type: 'jpeg', quality: 45, scale: 'css' })).toString('base64')}`); }, w, tactil);
+	prueba('sin errores', errores.length === 0, errores.slice(0, 3).join(' | '));
 	await c.close();
 }
 await b.close();

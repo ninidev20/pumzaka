@@ -13,7 +13,7 @@ export interface Bloque {
 	/** Largo del dibujo de la textura: 0 repite por metro, 1 la estira a la cara completa. */
 	entera?: boolean;
 }
-export interface Punto { x: number; y: number; z: number; giro?: number; equipo?: number }
+export interface Punto { x: number; y: number; z: number; giro?: number; equipo?: number; /** Lo que vende, si es un puesto. */ vende?: string }
 export interface Trampolin { x: number; y: number; z: number; r: number; vx: number; vy: number; vz: number }
 export interface DatosMapa {
 	id: string;

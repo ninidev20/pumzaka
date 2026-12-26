@@ -10,7 +10,7 @@
 	function toca(b: Boton) {
 		const d = j.controles.dedo;
 		if (b === 'apuntar') { apunta = !apunta; d.apuntar = apunta; }
-		else if (b === 'recargar' || b === 'bailar' || b === 'lanzar') d[b] = true;
+		else if (b === 'recargar' || b === 'bailar' || b === 'lanzar' || b === 'usar') d[b] = true;
 		else if (b === 'pausa') j.pausar();
 		else if (b === 'habla') j.verFrases = !j.verFrases;
 		else if (b.startsWith('arma')) d.arma = +b.slice(4);
@@ -32,6 +32,7 @@
 	<button class="pausa" aria-label="Pausa" data-b="pausa">II</button>
 	<button class="baila" aria-label="Bailar" data-b="bailar">Bailar</button>
 	{#if h.granadas}<button class="bomba" aria-label="Tirar granada" data-b="lanzar"><Arma n="granada" alto={20} /><small>{h.granadas}</small></button>{/if}
+	{#if h.compra}<button class={['compra', { no: h.compra.no }]} data-b="usar"><b>{h.compra.nombre}</b><small>{h.compra.no || `Comprar por ${h.compra.precio}`}</small></button>{/if}
 	{#if j.red}<button class="habla" aria-label="Decir algo" data-b="habla">Decir</button>{/if}
 </div>
 
@@ -53,6 +54,8 @@
 	.armas { position: absolute; right: calc(var(--orillad) + 74px); bottom: calc(var(--abajo) + 156px); display: flex; gap: 6px; }
 	.armas button { position: static; width: 54px; height: 42px; border-radius: 10px; } .armas .puesta { background: var(--amarillo); color: var(--tinta); }
 	.pausa { left: var(--orilla); top: calc(var(--arriba) + 44px); width: 44px; height: 44px; border-radius: 10px; font: 400 16px var(--letrero); }
+	.compra { left: 50%; bottom: calc(var(--abajo) + 26px); transform: translateX(-50%); width: auto; min-width: 136px; padding: 7px 14px 8px; border-radius: 12px; background: var(--amarillo); color: var(--tinta); border-color: var(--tinta); line-height: 1.15; } .compra b { font: 400 17px/1.1 var(--letrero); } .compra small { font-size: 15px; font-weight: 700; } .compra.no { background: #3a3148e0; color: var(--crema); border-color: #fff4de90; }
+	@media (max-aspect-ratio: 1/1) { .compra { bottom: calc(var(--abajo) + 232px); left: 34%; } }
 	.habla { right: var(--orillad); top: 27%; width: auto; padding: 0 12px; height: 44px; border-radius: 10px; font-size: 15px; font-weight: 700; }
 	.baila { left: calc(var(--orilla) + 52px); top: calc(var(--arriba) + 44px); width: auto; padding: 0 12px; height: 44px; border-radius: 10px; font-size: 15px; font-weight: 700; }
 	@media (max-aspect-ratio: 1/1) { .recarga { right: calc(var(--orillad) + 134px); width: 52px; height: 52px; } .quieta { left: var(--orilla); margin: 0; } .quieta { width: 98px; height: 98px; } .quieta i { left: 25px; top: 25px; } }

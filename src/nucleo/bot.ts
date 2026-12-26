@@ -4,6 +4,7 @@ import { Azar } from './azar';
 import { ARMAS, GRANADA, type TipoArma } from './datos';
 import { cargaDe, enCasa } from './objetivos';
 import type { Caminos } from './caminos';
+import { noCompra, puestoCerca, type Venta } from './zombis';
 import { altoOjos, armaDe, enemigos, QUIETO, type Entrada, type Jugador, type Partida } from './partida';
 
 export interface Nivel {
@@ -141,12 +142,13 @@ export class Bot {
 			}
 		}
 		if (ve) this.bombas = 0;
+		if (p.horda && p.t % 20 === this.piensa) { const s = puestoCerca(p, j); if (s && this.antojo(p, j) === s) e.usar = true; }
 		return e;
 	}
 
 	/** El arma que más conviene a esa distancia, de las que trae. */
 	private escoger(j: Jugador, d: number): TipoArma {
-		const nota = (a: TipoArma) => a === 'sniper' ? (d > 26 ? 9 : 1) : a === 'bazuca' ? (d > 6.5 && d < 20 && this.id % 3 === 0 ? 8 : 0.5) : a === 'escopeta' ? (d < 8 ? 7 : d < 12 ? 3 : 0.8) : a === 'rifle' ? (d > 13 ? 6 : 4.6) : a === 'metralleta' ? (d < 24 ? 5 : 3.5) : 2;
+		const nota = (a: TipoArma) => a === 'pistola' ? 2 : a === 'sniper' ? (d > 26 ? 9 : 1) : a === 'bazuca' ? (d > 6.5 && d < 20 && this.id % 3 === 0 ? 8 : 0.5) : a === 'escopeta' ? (d < 8 ? 7 : d < 12 ? 3 : 0.8) : a === 'rifle' ? (d > 13 ? 6 : 4.6) : a === 'metralleta' ? (d < 24 ? 5 : 3.5) : 2;
 		return j.armas.reduce((m, a) => (nota(a) > nota(m) ? a : m));
 	}
 
@@ -175,7 +177,7 @@ export class Bot {
 			const aqui = c.cercano(j.x, j.y, j.z);
 			this.meta = this.elegir(p, c, j, o);
 			this.ruta = c.ruta(aqui, this.meta);
-			if (!this.ruta.length) this.ruta = [{ n: aqui, modo: 0 }];
+			if (!this.ruta.length && aqui >= 0) this.ruta = [{ n: aqui, modo: 0 }];
 		}
 		let wx = 0, wz = 0;
 		const s = this.ruta[0];
@@ -204,6 +206,21 @@ export class Bot {
 		e.mz = wz;
 	}
 
+	/** Contra la horda: primero levantar, después comprar. */
+	private compania(p: Partida, j: Jugador): { x: number; y: number; z: number } | null {
+		const t = p.jugadores.find((q) => q !== j && !q.zombi && q.vivo && q.derribo > 0);
+		if (t && (Math.hypot(t.x - j.x, t.z - j.z) < 16 || this.azar.n() < 0.6)) return t;
+		const quiere = this.antojo(p, j);
+		if (quiere) return quiere;
+		const o = p.jugadores.find((q) => q !== j && !q.zombi && !q.bot && q.vivo);
+		return o && Math.hypot(o.x - j.x, o.z - j.z) > 11 ? { x: o.x + this.azar.entre(-4, 4), y: o.y, z: o.z + this.azar.entre(-4, 4) } : null;
+	}
+	private antojo(p: Partida, j: Jugador) {
+		const larga = j.armas.some((a) => a === 'rifle' || a === 'metralleta'), l: Venta[] = larga ? (j.vidaMax > 100 ? ['taller'] : ['botiquin', 'taller']) : ['metralleta', 'rifle', ...(j.armas.includes('escopeta') ? [] : ['escopeta' as const])];
+		for (const v of l) if (!noCompra(j, v)) { const s = p.mundo.datos.lugares.puestos?.find((q) => q.vende === v); if (s) return s; }
+		return null;
+	}
+
 	/** Adónde ir por el objetivo del modo, o null para pelear por ahí. */
 	private mision(p: Partida, j: Jugador): { x: number; y: number; z: number } | null {
 		const z = this.azar, mia = cargaDe(p, j), cerca = (q: { x: number; y: number; z: number }, r: number) => ({ x: q.x + z.entre(-r, r), y: q.y, z: q.z + z.entre(-r, r) });
@@ -224,7 +241,7 @@ export class Bot {
 
 	/** A la bulla: donde suena o donde lo vio por última vez; si no, a cualquier parte. */
 	private elegir(p: Partida, c: Caminos, j: Jugador, o?: Jugador): number {
-		const z = this.azar, va = p.cosas.length ? this.mision(p, j) : null;
+		const z = this.azar, va = p.cosas.length ? this.mision(p, j) : p.horda ? this.compania(p, j) : null;
 		if (va) return c.cercano(va.x, va.y, va.z);
 		if (o || this.perdido > 0) if (Math.hypot(this.donde.x - j.x, this.donde.z - j.z) > 3) return c.cercano(this.donde.x, this.donde.y, this.donde.z);
 		const vivos = p.jugadores.filter((q) => q !== j && q.vivo && enemigos(j, q));

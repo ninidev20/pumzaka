@@ -3,13 +3,13 @@
 	import Tabla from './Tabla.svelte';
 	let { j }: { j: Juego } = $props();
 	const puesto = $derived(j.filas.findIndex((f) => f.yo) + 1);
-	const dicho = $derived(j.hud.equipos ? (j.ganaron > 0 ? '¡Ganamos!' : j.ganaron < 0 ? 'Ganaron ellos' : 'Empate') : puesto === 1 ? '¡Ganaste!' : puesto <= 3 ? 'Al podio' : `Quedaste de ${puesto}.º`);
+	const dicho = $derived(j.hud.horda ? `Oleada ${j.hud.nuestros}` : j.hud.equipos ? (j.ganaron > 0 ? '¡Ganamos!' : j.ganaron < 0 ? 'Ganaron ellos' : 'Empate') : puesto === 1 ? '¡Ganaste!' : puesto <= 3 ? 'Al podio' : `Quedaste de ${puesto}.º`);
 </script>
 
 <section aria-label="Fin de la partida">
 	<h2>{dicho}</h2>
 	<div class="caja">
-		{#if j.hud.equipos}<p>Nosotros {j.hud.nuestros}, ellos {j.hud.ellos}</p>{/if}
+		{#if j.hud.horda}<p>{j.hud.nuestros > 1 ? `Aguantaron ${j.hud.nuestros - 1} ${j.hud.nuestros === 2 ? 'oleada' : 'oleadas'}` : 'Ni una oleada. Dale otra vez.'}</p>{:else if j.hud.equipos}<p>Nosotros {j.hud.nuestros}, ellos {j.hud.ellos}</p>{/if}
 		<Tabla filas={j.filas} {j} />
 		{#if j.red}<p>{j.red.otra > 0 ? `La próxima arranca en ${j.red.otra}` : 'Ya casi arranca la próxima'}</p>{/if}
 		<div class="fila">{#if j.red}<button class="boton" onclick={() => (j.verFrases = !j.verFrases)}>Decir algo</button>{:else}<button class="boton" onclick={() => j.jugar()}>Otra partida</button>{/if}<button class="boton otro" onclick={() => j.salir()}>Salir</button></div>

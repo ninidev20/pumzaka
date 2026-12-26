@@ -48,3 +48,5 @@ export class Piezas {
 
 /** Puntos para aparecer, dobles por media vuelta y mirando al centro. */
 export const aparecerDoble = (l: [number, number, number][]) => [...l, ...l.map(([x, y, z]) => [-x, y, -z])].map(([x, y, z]) => ({ x, y, z, giro: Math.atan2(x, z) }));
+/** Puestos de compra: cada renglón da uno aquí y otro al otro lado, con lo que vende cada uno. */
+export const puestosDobles = (l: [number, number, number, string, string][]) => l.flatMap(([x, y, z, a, b]) => [{ x, y, z, vende: a }, { x: -x, y, z: -z, vende: b }]);

@@ -1,7 +1,7 @@
 // «Casco Viejo»: una plaza con glorieta entre casas de balcón, a pleno sol. Media vuelta y es igual:
 // lo que tiene un equipo lo tiene el otro.
 import type { DatosMapa } from '../mapa';
-import { aparecerDoble, Piezas } from './piezas';
+import { aparecerDoble, Piezas, puestosDobles } from './piezas';
 
 const ROSA = 0xf0a08c, MENTA = 0x9fd6bc, CIELO = 0x8fc2e0, AMAR = 0xf6cf74, CREMA = 0xf7ead0, LILA = 0xc9b0dc, CORAL = 0xe98468, BLANCO = 0xfdf6e6;
 
@@ -50,6 +50,7 @@ export function casco(): DatosMapa {
 		p.pared('z', -19.85, -13.7, -5.3, 3.2, 5.9, 0.3, 'estuco', ROSA, [[-10.5, -8.5, 4.2, 5.3]]);
 		p.pared('z', -9.15, -13.7, -5.3, 3.2, 5.9, 0.3, 'estuco', ROSA, [[-10.6, -8.8, 3.2, 5.4]]);
 		p.de(-20.5, 5.9, -14.5, -8.5, 6.15, -4.5, 'teja');
+		p.de(-20.5, 6.15, -14.5, -8.5, 9, -4.5, 'invisible');
 		p.de(-19.4, 3, -5, -10.6, 3.2, -3.3, 'madera', 0xc99a6a);
 		p.de(-19.4, 3.2, -3.42, -14.6, 4.05, -3.3, 'metal', 0x3c7a6c);
 		p.de(-13, 3.2, -3.42, -10.6, 4.05, -3.3, 'metal', 0x3c7a6c);
@@ -92,7 +93,7 @@ export function casco(): DatosMapa {
 		id: 'casco', nombre: 'Casco Viejo', limites: [-28, -22, 28, 22], fondo: -8, bloques: p.bloques,
 		aparecer: aparecerDoble([[-26, 0, -19.5], [-12, 0, -19.5], [4.6, 0, -19.6], [15, 0, -19.6], [26, 0, -19.4], [26, 0, -10], [-25.8, 0, -7]]),
 		trampolines: [{ x: 9.4, y: 0.3, z: 1.4, r: 0.95, vx: -6.4, vy: 14.6, vz: -0.8 }, { x: -9.4, y: 0.3, z: -1.4, r: 0.95, vx: 6.4, vy: 14.6, vz: 0.8 }],
-		lugares: { bases: [{ x: -24.6, y: 0, z: -9, giro: -Math.PI / 2 }, { x: 24.6, y: 0, z: 9, giro: Math.PI / 2 }], bola: [{ x: 0, y: 0.8, z: 0 }] },
+		lugares: { podio: [{ x: 6, y: 0, z: -1, giro: Math.PI / 2 }], bases: [{ x: -24.6, y: 0, z: -9, giro: -Math.PI / 2 }, { x: 24.6, y: 0, z: 9, giro: Math.PI / 2 }], bola: [{ x: 0, y: 0.8, z: 0 }], puestos: puestosDobles([[-10.8, 0, -8.6, 'escopeta', 'metralleta'], [2.6, 0, -12.6, 'rifle', 'sniper'], [20.6, 0, -15.6, 'granadas', 'botiquin'], [-26.4, 0, 5.4, 'bazuca', 'taller']]) },
 		sol: [0.42, 0.8, 0.4]
 	};
 }

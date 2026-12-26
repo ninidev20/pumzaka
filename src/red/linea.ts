@@ -6,6 +6,7 @@ import { ARMAS, CUERPO, DT, GRANADA, type TipoArma } from '../nucleo/datos';
 import type { Mundo } from '../nucleo/mapa';
 import { MODOS, type Modo } from '../nucleo/reglas';
 import { actuar, crearPartida, empujar, jugadorNuevo, QUIETO, volar, type Entrada, type Evento, type Jugador, type Partida } from '../nucleo/partida';
+import { ZOMBIS } from '../nucleo/zombis';
 import { CADA, Escribe, escribirEntradas, Lee, leerFoto, redondear, resta16, TIPO, VERSION, type Ajeno, type DelNavegador, type DelServidor, type Foto, type Orden, type Quien } from './cable';
 
 export interface Enchufe { enviar(d: string | Uint8Array<ArrayBuffer>): void; cerrar(): void }
@@ -128,8 +129,8 @@ export class Linea {
 		this.gente = l;
 		if (!this.p) return;
 		this.p.jugadores = l.map((q) => {
-			const j = this.p.jugadores.find((o) => o.id === q.id) ?? Object.assign(jugadorNuevo(q.id, q.nombre, q.bot, q.aspecto, q.equipo), { y: -50 });
-			j.nombre = q.nombre;
+			const j = this.p.jugadores.find((o) => o.id === q.id) ?? Object.assign(jugadorNuevo(q.id, q.nombre, q.bot, q.aspecto, q.equipo), { y: -50, zombi: q.zombi ? 1 : 0 });
+			if (!q.zombi) j.nombre = q.nombre;
 			j.equipo = q.equipo;
 			return j;
 		});
@@ -147,6 +148,7 @@ export class Linea {
 		if (this.fotos.length > 40) this.fotos.shift();
 		p.queda = f.queda;
 		p.puntos = f.puntos;
+		if (p.horda) p.horda.oleada = f.puntos[0];
 		for (const a of f.ajenos) { const j = p.jugadores.find((q) => q.id === a.id); if (j) { j.bajas = a.bajas; j.muertes = a.muertes; } }
 		for (const q of f.eventos) this.repartir(q);
 		if (!yo || !f.propio) return;
@@ -261,6 +263,7 @@ export class Linea {
 			const j = c.lleva ? this.p.jugadores.find((o) => o.id === c.lleva) : undefined, r = Math.min(1, k);
 			if (j) { c.x = j.x; c.y = j.y + 0.9; c.z = j.z; } else { c.x = q.x + (s.x - q.x) * r; c.y = q.y + (s.y - q.y) * r; c.z = q.z + (s.z - q.z) * r; }
 		});
+		if (this.p.horda) for (const j of this.p.jugadores) if (j.zombi && j.vivo && !a.ajenos.some((q) => q.id === j.id)) j.vivo = false;
 		for (const q of a.ajenos) {
 			if (q.id === this.yo?.id) continue;
 			const j = this.p.jugadores.find((o) => o.id === q.id);
@@ -272,6 +275,8 @@ export class Linea {
 			j.vivo = (brinca && k < 1 ? q : h).vivo;
 			const m = this.muertos.get(j.id);
 			if (m !== undefined) { if (t >= m + CADA) this.muertos.delete(j.id); else j.vivo = false; }
+			if (h.zombi && h.zombi !== j.zombi) { const t = ZOMBIS[h.zombi as 1]; j.zombi = h.zombi; j.talla = t.talla; j.aspecto = t.aspecto; j.nombre = t.nombre; }
+			if (this.p.horda) { j.derribo = h.tumbado ? 1 : 0; j.ayuda = h.ayuda; j.vidaMax = 1; j.vida = h.sangre; }
 			j.suelo = h.suelo; j.alto = h.bajo ? CUERPO.agachado : CUERPO.alto; j.barre = h.barre ? 0.3 : 0; j.protegido = h.protegido ? 1 : 0; j.celebra = h.celebra;
 			j.arma = Math.max(0, j.armas.indexOf(h.arma));
 			if (j.armas[j.arma] !== h.arma) { j.armas = [h.arma]; j.balas = [ARMAS[h.arma].cargador]; j.arma = 0; }

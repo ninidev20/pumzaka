@@ -179,6 +179,30 @@ describe('en línea', () => {
 		expect(a.p.queda).toBeGreaterThan(290);
 	});
 
+	test('cuatro personas juegan a los zombis en línea y ven lo mismo que el servidor', () => {
+		const { casa, linea, pasar } = armar(40, 12), l = ['Ana', 'Beto', 'Caro', 'Dani'].map((n) => linea(n, { modo: 'zombis' }));
+		const bots = l.map((_, i) => new Bot(0, NIVELES.normal, 30 + i)), quinto = { l: null as Linea | null };
+		let tope = 0, malos = 0, mirados = 0, vistos = 0;
+		pasar(60 * 100, (i) => {
+			l.forEach((a, k) => { if (!lista(a)) return; (bots[k] as { id: number }).id = a.yo!.id; a.tic(bots[k].decidir(a.p, caminosDe(a.p.mundo.datos.id))); });
+			if (i === 60) quinto.l = linea('Eli', { modo: 'zombis' });
+			const s = [...casa.salas.values()][0], a = l[0];
+			if (i < 120 || !lista(a) || s.p.fin) return;
+			const de = s.p.jugadores.filter((j) => j.zombi && j.vivo), mios = a.p.jugadores.filter((j) => j.zombi && j.vivo);
+			tope = Math.max(tope, de.length); vistos = Math.max(vistos, mios.length);
+			for (const z of mios) { mirados++; const d = s.p.jugadores.find((j) => j.id === z.id)!; if (d.vivo && Math.hypot(d.x - z.x, d.z - z.z) > 2.5) malos++; }
+		});
+		const s = [...casa.salas.values()][0], p = s.p;
+		console.log('zombis en línea: oleada', p.horda!.oleada, 'tope', tope, 'vistos', vistos, 'corridos', malos, 'de', mirados, l.map((a) => JSON.stringify(a.cuenta)).join(' '));
+		expect(s.personas.size).toBe(4);
+		expect(casa.salas.size).toBe(2);
+		expect(p.jugadores.filter((j) => j.bot && !j.zombi).length).toBe(0);
+		expect(p.horda!.oleada).toBeGreaterThan(1);
+		expect(vistos).toBeGreaterThan(5);
+		expect(malos).toBeLessThan(mirados * 0.02);
+		for (const a of l) { const yo = p.jugadores.find((j) => j.id === a.yo!.id)!; expect(Math.abs(a.yo!.puntos - yo.puntos)).toBeLessThan(200); expect(a.p.horda!.oleada).toBe(p.horda!.oleada); }
+	}, 30000);
+
 	test('frases con freno y un reporte por persona', () => {
 		const dichas: number[] = [], { casa, linea, pasar, notas } = armar(5), a = linea('Ana'), b = linea('Beto', {}, { frase: (_i, n) => dichas.push(n) });
 		pasar(20, () => {});

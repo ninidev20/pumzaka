@@ -4,9 +4,10 @@ import { ARMAS, CUERPO, type TipoArma } from '../nucleo/datos';
 import type { Cosa } from '../nucleo/objetivos';
 import { type Causa, type Entrada, type Evento, type Jugador, type Partida } from '../nucleo/partida';
 import type { Modo } from '../nucleo/reglas';
+import type { Clase } from '../nucleo/zombis';
 
 /** Sube cada vez que cambia lo que viaja: una página vieja se entera y pide recargar. */
-export const VERSION = 3;
+export const VERSION = 4;
 /** Cada cuántos tics sale una foto de la partida. */
 export const CADA = 2;
 export const TIPO = { entradas: 1, foto: 2, eco: 3 } as const;
@@ -61,7 +62,7 @@ export function escribirEntradas(w: Escribe, l: Orden[]) {
 		w.u16(visto & 65535);
 		w.i8(e.mx * 100); w.i8(e.mz * 100);
 		w.u16(giro16(e.giro)); w.i16(e.alza * KA);
-		w.u8((e.saltar ? 1 : 0) | (e.agachar ? 2 : 0) | (e.disparar ? 4 : 0) | (e.apuntar ? 8 : 0) | (e.recargar ? 16 : 0) | (e.bailar ? 32 : 0) | (e.lanzar ? 64 : 0));
+		w.u8((e.saltar ? 1 : 0) | (e.agachar ? 2 : 0) | (e.disparar ? 4 : 0) | (e.apuntar ? 8 : 0) | (e.recargar ? 16 : 0) | (e.bailar ? 32 : 0) | (e.lanzar ? 64 : 0) | (e.usar ? 128 : 0));
 		w.i8(e.arma);
 	}
 }
@@ -72,7 +73,7 @@ export function leerEntradas(r: Lee): Orden[] | null {
 	const l: Orden[] = [];
 	for (let i = 0; i < n; i++) {
 		const num = r.u16(), visto = r.u16(), mx = Math.max(-1, r.i8() / 100), mz = Math.max(-1, r.i8() / 100), g = r.u16() / K16, alza = r.i16() / KA, b = r.u8(), arma = r.i8();
-		l.push({ n: num, visto, e: { mx: Math.min(1, mx), mz: Math.min(1, mz), giro: g > Math.PI ? g - VUELTA : g, alza, saltar: !!(b & 1), agachar: !!(b & 2), disparar: !!(b & 4), apuntar: !!(b & 8), recargar: !!(b & 16), bailar: !!(b & 32), lanzar: !!(b & 64), arma } });
+		l.push({ n: num, visto, e: { mx: Math.min(1, mx), mz: Math.min(1, mz), giro: g > Math.PI ? g - VUELTA : g, alza, saltar: !!(b & 1), agachar: !!(b & 2), disparar: !!(b & 4), apuntar: !!(b & 8), recargar: !!(b & 16), bailar: !!(b & 32), lanzar: !!(b & 64), usar: !!(b & 128), arma } });
 	}
 	return l;
 }
@@ -80,11 +81,12 @@ export function leerEntradas(r: Lee): Orden[] | null {
 export const resta16 = (a: number, b: number) => ((a - b + 98304) & 65535) - 32768;
 
 // ── Tu propio estado, completo, para volver a empezar desde ahí ───────────────────────────────────
-const PROPIOS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'barre', 'descanso', 'coyote', 'pideSalto', 'enfria', 'recarga', 'saca', 'calor', 'mira', 'baile', 'protegido', 'vuelve'] as const;
+const PROPIOS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'barre', 'descanso', 'coyote', 'pideSalto', 'enfria', 'recarga', 'saca', 'calor', 'mira', 'baile', 'protegido', 'vuelve', 'derribo', 'ayuda'] as const;
 export function escribirPropio(w: Escribe, j: Jugador) {
 	for (const k of PROPIOS) w.f32(j[k]);
 	w.u8((j.suelo ? 1 : 0) | (j.alto < CUERPO.alto ? 2 : 0) | (j.teniaSalto ? 4 : 0) | (j.teniaAgacha ? 8 : 0) | (j.teniaGatillo ? 16 : 0) | (j.celebra ? 32 : 0) | (j.vivo ? 64 : 0) | (j.teniaLanzar ? 128 : 0));
 	w.u8(j.granadas);
+	w.u16(Math.min(65535, j.puntos)); w.u8(j.vidaMax); w.u8(j.mejoras); w.u8(j.seguros);
 	w.u8(Math.max(0, Math.min(255, Math.ceil(j.vida))));
 	w.u8(j.arma);
 	w.u16(j.tiros & 65535);
@@ -97,6 +99,7 @@ export function leerPropio(r: Lee, j: Jugador) {
 	const b = r.u8();
 	j.suelo = !!(b & 1); j.alto = b & 2 ? CUERPO.agachado : CUERPO.alto; j.teniaSalto = !!(b & 4); j.teniaAgacha = !!(b & 8); j.teniaGatillo = !!(b & 16); j.celebra = !!(b & 32); j.vivo = !!(b & 64); j.teniaLanzar = !!(b & 128);
 	j.granadas = r.u8();
+	j.puntos = r.u16(); j.vidaMax = r.u8(); j.mejoras = r.u8(); j.seguros = r.u8();
 	j.vida = r.u8(); j.arma = r.u8(); j.tiros = r.u16(); j.bajas = r.u16(); j.muertes = r.u16();
 	const n = r.u8(), armas: TipoArma[] = [], balas: number[] = [];
 	for (let i = 0; i < n; i++) { armas.push(TIPOS[r.u8()]); balas.push(r.u8()); }
@@ -104,7 +107,7 @@ export function leerPropio(r: Lee, j: Jugador) {
 }
 
 // ── Los demás, compactos ──────────────────────────────────────────────────────────────────────────
-export interface Ajeno { id: number; x: number; y: number; z: number; vx: number; vz: number; giro: number; alza: number; arma: TipoArma; vivo: boolean; suelo: boolean; bajo: boolean; barre: boolean; protegido: boolean; celebra: boolean; baile: number; recarga: number; bajas: number; muertes: number }
+export interface Ajeno { id: number; x: number; y: number; z: number; vx: number; vz: number; giro: number; alza: number; arma: TipoArma; vivo: boolean; suelo: boolean; bajo: boolean; barre: boolean; protegido: boolean; celebra: boolean; baile: number; recarga: number; bajas: number; muertes: number; zombi: Clase; tumbado: boolean; ayuda: number; sangre: number }
 export function escribirAjeno(w: Escribe, j: Jugador) {
 	w.u16(j.id);
 	w.u8((j.vivo ? 1 : 0) | (j.suelo ? 2 : 0) | (j.alto < CUERPO.alto ? 4 : 0) | (j.barre > 0 ? 8 : 0) | (j.protegido > 0 ? 16 : 0) | (j.celebra ? 32 : 0));
@@ -115,16 +118,18 @@ export function escribirAjeno(w: Escribe, j: Jugador) {
 	w.u8(j.baile > 0 ? 1 + (Math.floor(j.baile * 20) % 255) : 0);
 	w.u8(j.recarga > 0 ? 1 + Math.min(254, Math.floor((1 - j.recarga / ARMAS[j.armas[j.arma]].recarga) * 254)) : 0);
 	w.u16(j.bajas); w.u16(j.muertes);
+	w.u8(j.zombi | (j.derribo > 0 ? 8 : 0) | (Math.min(15, Math.floor(j.ayuda * 16)) << 4));
+	w.u8(Math.max(0, Math.min(255, Math.ceil((j.vida / j.vidaMax) * 255))));
 }
 export function leerAjeno(r: Lee): Ajeno {
-	const id = r.u16(), b = r.u8(), arma = TIPOS[r.u8()] ?? 'metralleta', x = r.i16() / 100, y = r.i16() / 100, z = r.i16() / 100, vx = r.i8() / 4, vz = r.i8() / 4, g = r.u16() / K16, alza = r.i8() / 80, baile = r.u8(), rec = r.u8();
-	return { id, arma, x, y, z, vx, vz, giro: g > Math.PI ? g - VUELTA : g, alza, vivo: !!(b & 1), suelo: !!(b & 2), bajo: !!(b & 4), barre: !!(b & 8), protegido: !!(b & 16), celebra: !!(b & 32), baile: baile / 20, recarga: rec ? (rec - 1) / 254 : -1, bajas: r.u16(), muertes: r.u16() };
+	const id = r.u16(), b = r.u8(), arma = TIPOS[r.u8()] ?? 'metralleta', x = r.i16() / 100, y = r.i16() / 100, z = r.i16() / 100, vx = r.i8() / 4, vz = r.i8() / 4, g = r.u16() / K16, alza = r.i8() / 80, baile = r.u8(), rec = r.u8(), bajas = r.u16(), muertes = r.u16(), c = r.u8();
+	return { id, arma, x, y, z, vx, vz, giro: g > Math.PI ? g - VUELTA : g, alza, vivo: !!(b & 1), suelo: !!(b & 2), bajo: !!(b & 4), barre: !!(b & 8), protegido: !!(b & 16), celebra: !!(b & 32), baile: baile / 20, recarga: rec ? (rec - 1) / 254 : -1, bajas, muertes, zombi: (c & 7) as Clase, tumbado: !!(c & 8), ayuda: (c >> 4) / 16, sangre: r.u8() / 255 };
 }
 
 // ── Lo que pasó ───────────────────────────────────────────────────────────────────────────────────
-const SIMPLES = ['recarga', 'vacio', 'salto', 'barrida', 'trampolin', 'saca', 'baila'] as const;
-const EV = { disparo: 1, golpe: 2, baja: 3, explosion: 4, cohete: 5, cae: 6, fin: 7, aparece: 8, cosa: 9, simple: 16 };
-const CAUSAS: Causa[] = [...TIPOS, 'agua', 'granada'], QUES = ['toma', 'suelta', 'vuelve', 'anota'] as const;
+const SIMPLES = ['recarga', 'vacio', 'salto', 'barrida', 'trampolin', 'saca', 'baila', 'zarpa', 'ruge', 'pisoton', 'tumba', 'levanta', 'compra'] as const;
+const EV = { disparo: 1, golpe: 2, baja: 3, explosion: 4, cohete: 5, cae: 6, fin: 7, aparece: 8, cosa: 9, oleada: 10, simple: 16 };
+const CAUSAS: Causa[] = [...TIPOS, 'agua', 'granada', 'zarpa'], QUES = ['toma', 'suelta', 'vuelve', 'anota'] as const;
 const TOCA = ['nada', 'mapa', 'jugador'] as const;
 export function escribirEvento(w: Escribe, e: Evento) {
 	const p = (x: number, y: number, z: number) => { w.i16(x * 100); w.i16(y * 100); w.i16(z * 100); };
@@ -134,6 +139,7 @@ export function escribirEvento(w: Escribe, e: Evento) {
 		case 'baja': w.u8(EV.baja); w.u16(e.de); w.u16(e.a); w.u8(CAUSAS.indexOf(e.arma)); w.u8(e.cabeza ? 1 : 0); w.u8(Math.min(255, e.racha)); w.u8(Math.min(255, Math.round(e.lejos))); break;
 		case 'explosion': w.u8(EV.explosion); w.u16(e.de); w.u32(e.cohete); p(e.x, e.y, e.z); break;
 		case 'cosa': w.u8(EV.cosa); w.u16(e.id); w.u8(QUES.indexOf(e.que) | (e.cual === 'bola' ? 8 : 0) | ((e.equipo + 1) << 4)); break;
+		case 'oleada': w.u8(EV.oleada); w.u8(Math.min(255, e.n)); w.u8(e.empieza ? 1 : 0); break;
 		case 'cohete': w.u8(EV.cohete); w.u8(e.granada ? 1 : 0); w.u16(e.de); w.u32(e.id); p(e.x, e.y, e.z); w.f32(e.vx); w.f32(e.vy); w.f32(e.vz); break;
 		case 'cae': w.u8(EV.cae); w.u16(e.id); w.u8(Math.min(255, e.fuerza * 6)); break;
 		case 'fin': w.u8(EV.fin); break;
@@ -149,6 +155,7 @@ export function leerEvento(r: Lee): Evento {
 		case EV.baja: { const de = r.u16(), a = r.u16(), w = r.u8(); return { tipo: 'baja', de, a, arma: CAUSAS[w] ?? 'metralleta', cabeza: !!r.u8(), racha: r.u8(), lejos: r.u8() }; }
 		case EV.explosion: { const de = r.u16(), cohete = r.u32(), [x, y, z] = p(); return { tipo: 'explosion', de, cohete, x, y, z }; }
 		case EV.cosa: { const id = r.u16(), b = r.u8(); return { tipo: 'cosa', id, que: QUES[b & 3], cual: b & 8 ? 'bola' : 'bandera', equipo: (b >> 4) - 1 }; }
+		case EV.oleada: return { tipo: 'oleada', n: r.u8(), empieza: !!r.u8() };
 		case EV.cohete: { const granada = !!r.u8(), de = r.u16(), id = r.u32(), [x, y, z] = p(); return { tipo: 'cohete', granada, de, id, x, y, z, vx: r.f32(), vy: r.f32(), vz: r.f32() }; }
 		case EV.cae: return { tipo: 'cae', id: r.u16(), fuerza: r.u8() / 6 };
 		case EV.aparece: return { tipo: 'aparece', id: r.u16(), giro: r.u16() / K16 };
@@ -170,8 +177,9 @@ export function escribirFoto(w: Escribe, t: number, queda: number, fin: boolean,
 export function escribirComun(w: Escribe, p: Partida, eventos: { t: number; e: Evento }[]): Uint8Array {
 	const t = p.t;
 	w.vaciar();
-	w.u8(p.jugadores.length);
-	for (const j of p.jugadores) escribirAjeno(w, j);
+	const l = p.jugadores.filter((j) => !j.zombi || j.vivo || j.vuelve > 0);
+	w.u8(l.length);
+	for (const j of l) escribirAjeno(w, j);
 	w.u16(p.puntos[0]); w.u16(p.puntos[1]);
 	w.u8(p.cosas.length);
 	for (const c of p.cosas) { w.i16(c.x * 100); w.i16(c.y * 100); w.i16(c.z * 100); w.u16(c.lleva); w.u8(Math.min(255, Math.ceil(c.tirada * 10))); }
@@ -192,7 +200,7 @@ export function leerFoto(r: Lee): Foto {
 }
 
 // ── Avisos en JSON ────────────────────────────────────────────────────────────────────────────────
-export interface Quien { id: number; nombre: string; bot: boolean; aspecto: number; equipo: number }
+export interface Quien { id: number; nombre: string; bot: boolean; aspecto: number; equipo: number; zombi?: boolean }
 export type DelNavegador =
 	| { que: 'hola'; v: number; nombre: string; aspecto: number; armas?: TipoArma[]; modo?: Modo; sala?: string; crear?: boolean; ficha?: string }
 	| { que: 'frase'; n: number }

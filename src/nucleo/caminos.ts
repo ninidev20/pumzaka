@@ -6,6 +6,9 @@ export interface Nodo { x: number; y: number; z: number }
 /** 0 se camina, 1 hay que saltar, 2 se deja caer, 3 trampolín. */
 type Modo = 0 | 1 | 2 | 3;
 
+/** La horda usa los trampolines solo si no hay otra forma de subir. */
+const SALTARIN = 40;
+
 export class Caminos {
 	readonly nodos: Nodo[] = [];
 	private sale: { a: number; costo: number; modo: Modo }[][] = [];
@@ -46,6 +49,8 @@ export class Caminos {
 					if (!libre((p.x + q.x) / 2, (p.z + q.z) / 2) || !libre(p.x, p.z) || !libre(q.x, q.z)) continue;
 					if (diagonal && (!libre(p.x, q.z) || !libre(q.x, p.z))) continue;
 					const modo: Modo = brinco || dy > CUERPO.escalon ? 1 : dy < -1 ? 2 : 0;
+					// Para saltar hay que caber arriba antes de avanzar: debajo de un techo no se puede.
+					if (dy > CUERPO.escalon && mundo.ocupado(p.x, q.y + 0.12, p.z, R, CUERPO.alto)) continue;
 					// Una rampa sube menos de un escalón por metro; un escalón alto pide salto.
 					this.sale[a].push({ a: b, costo: d + (modo === 1 ? 1.2 : modo === 2 ? 0.6 : Math.abs(dy) * 0.5), modo });
 				}
@@ -76,6 +81,13 @@ export class Caminos {
 		return m;
 	}
 
+	/** Los nodos al alcance de alguien, con lo que falta para tocarlo: sirve aunque esté parado en una orillita. */
+	alrededor(x: number, y: number, z: number, r = 2.2): [number, number][] {
+		const [x0, z0] = this.mundo.datos.limites, i0 = Math.floor((x - x0) / this.paso), k0 = Math.floor((z - z0) / this.paso), n = Math.ceil(r / this.paso), l: [number, number][] = [];
+		for (let k = k0 - n; k <= k0 + n; k++) for (let i = i0 - n; i <= i0 + n; i++) for (const q of this.celda.get(k * 4096 + i) ?? []) { const p = this.nodos[q], d = Math.hypot(p.x - x, p.z - z), dy = Math.abs(p.y - y); if (d <= r && dy < 5) l.push([q, d * 1.5 + (dy < 1.3 ? dy * 2 : 60 + dy * 4)]); }
+		return l;
+	}
+
 	/** Ruta de un punto a otro, como nodos y el modo en que se llega a cada uno. Vacía si no hay. */
 	ruta(a: number, b: number, prisa = 1.15): { n: number; modo: Modo }[] {
 		if (a < 0 || b < 0) return [];
@@ -98,6 +110,22 @@ export class Caminos {
 		const r: { n: number; modo: Modo }[] = [];
 		for (let n = b; n !== a && n >= 0; n = this.de[n]) r.push({ n, modo: this.modoDe[n] as Modo });
 		return r.reverse();
+	}
+
+	private entra: { de: number; costo: number }[][] | null = null;
+	/** Cuánto falta desde cada nodo hasta la meta más cercana. Cada meta es un nodo y lo que ya cuesta. */
+	distancias(metas: [number, number][]): Float32Array {
+		if (!this.entra) { this.entra = this.nodos.map(() => []); this.sale.forEach((l, i) => { for (const s of l) this.entra![s.a].push({ de: i, costo: s.modo === 3 ? SALTARIN : s.costo }); }); }
+		const d = new Float32Array(this.nodos.length).fill(Infinity), cola = new Cola();
+		for (const [m, c] of metas) if (c < d[m]) { d[m] = c; cola.mete(m, c); }
+		for (let n = cola.saca(); n >= 0; n = cola.saca()) for (const s of this.entra[n]) { const g = d[n] + s.costo; if (g < d[s.de] - 1e-4) { d[s.de] = g; cola.mete(s.de, g); } }
+		return d;
+	}
+	/** El siguiente paso cuesta abajo en ese campo, o -1 si ya llegó o no hay por dónde. */
+	baja(d: Float32Array, n: number): number {
+		let r = -1, m = n >= 0 ? d[n] : 0;
+		if (n >= 0) for (const s of this.sale[n]) { const v = d[s.a] + (s.modo === 3 ? SALTARIN : s.costo) * 0.999; if (v <= m + 0.01) { m = v; r = s.a; } }
+		return r;
 	}
 
 	/** Cuántos nodos se alcanzan desde uno: las pruebas exigen que el mapa esté conectado. */

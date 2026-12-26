@@ -18,6 +18,8 @@ import { despertar, dormir, oir, ponerVolumen, sonar, tamborera } from './sonido
 import { FRASES } from '../red/cable';
 import { enchufar, servidor } from '../red/enchufe';
 import { Linea } from '../red/linea';
+import { Manada } from '../nucleo/manada';
+import { gente, noCompra, puestoCerca, VENTAS, type Venta } from '../nucleo/zombis';
 import luzCasco from '../arte/luz-casco.webp';
 import luzPatio from '../arte/luz-patio.webp';
 import luzSelva from '../arte/luz-selva.webp';
@@ -26,7 +28,7 @@ const LUCES: Record<string, string> = { patio: luzPatio, casco: luzCasco, selva:
 export type Pantalla = 'cargando' | 'menu' | 'entrando' | 'jugando' | 'pausa' | 'fin' | 'error';
 export interface Fila { id: number; nombre: string; bajas: number; muertes: number; yo: boolean; aspecto: number; bot: boolean; equipo: number }
 /** Algo que se señala en pantalla aunque esté detrás de una pared. */
-export interface Marca { k: string; x: number; y: number; tipo: 'aliado' | 'bandera' | 'bola' | 'base'; mio: boolean; lejos: number; texto: string; borde: boolean }
+export interface Marca { k: string; x: number; y: number; tipo: 'aliado' | 'bandera' | 'bola' | 'base' | 'auxilio' | 'puesto'; mio: boolean; lejos: number; texto: string; borde: boolean }
 const POR_QUE: Record<string, string> = { red: 'Se perdió la conexión con el servidor.', version: 'Hay una versión nueva. Recarga la página para jugar en línea.', llena: 'Esa partida ya está llena.', 'no-existe': 'Esa partida ya no existe.', lleno: 'El servidor está lleno. Prueba en un rato.', mal: 'El servidor no entendió a tu navegador. Recarga la página.', quieto: 'Saliste de la partida por estar quieto un buen rato.' };
 const SERIES = ['', '', 'Doble pum', 'Triple pum', '¡PUMZAKA!'];
 
@@ -37,7 +39,8 @@ export class Juego {
 	ajustes = $state<Ajustes>(cargarAjustes());
 	hud = $state({
 		vida: 100, balas: 0, cargador: 1, arma: 0, armas: [] as TipoArma[], recarga: 0, bajas: 0, puesto: 1, meta: 25, queda: 0, mejor: 0,
-		cruz: 8, mira: 0, lupa: false, objetivo: '', muerto: false, vuelve: 0, verdugo: '', con: '', baile: false, celebra: false, protegido: false, agachado: false, granadas: 0, equipos: false, nuestros: 0, ellos: 0, lema: '', cuenta: 'bajas', carga: '', modo: 'todos'
+		cruz: 8, mira: 0, lupa: false, objetivo: '', muerto: false, vuelve: 0, verdugo: '', con: '', baile: false, celebra: false, protegido: false, agachado: false, granadas: 0, equipos: false, nuestros: 0, ellos: 0, lema: '', cuenta: 'bajas', carga: '', modo: 'todos',
+		horda: false, puntos: 0, vidaMax: 100, tumbado: 0, ayuda: 0, sola: false, mejorada: false, jefe: 0, compra: null as { nombre: string; precio: number; que: string; no: string } | null
 	});
 	marcas = $state.raw<Marca[]>([]);
 	/** Avisos del objetivo: quién agarró qué. */
@@ -74,6 +77,7 @@ export class Juego {
 	private p!: Partida;
 	private caminos!: Caminos;
 	private bots: Bot[] = [];
+	private manada = new Manada();
 	private yo: Jugador | null = null;
 	private antes = 0;
 	private acumulado = 0;
@@ -166,12 +170,13 @@ export class Juego {
 		this.medida.tiro = 0;
 		const modo = this.ajustes.modo, l = mapasDe(modo);
 		this.ponerMapa(l.includes(this.ajustes.mapa) ? this.ajustes.mapa : l[this.semilla % l.length]);
-		this.p = crearPartida(this.caminos.mundo, MODOS[modo], this.semilla++);
+		this.manada = new Manada();
+		this.p = crearPartida(this.caminos.mundo, modo === 'zombis' ? { ...MODOS.zombis, dureza: { suave: 0.72, normal: 1, bravo: 1.35 }[this.ajustes.dificultad] } : MODOS[modo], this.semilla++);
 		this.esc.limpiar();
 		this.esc.vitrina = null;
 		this.bots = [];
 		this.yo = meter(this.p, this.ajustes.nombre.trim() || 'Tú', false, this.ajustes.aspecto, this.ajustes.armas);
-		for (let i = 0; i < 7; i++) this.meterBot((this.ajustes.aspecto + 1 + i) % 8 === this.ajustes.aspecto ? i + 2 : this.ajustes.aspecto + 1 + i, this.ajustes.dificultad);
+		for (let i = 0; i < (modo === 'zombis' ? this.ajustes.compas : 7); i++) this.meterBot((this.ajustes.aspecto + 1 + i) % 8 === this.ajustes.aspecto ? i + 2 : this.ajustes.aspecto + 1 + i, this.ajustes.dificultad);
 		this.arrancar();
 	}
 	/** Pantalla limpia y manos a la obra: igual contra bots que en línea. */
@@ -179,7 +184,7 @@ export class Juego {
 		const yo = this.yo!;
 		this.feed = []; this.golpes = []; this.numeros = []; this.heridas = []; this.cartel = null; this.origenes = [];
 		this.avisos = []; this.marcas = []; this.pistas = true;
-		Object.assign(this.hud, { equipos: this.p.reglas.equipos, lema: this.p.reglas.lema, cuenta: this.p.reglas.cuenta, modo: this.p.reglas.id });
+		Object.assign(this.hud, { equipos: this.p.reglas.equipos, lema: this.p.reglas.lema, cuenta: this.p.reglas.cuenta, modo: this.p.reglas.id, horda: !!this.p.horda, compra: null, tumbado: 0, jefe: 0 });
 		this.serie = 0; this.verdugo = 0; this.verTabla = false; this.tercera = 0;
 		this.mirarComo(yo);
 		this.acumulado = 0;
@@ -295,18 +300,20 @@ export class Juego {
 			else {
 				const m = new Map<number, Entrada>();
 				for (const b of this.bots) m.set(b.id, b.decidir(this.p, this.caminos));
+				if (this.p.horda) this.manada.decidir(this.p, this.caminos, m);
 				if (yo && e) m.set(yo.id, e);
 				avanzar(this.p, m);
 			}
 			if (yo) c.usado();
 			this.esc.eventos(this.p, yo?.id ?? -1, this.cam);
 			this.contar();
-			if (e) { e.arma = -1; e.recargar = false; e.bailar = false; e.lanzar = false; }
+			if (e) { e.arma = -1; e.recargar = false; e.bailar = false; e.lanzar = false; e.usar = false; }
 			if (this.p.fin && (this.pantalla === 'jugando' || this.pantalla === 'pausa')) { this.terminar(); break; }
 		}
 		this.k = this.acumulado / DT;
 		this.esc.mover(this.p, this.p.fin ? 1 : this.k, dt, yo?.id ?? -1, (_q, v, id) => sonar('paso', id === yo?.id ? 0.16 : 0.5, id === yo?.id ? undefined : v));
 		if (yo) this.retroceder(yo, dt);
+		if (yo && this.p.horda && this.pantalla === 'jugando' && this.p.t > this.gime) { this.gime = this.p.t + 50 + Math.random() * 110; const l = this.p.jugadores.filter((j) => j.zombi && j.vivo && Math.hypot(j.x - yo.x, j.z - yo.z) < 24); if (l.length) { const q = l[Math.floor(Math.random() * l.length)]; sonar('gemido', 0.55, { x: q.x, y: q.y + 1.4, z: q.z }, 0.8 + (q.id % 7) * 0.07); } }
 		if (this.pantalla === 'menu' || this.pantalla === 'fin') tamborera(this.pantalla === 'fin' ? 1 : 0.7);
 		const v = this.esc.vitrina;
 		if (v) { this.tiempoMenu += dt; if (v.baile > 0) v.baile += dt; }
@@ -322,10 +329,10 @@ export class Juego {
 		const oy = yo.y + this.ojos;
 		for (const j of this.p.jugadores) {
 			if (!j.vivo || !enemigos(yo, j)) continue;
-			const dx = j.x - yo.x, dy = j.y + j.alto * 0.66 - oy, dz = j.z - yo.z, h = Math.hypot(dx, dz);
+			const dx = j.x - yo.x, dy = j.y + j.alto * j.talla * 0.66 - oy, dz = j.z - yo.z, h = Math.hypot(dx, dz);
 			if (h > 45) continue;
 			const g = Math.atan2(-dx, -dz), a = Math.atan2(dy, h), d = Math.hypot(giroCorto(g - c.giro), a - c.alza);
-			if (d < cerca && this.p.mundo.ve(yo.x, oy, yo.z, j.x, j.y + j.alto * 0.66, j.z)) { cerca = d; mejor = { id: j.id, g, a }; }
+			if (d < cerca && this.p.mundo.ve(yo.x, oy, yo.z, j.x, j.y + j.alto * j.talla * 0.66, j.z)) { cerca = d; mejor = { id: j.id, g, a }; }
 		}
 		if (mejor) {
 			c.freno = 0.62 + cerca * 3;
@@ -382,6 +389,9 @@ export class Juego {
 				break;
 			case 'baja': {
 				if (!yo) break;
+				// Contra la horda solo se anuncia lo importante.
+				const z = p.jugadores.find((j) => j.id === e.a)?.zombi ?? 0;
+				if (z && z < 4) { if (e.de === yo.id) sonar(e.cabeza ? 'baja' : 'golpe', 0.45); break; }
 				this.echar('feed', { k: this.k0++, de: n(e.de), a: n(e.a), arma: e.arma, cabeza: e.cabeza, mio: e.de === yo.id, mia: e.a === yo.id }, 4, 5200);
 				if (e.de === yo.id && e.a !== yo.id) {
 					sonar('baja', 0.6);
@@ -403,6 +413,26 @@ export class Juego {
 				const [texto, bueno] = e.que === 'toma' ? [`${quien} ${quien === 'Tú' ? 'tienes' : 'tiene'} ${cual}`, suyo] : e.que === 'suelta' ? [`${quien} ${quien === 'Tú' ? 'soltaste' : 'soltó'} ${cual}`, !suyo] : e.que === 'vuelve' ? [`${cual[0].toUpperCase()}${cual.slice(1)} volvió a su sitio`, nuestra] : [`${quien} ${quien === 'Tú' ? 'anotaste' : 'anotó'}`, suyo];
 				if (e.que !== 'vuelve' || nuestra || e.cual === 'bola') { this.avisos = [...this.avisos.slice(-1), { k: this.k0++, texto, bueno }]; const k = this.k0 - 1; setTimeout(() => (this.avisos = this.avisos.filter((q) => q.k !== k)), 3200); }
 				sonar(e.que === 'anota' ? 'anota' : bueno ? 'racha' : 'alarma', 0.4);
+				break;
+			}
+			case 'oleada': {
+				if (!yo) break;
+				const jefe = e.empieza && e.n % 5 === 0;
+				this.cartel = { k: this.k0++, titulo: e.empieza ? `Oleada ${e.n}` : 'Un respiro', sub: jefe ? 'Llegó Don Lunes' : e.empieza ? (e.n === 1 ? 'Ahí vienen' : '') : 'Compra algo: ya vienen más' };
+				const k = this.cartel.k;
+				setTimeout(() => { if (this.cartel?.k === k) this.cartel = null; }, 2600);
+				sonar(e.empieza ? 'oleada' : 'racha', 0.5);
+				break;
+			}
+			case 'zarpa': case 'ruge': case 'pisoton': sonar(e.tipo, 0.9 * lejano, en(e.id)); break;
+			case 'compra': sonar('compra', e.id === yo?.id ? 0.6 : 0.3, en(e.id)); break;
+			case 'tumba': case 'levanta': {
+				if (!yo) break;
+				const mio = e.id === yo.id, cae = e.tipo === 'tumba';
+				this.avisos = [...this.avisos.slice(-1), { k: this.k0++, texto: mio ? (cae ? 'Te tumbaron' : 'De pie otra vez') : cae ? `Tumbaron a ${n(e.id)}: levántalo` : `${n(e.id)} se levantó`, bueno: !cae }];
+				const k = this.k0 - 1;
+				setTimeout(() => (this.avisos = this.avisos.filter((q) => q.k !== k)), 3200);
+				sonar(cae ? 'alarma' : 'aparece', 0.5);
 				break;
 			}
 			case 'explosion': sonar('explosion', 1.15 * lejano, e); break;
@@ -431,6 +461,7 @@ export class Juego {
 	private hacerTabla() { this.filas = tabla(this.p).map((j) => ({ id: j.id, nombre: j === this.yo ? `${j.nombre}` : j.nombre, bajas: j.bajas, muertes: j.muertes, yo: j === this.yo, aspecto: j.aspecto, bot: j.bot, equipo: j.equipo })).sort((a, b) => (a.equipo === b.equipo ? 0 : a.equipo === this.yo?.equipo ? -1 : 1)); const y = this.yo?.equipo ?? 0; if (y >= 0) { const [a, b] = this.p.puntos; this.ganaron = Math.sign(y ? b - a : a - b); } }
 
 	private terminar() {
+		const P = this.p.mundo.datos.lugares.podio[0], g0 = P.giro ?? 0, s0 = Math.sin(g0), k0 = Math.cos(g0);
 		this.hacerTabla();
 		this.pantalla = 'fin';
 		this.controles.activo = false;
@@ -442,12 +473,13 @@ export class Juego {
 		this.p.cosas = [];
 		this.marcas = [];
 		this.p.jugadores.forEach((j) => { if (!t.includes(j)) { j.vivo = false; j.y = -50; this.esc.vista(j).caido = -1; } });
-		t.forEach((j, i) => { Object.assign(j, { vivo: true, x: [0, -1.5, 1.5][i], y: 0, z: [2.8, 2.3, 2.3][i], vx: 0, vy: 0, vz: 0, giro: Math.PI, alza: 0, baile: 0.1 + i * 0.4, suelo: true, barre: 0, alto: 1.8, protegido: 0 }); const v = this.esc.vista(j); Object.assign(v, { ax: j.x, ay: j.y, az: j.z, ag: j.giro, aa: 0, caido: -1 }); });
+		t.forEach((j, i) => { Object.assign(j, { vivo: true, x: P.x + k0 * [0, -1.5, 1.5][i] + s0 * [0.3, -0.2, -0.2][i], y: P.y, z: P.z - s0 * [0, -1.5, 1.5][i] + k0 * [0.3, -0.2, -0.2][i], vx: 0, vy: 0, vz: 0, giro: g0 + Math.PI, derribo: 0, alza: 0, baile: 0.1 + i * 0.4, suelo: true, barre: 0, alto: 1.8, protegido: 0 }); const v = this.esc.vista(j); Object.assign(v, { ax: j.x, ay: j.y, az: j.z, ag: j.giro, aa: 0, caido: -1, tumbado: 0 }); });
 		this.podio = t;
 		this.p.cohetes = [];
 		this.tiempoMenu = 0;
 	}
 	private podio: Jugador[] = [];
+	private gime = 0;
 
 	private dibujar(dt: number) {
 		const yo = this.yo, c = this.cam, retrato = this.lienzo.clientHeight > this.lienzo.clientWidth;
@@ -455,8 +487,8 @@ export class Juego {
 		if (this.pantalla === 'fin') {
 			for (const j of this.podio) j.baile += dt;
 			this.tiempoMenu += dt;
-			const g = Math.sin(this.tiempoMenu * 0.35) * 0.3, r = retrato ? 8.8 : 5.6;
-			Object.assign(c, { x: Math.sin(g) * r, y: 1.55, z: 2.5 + Math.cos(g) * r, giro: g + (retrato ? 0 : 0.27), alza: retrato ? -0.12 : -0.04, ladeo: 0, fov: 0.85 });
+			const P = this.p.mundo.datos.lugares.podio[0], g = (P.giro ?? 0) + Math.sin(this.tiempoMenu * 0.35) * 0.3, r = retrato ? 8.8 : 5.6;
+			Object.assign(c, { x: P.x + Math.sin(g) * r, y: P.y + 1.55, z: P.z + Math.cos(g) * r, giro: g + (retrato ? 0 : 0.27), alza: retrato ? -0.12 : -0.04, ladeo: 0, fov: 0.85 });
 		} else if (!yo) {
 			// Menú: tú al frente; el nombre y los botones quedan a la izquierda, o arriba y abajo en vertical.
 			const g = Math.sin(this.tiempoMenu * 0.22) * 0.05;
@@ -510,13 +542,24 @@ export class Juego {
 			h.cruz = Math.round((Math.tan(apertura(yo)) / Math.tan(c.fov / 2)) * alto * 0.5 * 10) / 10; h.mira = Math.round(z * 20) / 20; h.lupa = yo.vivo && yo.armas[yo.arma] === 'sniper' && z > 0.82;
 			h.muerto = !yo.vivo; h.vuelve = Math.max(0, Math.ceil(yo.vuelve * 10) / 10); h.baile = yo.baile > 0; h.celebra = yo.celebra; h.protegido = yo.protegido > 0; h.agachado = yo.alto < 1.5;
 			h.granadas = yo.granadas; h.carga = this.p.cosas.length ? (cargaDe(this.p, yo)?.clase ?? '') : '';
+			if (this.p.horda) this.verHorda(yo);
 			if (h.equipos) { h.nuestros = this.p.puntos[yo.equipo]; h.ellos = this.p.puntos[1 - yo.equipo]; this.marcar(yo); }
-			if (this.cuadro % 10 === 0) { const t = tabla(this.p); h.puesto = t.indexOf(yo) + 1; h.mejor = Math.max(...this.p.jugadores.filter((j) => j !== yo).map((j) => j.bajas)); if (this.verTabla) this.hacerTabla(); }
+			if (this.cuadro % 10 === 0) { const t = tabla(this.p); h.puesto = t.indexOf(yo) + 1; h.mejor = Math.max(0, ...this.p.jugadores.filter((j) => j !== yo && !j.zombi).map((j) => j.bajas)); if (this.verTabla) this.hacerTabla(); }
 			if (this.origenes.length) { this.origenes = this.origenes.filter((o) => (o.t -= dt) > 0); this.heridas = this.origenes.map((o) => ({ k: o.k, giro: giroCorto(c.giro - Math.atan2(-(o.x - c.x), -(o.z - c.z))) })); } else if (this.heridas.length) this.heridas = [];
 			if (this.pistas && this.p.t > 60 * 14) this.pistas = false;
 		}
 		oir(c.x, c.y, c.z, c.giro);
 		this.pintor.cuadro(this.esc.escena(this.p, this.k, c, yo ?? undefined, propia, gris));
+	}
+	/** Lo propio de los zombis: puntos, puesto de compra, tumbado y la vida del jefe. */
+	private verHorda(yo: Jugador) {
+		const h = this.hud, s = yo.vivo && yo.derribo <= 0 ? puestoCerca(this.p, yo) : null;
+		h.puntos = yo.puntos; h.vidaMax = yo.vidaMax; h.tumbado = yo.vivo ? Math.ceil(yo.derribo) : 0; h.ayuda = Math.round(yo.ayuda * 50) / 50; h.mejorada = !!(yo.mejoras & (1 << yo.arma));
+		h.sola = yo.seguros > 0 && !gente(this.p).some((j) => j !== yo && j.vivo && j.derribo <= 0);
+		const no = s ? noCompra(yo, s.vende) : '', v = s && VENTAS[s.vende];
+		if (!v) { if (h.compra) h.compra = null; } else if (h.compra?.nombre !== v.nombre || h.compra.no !== no) h.compra = { ...v, no };
+		const b = this.p.jugadores.find((j) => j.zombi === 4 && j.vivo);
+		h.jefe = b ? Math.max(0.01, Math.round((b.vida / b.vidaMax) * 100) / 100) : 0;
 	}
 	/** Nombres de tu equipo y flechas hacia banderas y bola. */
 	private marcar(yo: Jugador) {
@@ -532,7 +575,8 @@ export class Juego {
 			}
 			l.push({ k, x: Math.round(q[0] * 10) / 10, y: Math.round(q[1] * 10) / 10, lejos, borde, ...m });
 		};
-		for (const j of this.p.jugadores) if (j !== yo && j.vivo && j.equipo === yo.equipo) { const v = this.esc.vista(j); pon('j' + j.id, v.x, v.y + j.alto + 0.35, v.z, { tipo: 'aliado', mio: true, texto: j.nombre }, false); }
+		for (const j of this.p.jugadores) if (j !== yo && j.vivo && j.equipo === yo.equipo) { const v = this.esc.vista(j); pon('j' + j.id, v.x, v.y + j.alto + 0.35, v.z, j.derribo > 0 ? { tipo: 'auxilio', mio: true, texto: j.ayuda > 0.02 ? 'Levantándose' : `Levanta a ${j.nombre}` } : { tipo: 'aliado', mio: true, texto: j.nombre }, j.derribo > 0); }
+		if (this.p.horda) (this.p.mundo.datos.lugares.puestos ?? []).forEach((s, i) => { const v = VENTAS[s.vende as Venta]; if (Math.hypot(s.x - yo.x, s.z - yo.z) < (this.p.puntos[1] ? 13 : 40)) pon('v' + i, s.x, s.y + 2.5, s.z, { tipo: 'puesto', mio: yo.puntos >= v.precio, texto: `${v.nombre} · ${v.precio}` }, false); });
 		this.p.cosas.forEach((q, i) => {
 			const mio = q.equipo === yo.equipo, d = q.lleva ? this.p.jugadores.find((j) => j.id === q.lleva) : undefined, y = q.y + (q.clase === 'bola' ? 1.1 : 2.7);
 			if (q.lleva !== yo.id) pon('c' + i, q.x, y, q.z, { tipo: q.clase, mio: q.clase === 'bola' ? d?.equipo === yo.equipo : mio, texto: q.clase === 'bola' ? (d ? (d.equipo === yo.equipo ? 'Cuídalo' : 'Quítasela') : 'Agárrala') : mio ? (enCasa(q) ? 'Defiende' : 'Recupérala') : d ? 'Cuídalo' : 'Róbala' }, true);
@@ -547,7 +591,7 @@ export class Juego {
 		if (propia && yo.vivo) {
 			const [dx, dy, dz] = rumbo(this.controles.giro, this.controles.alza), oy = yo.y + altoOjos(yo), m = this.p.mundo.rayo(yo.x, oy, yo.z, dx, dy, dz, 90);
 			let d = m ? m.d : 90;
-			for (const j of this.p.jugadores) { if (!j.vivo || !enemigos(yo, j)) continue; const g = contraCuerpo(j, yo.x, oy, yo.z, dx, dy, dz, d); if (g) { d = g.d; n = j.nombre; } }
+			for (const j of this.p.jugadores) { if (!j.vivo || !enemigos(yo, j)) continue; const g = contraCuerpo(j, yo.x, oy, yo.z, dx, dy, dz, d, j.talla); if (g) { d = g.d; n = j.nombre; } }
 		}
 		if (n !== this.hud.objetivo) this.hud.objetivo = n;
 	}

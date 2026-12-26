@@ -25,6 +25,10 @@ export interface Pose {
 	caido: number;
 	/** Hacia dónde cae: 1 de espaldas, -1 de frente. */
 	caeA: number;
+	/** Zombi: brazos por delante. `zarpa` va de 0 a 1 mientras da el golpe. */
+	zombi?: boolean; zarpa?: number;
+	/** Tumbado esperando que lo levanten, de 0 a 1. */
+	tumbado?: number;
 	t: number;
 }
 type V = [number, number, number];
@@ -73,6 +77,14 @@ export function posar(p: Pose, r: Float32Array, w: Float32Array) {
 			const ab = Math.sin(o * 0.5) * 0.07; pI = [-0.17 - ab, 0.09, 0]; pD = [0.17 + ab, 0.09, 0]; rod = [Math.sin(o) * 0.8, 0, -1];
 		}
 	}
+	if (p.zombi && !muerto) {
+		// Arrastra los pies, se bambolea y estira los brazos; al golpear los sube y los baja de una.
+		const o = p.t * 1.7, z = p.zarpa ?? 0, sube = Math.sin(Math.min(1, z * 1.5) * Math.PI * 0.5) * (z < 0.66 ? 1 : 1 - (z - 0.66) / 0.34), baja = z > 0.6 ? Math.sin(((z - 0.6) / 0.4) * Math.PI) : 0;
+		cadX = Math.sin(f) * 0.05; incZ = Math.sin(f) * 0.12 + Math.sin(o) * 0.03; incX = -0.2 - 0.16 * baja + 0.12 * sube; torce = Math.sin(f) * 0.16; cabZ = Math.sin(o * 0.7) * 0.2; cabX = 0.12 + Math.sin(o * 1.3) * 0.05;
+		brI = [-0.17, 0.36 + Math.sin(o + 1) * 0.05 + sube * 0.34 - baja * 0.3, -0.42 + sube * 0.16 - baja * 0.08]; brD = [0.17, 0.3 + Math.sin(o + 2.6) * 0.05 + sube * 0.38 - baja * 0.26, -0.44 + sube * 0.16 - baja * 0.08];
+		codI = [-0.8, -0.5, 0.1]; codD = [0.8, -0.5, 0.1];
+	}
+	if (p.tumbado && !muerto) { const a = p.tumbado; cadY -= (cadY - 0.2) * a; incX += 0.28 * a; pI = [-0.16, 0.1, -0.5 * a]; pD = [0.17, 0.14, -0.42 * a]; }
 	giroXYZ(p.x, p.y + salto, p.z, 0, p.giro + vuelta, 0, raiz);
 	let limpio = 0;
 	if (muerto) {

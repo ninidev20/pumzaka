@@ -13,7 +13,7 @@ const correr = (p: Partida, n: number, e: Record<number, Partial<Entrada>>) => {
 const armar = (modo: Modo, n = 2) => { const p = crearPartida(caminos('patio').mundo, MODOS[modo], 9); for (let i = 0; i < n; i++) Object.assign(meter(p, 'j' + i, false, i), { protegido: 0 }); return p; };
 
 describe('modos', () => {
-	for (const modo of Object.keys(MODOS) as Modo[]) for (const mapa of mapasDe(modo)) test(`${modo} en ${mapa}: ocho bots la juegan`, () => {
+	for (const modo of (Object.keys(MODOS) as Modo[]).filter((m) => m !== 'zombis')) for (const mapa of mapasDe(modo)) test(`${modo} en ${mapa}: ocho bots la juegan`, () => {
 		const c = caminos(mapa), p = crearPartida(c.mundo, MODOS[modo], 77), z = p.azar, T: TipoArma[] = ['metralleta', 'rifle', 'escopeta'];
 		const bots = Array.from({ length: 8 }, (_, i) => new Bot(meter(p, 'b' + i, true, i, mochila([z.de(T), z.de(['sniper', 'bazuca'] as const), 'pistola'])).id, NIVELES.normal, 5 + i)), cosas: Record<string, number> = {}, armas: Record<string, number> = {};
 		for (let i = 0; i < 60 * 500 && !p.fin; i++) { avanzar(p, new Map(bots.map((b) => [b.id, b.decidir(p, c)]))); for (const e of p.eventos) { if (e.tipo === 'cosa') cosas[e.que] = (cosas[e.que] ?? 0) + 1; if (e.tipo === 'baja') armas[e.arma] = (armas[e.arma] ?? 0) + 1; } }

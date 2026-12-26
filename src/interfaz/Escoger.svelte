@@ -24,8 +24,12 @@
 			{#each mapas as m (m)}<button role="radio" aria-checked={a.mapa === m} onclick={() => { a.mapa = m; j.aplicar(); }}>{NOMBRE_MAPA[m]}</button>{/each}
 			{#if mapas.length > 1}<button role="radio" aria-checked={!a.mapa} onclick={() => { a.mapa = ''; j.aplicar(); }}>Al azar</button>{/if}
 		</div>
+		{#if r.zombis}
+			<h3>Compañeros bots</h3>
+			<div class="mapas" role="radiogroup" aria-label="Compañeros bots">{#each [0, 1, 2, 3] as n (n)}<button role="radio" aria-checked={a.compas === n} onclick={() => { a.compas = n; j.aplicar(); }}>{n || 'Solo'}</button>{/each}</div>
+		{/if}
 		<h3>Tus tres armas</h3>
-		{#if r.armas}<p>En {r.nombre} todos llevan {r.armas.map((q) => ARMAS[q].nombre.toLowerCase()).join(' y ')}.</p>{/if}
+		{#if r.zombis}<p>Arrancas con pistola. Las demás se compran con los puntos de la partida.</p>{:else if r.armas}<p>En {r.nombre} todos llevan {r.armas.map((q) => ARMAS[q].nombre.toLowerCase()).join(' y ')}.</p>{/if}
 		<div class={['armas', { fijas: r.armas }]}>
 			{#each tipos as t (t)}<button aria-pressed={a.armas.includes(t)} onclick={() => poner(t)}><Arma n={t} alto={20} /><span>{ARMAS[t].nombre}</span>{#if a.armas.includes(t)}<b>{a.armas.indexOf(t) + 1}</b>{/if}</button>{/each}
 		</div>

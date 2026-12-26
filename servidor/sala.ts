@@ -7,6 +7,7 @@ import { mochila, NOMBRES, TICS, type TipoArma } from '../src/nucleo/datos';
 import { MODOS, type Modo } from '../src/nucleo/reglas';
 import { avanzar, crearPartida, meter, type Entrada, type Evento, type Jugador, type Partida } from '../src/nucleo/partida';
 import { CADA, Escribe, escribirComun, escribirFoto, FRASES, resta16, type DelServidor, type Orden, type Quien } from '../src/red/cable';
+import { Manada } from '../src/nucleo/manada';
 import { apodo } from './filtro';
 
 export type Mandar = (d: string | Uint8Array<ArrayBuffer>) => void;
@@ -24,7 +25,6 @@ export interface Persona {
 	/** Tics sin tocar nada. */
 	quieto: number; ultima: string;
 }
-export const PLAZAS = 8;
 /** Tope de espera que se le perdona a la red al disparar: un tercio de segundo. */
 const ATRAS = 20;
 /** Lo que se le guarda el puesto a quien se le cae la red. */
@@ -39,6 +39,7 @@ export class Sala {
 	p!: Partida;
 	readonly personas = new Map<string, Persona>();
 	private bots: Bot[] = [];
+	private manada = new Manada();
 	private huellas: Map<number, Huella>[] = [];
 	private pasado: { t: number; e: Evento }[] = [];
 	private w = new Escribe(4096);
@@ -56,12 +57,14 @@ export class Sala {
 		this.nueva();
 	}
 	get conectadas() { let n = 0; for (const q of this.personas.values()) if (q.mandar) n++; return n; }
-	get cabe() { return this.personas.size < PLAZAS; }
+	/** Cuánta gente cabe: ocho, o cuatro contra los zombis. */
+	get plazas() { return MODOS[this.modo].plazas; }
+	get cabe() { return this.personas.size < this.plazas; }
 
 	private nueva() {
 		if (this.jugadas) { this.mapa = this.mapas[(this.mapas.indexOf(this.mapa) + 1) % this.mapas.length]; this.caminos = this.caminosDe(this.mapa); }
 		const p = (this.p = crearPartida(this.caminos.mundo, MODOS[this.modo], (this.siguiente = (Math.imul(this.siguiente, 1103515245) + 12345) & 0x7fffffff)));
-		this.bots = []; this.huellas = []; this.pasado = []; this.descansa = 0; this.jugadas++;
+		this.bots = []; this.manada = new Manada(); this.huellas = []; this.pasado = []; this.descansa = 0; this.jugadas++;
 		p.donde = (_j, o, visto) => this.donde(o, visto);
 		for (const q of this.personas.values()) { if (!q.mandar) { this.personas.delete(q.ficha); continue; } this.sentar(q); }
 		this.rellenar();
@@ -77,19 +80,20 @@ export class Sala {
 	private lado() { const n = (e: number) => this.p.jugadores.filter((j) => !j.bot && j.equipo === e).length; return n(0) <= n(1) ? 0 : 1; }
 	/** Los bots ocupan los puestos libres y se levantan cuando llega gente. */
 	private rellenar() {
-		while (this.p.jugadores.length < PLAZAS) {
+		if (this.p.horda) return;
+		while (this.p.jugadores.length < this.plazas) {
 			const z = this.p.azar, usados = this.p.jugadores.map((j) => j.nombre), libres = NOMBRES.filter((n) => !usados.includes(n)), asp = [0, 1, 2, 3, 4, 5, 6, 7].filter((a) => !this.p.jugadores.some((j) => j.aspecto === a));
 			const j = meter(this.p, z.de(libres.length ? libres : NOMBRES), true, asp.length ? z.de(asp) : z.entero(8), armasDeBot(z));
 			this.bots.push(new Bot(j.id, NIVELES[(['normal', 'suave', 'normal', 'bravo'] as const)[z.entero(4)]], this.siguiente ^ (j.id * 7919)));
 		}
-		while (this.p.jugadores.length > PLAZAS && this.bots.length) {
+		while (this.p.jugadores.length > this.plazas && this.bots.length) {
 			// Se va el que menos cambia la tabla, y del equipo que esté más lleno.
-			const lleno = this.p.jugadores.filter((j) => j.equipo === 0).length > PLAZAS / 2 ? 0 : 1, l = this.bots.map((q) => this.p.jugadores.find((j) => j.id === q.id)!), b = (l.some((j) => j.equipo === lleno) ? l.filter((j) => j.equipo === lleno) : l).sort((a, c) => a.bajas - c.bajas)[0];
+			const lleno = this.p.jugadores.filter((j) => j.equipo === 0).length > this.plazas / 2 ? 0 : 1, l = this.bots.map((q) => this.p.jugadores.find((j) => j.id === q.id)!), b = (l.some((j) => j.equipo === lleno) ? l.filter((j) => j.equipo === lleno) : l).sort((a, c) => a.bajas - c.bajas)[0];
 			this.quitar(b.id);
 		}
 	}
 	private quitar(id: number) { this.p.jugadores = this.p.jugadores.filter((j) => j.id !== id); this.bots = this.bots.filter((b) => b.id !== id); }
-	private lista(): Quien[] { return this.p.jugadores.map((j) => ({ id: j.id, nombre: j.nombre, bot: j.bot, aspecto: j.aspecto, equipo: j.equipo })); }
+	private lista(): Quien[] { return this.p.jugadores.map((j) => ({ id: j.id, nombre: j.nombre, bot: j.bot, aspecto: j.aspecto, equipo: j.equipo, ...(j.zombi ? { zombi: true } : {}) })); }
 	private saludar(q: Persona) {
 		this.json(q, { que: 'entra', id: q.id, ficha: q.ficha, sala: this.codigo, privada: this.privada, mapa: this.mapa, modo: this.modo, semilla: this.p.semilla, t: this.p.t, gente: this.lista() });
 		if (this.p.fin) this.json(q, { que: 'otra', en: Math.ceil((DESCANSO - this.descansa) / TICS) });
@@ -129,7 +133,7 @@ export class Sala {
 	}
 	reportar(q: Persona, id: number, motivo: number) {
 		const j = this.p.jugadores.find((o) => o.id === id);
-		if (!j || j.id === q.id || q.reportes.has(id) || q.reportes.size > 7) return;
+		if (!j || j.zombi || j.id === q.id || q.reportes.has(id) || q.reportes.size > 7) return;
 		q.reportes.add(id);
 		this.anota('reporte', { sala: this.codigo, partida: this.jugadas, motivo, de: q.nombre, a: j.nombre, bot: j.bot, bajas: j.bajas, muertes: j.muertes, segundos: Math.round(this.p.t / TICS) });
 		this.json(q, { que: 'gracias' });
@@ -165,6 +169,7 @@ export class Sala {
 		}
 		const m = new Map<number, Entrada | Entrada[]>();
 		for (const b of this.bots) m.set(b.id, b.decidir(p, this.caminos));
+		if (p.horda) this.manada.decidir(p, this.caminos, m);
 		for (const q of this.personas.values()) {
 			if (q.frases > 0) q.frases--;
 			if (!q.mandar) { if (++q.caido > GUARDA) { this.salir(q); continue; } }

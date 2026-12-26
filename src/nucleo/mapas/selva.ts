@@ -1,6 +1,6 @@
 // «La Quebrada»: un río hundido entre ruinas y ranchos, con neblina. También es igual de media vuelta.
 import type { DatosMapa } from '../mapa';
-import { aparecerDoble, Piezas } from './piezas';
+import { aparecerDoble, Piezas, puestosDobles } from './piezas';
 
 /** Troncos grandes: el dibujo les pone copa encima. */
 export const ARBOLES: [number, number, number][] = [[-10.6, 7.2, 1.9], [-7.6, -17.4, 1.6], [-27, -5.2, 1.7], [-13.4, 18.4, 1.7]];
@@ -58,6 +58,8 @@ export function selva(): DatosMapa {
 		p.de(-17.17, 2.6, 13.4, -17, 3.5, 16.4, 'madera', 0xa8764a);
 		p.de(-26.8, 5.2, 8.2, -16.2, 5.5, 17.3, 'penca');
 		p.de(-25, 5.5, 10, -18, 6.2, 15.5, 'penca');
+		p.de(-26.8, 5.5, 8.2, -16.2, 8.5, 17.3, 'invisible');
+		p.de(-24.6, 6.3, -17.3, -20, 9, -10.1, 'invisible');
 		p.caja(-22.5, 2.6, 14.8, 2, 0.95, 1, 'madera');
 		p.cajon(-24, 0, 11.6, 1.3);
 		p.cajon(-22.7, 0, 11.9, 1.2);
@@ -82,7 +84,7 @@ export function selva(): DatosMapa {
 		id: 'selva', nombre: 'La Quebrada', limites: [-30, -22, 30, 22], fondo: -8, bloques: p.bloques,
 		aparecer: aparecerDoble([[-28, 0, -20], [-17, 0, -20], [-9.5, 0, -11], [-28, 0, 0], [-28.4, 0, 13.6], [-20, 0, 19.8], [-9, 0, 19.8]]),
 		trampolines: [{ x: -12.2, y: 0.3, z: 0.4, r: 0.95, vx: -4.4, vy: 14.4, vz: -7 }, { x: 12.2, y: 0.3, z: -0.4, r: 0.95, vx: 4.4, vy: 14.4, vz: 7 }],
-		lugares: { bases: [{ x: -26.6, y: 0, z: 4, giro: -Math.PI / 2 }, { x: 26.6, y: 0, z: -4, giro: Math.PI / 2 }], bola: [{ x: 0, y: 2, z: 0 }] },
+		lugares: { podio: [{ x: -7, y: 0, z: -11, giro: (Math.PI * 3) / 4 }], bases: [{ x: -26.6, y: 0, z: 4, giro: -Math.PI / 2 }, { x: 26.6, y: 0, z: -4, giro: Math.PI / 2 }], bola: [{ x: 0, y: 2, z: 0 }], puestos: puestosDobles([[-19.4, 2.6, 15, 'rifle', 'sniper'], [-17.6, 3.2, -14.8, 'taller', 'bazuca'], [-28.4, 0, -2, 'escopeta', 'metralleta'], [-8.4, 0, -13, 'granadas', 'botiquin']]) },
 		sol: [0.5, 0.72, -0.34]
 	};
 }

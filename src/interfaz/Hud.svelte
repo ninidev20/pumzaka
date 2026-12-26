@@ -16,7 +16,8 @@
 	{#each j.heridas as q (q.k)}<div class="herida" style:transform="rotate({q.giro}rad)"><i></i></div>{/each}
 
 	<div class="arriba">
-		<div class="marcador">{#if h.equipos}<span class="nos" aria-label="Nosotros">{h.nuestros}</span><span class="meta">a {h.meta}</span><span class="ellos" aria-label="Ellos">{h.ellos}</span>{:else}<b class={{ gana: h.puesto === 1 }}>{h.puesto}.º</b><span><strong>{h.bajas}</strong> / {h.meta}</span>{/if}<time class={{ poco: h.queda <= 30 }}>{reloj}</time></div>
+		<div class="marcador">{#if h.horda}<b>{h.nuestros ? `Oleada ${h.nuestros}` : 'Prepárate'}</b>{#if h.ellos}<span><strong>{h.ellos}</strong> quedan</span>{:else if h.nuestros}<span>Respira</span>{/if}{:else if h.equipos}<span class="nos" aria-label="Nosotros">{h.nuestros}</span><span class="meta">a {h.meta}</span><span class="ellos" aria-label="Ellos">{h.ellos}</span>{:else}<b class={{ gana: h.puesto === 1 }}>{h.puesto}.º</b><span><strong>{h.bajas}</strong> / {h.meta}</span>{/if}{#if !h.horda}<time class={{ poco: h.queda <= 30 }}>{reloj}</time>{/if}</div>
+		{#if h.jefe}<div class="jefe"><span>Don Lunes</span><div><i style:transform="scaleX({h.jefe})"></i></div></div>{/if}
 	</div>
 	{#if j.pistas && !h.muerto}<div class="lema">{h.lema}</div>{/if}
 	{#each j.marcas as m (m.k)}<div class={['marca', m.tipo, { mio: m.mio, borde: m.borde }]} style:left="{m.x}%" style:top="{m.y}%">{#if m.tipo === 'aliado'}{m.texto}{:else}<i></i><span>{m.texto} <small>{m.lejos} m</small></span>{/if}</div>{/each}
@@ -38,16 +39,22 @@
 	{#each j.numeros as n (n.k)}<div class={['numero', { cabeza: n.cabeza }]} style:left="{n.x}%" style:top="{n.y}%">{n.n}</div>{/each}
 	{#key j.cartel?.k}{#if j.cartel}<div class="cartel">{#if j.cartel.titulo}<b>{j.cartel.titulo}</b>{/if}<span>{j.cartel.sub}</span></div>{/if}{/key}
 
-	{#if h.muerto}
+	{#if h.compra && !tacto}<div class={['oferta', { no: h.compra.no }]}><b>{h.compra.nombre}</b><span>{#if h.compra.no}{h.compra.no}{:else}<kbd>{j.aparato === 'control' ? 'X' : 'F'}</kbd> comprar por {h.compra.precio}{/if}</span>{#if h.compra.que}<small>{h.compra.que}</small>{/if}</div>{/if}
+	{#if h.muerto && h.horda}
+		<div class="caido"><b>Quedaste fuera</b><span>Vuelves cuando tu equipo acabe la oleada</span></div>
+	{:else if h.tumbado}
+		<div class="caido"><b>Te tumbaron</b><span>{h.sola ? 'Aguanta: te levantas solo esta vez' : `Pide ayuda: te quedan ${h.tumbado} s`}</span><div class="alza"><i style:transform="scaleX({h.ayuda})"></i></div></div>
+	{:else if h.muerto}
 		<div class="caido"><b>{h.verdugo ? `Te eliminó ${h.verdugo}` : h.con === 'agua' ? 'Al agua, pato' : 'Esa fue tuya'}</b><span>{#if h.verdugo && h.con !== 'agua'}<Arma n={h.con} alto={16} />{/if} Vuelves en {h.vuelve.toFixed(1).replace('.', ',')}</span></div>
 	{:else if h.baile}
 		<div class="caido baila"><b>{h.celebra ? 'Celebrando' : 'Bailando'}</b><span>Muévete para seguir</span></div>
 	{/if}
 
-	<div class={['vida', { baja: h.vida < 35 }]}><strong>{h.vida}</strong><div><i style:transform="scaleX({h.vida / 100})"></i></div></div>
+	<div class={['vida', { baja: h.vida < 35 }]}><strong>{h.vida}</strong><div><i style:transform="scaleX({h.vida / h.vidaMax})"></i></div></div>
+	{#if h.horda}<div class="puntos"><strong>{h.puntos}</strong> puntos</div>{/if}
 	<div class="armas">
 		<div class={['balas', { pocas: h.balas <= h.cargador * 0.2 }]}>{#if h.granadas && !tacto}<span class="bombas"><kbd>G</kbd> <Arma n="granada" alto={18} /> {h.granadas}</span>{/if}<strong>{h.balas}</strong><span>/ {h.cargador}</span></div>
-		<ol>{#each h.armas as a, i (a)}<li class={{ puesta: i === h.arma }}>{#if !tacto}<small>{i + 1}</small>{/if}<Arma n={a} alto={15} />{#if i === h.arma && !tacto}<span>{ARMAS[a].nombre}</span>{/if}</li>{/each}</ol>
+		<ol>{#each h.armas as a, i (a)}<li class={{ puesta: i === h.arma }}>{#if !tacto}<small>{i + 1}</small>{/if}<Arma n={a} alto={15} />{#if i === h.arma && !tacto}<span>{ARMAS[a].nombre}{h.mejorada ? ' doble' : ''}</span>{/if}</li>{/each}</ol>
 	</div>
 	{#if j.pistas && !tacto && !h.muerto}
 		<div class="pistas">{#if j.aparato === 'control'}<span>Gatillo derecho dispara</span><span>Gatillo izquierdo apunta</span><span>B se barre</span><span>Y cambia de arma</span><span>LB tira granada</span>{:else}<span><kbd>WASD</kbd> corre</span><span><kbd>Mayús</kbd> se barre</span><span><kbd>Clic der.</kbd> apunta</span><span><kbd>1 2 3</kbd> cambia de arma</span><span><kbd>G</kbd> tira granada</span><span><kbd>T</kbd> baila</span>{#if j.red}<span><kbd>V</kbd> dice algo</span>{/if}{/if}</div>
@@ -115,6 +122,12 @@
 	ol { margin: 0; padding: 0; list-style: none; display: flex; gap: 6px; text-shadow: none; }
 	ol li { display: flex; align-items: center; gap: 7px; background: #1a1622a8; border-radius: 8px; padding: 6px 10px; opacity: .75; } ol .puesta { background: var(--amarillo); color: var(--tinta); opacity: 1; } ol .puesta :global(svg) { filter: none; }
 	small { font-size: 14px; }
+	.jefe { display: grid; justify-items: center; gap: 3px; margin-top: 6px; font: 400 16px/1 var(--letrero); color: var(--amarillo); } .jefe div { width: min(280px, 46vw); height: 12px; border: 3px solid var(--tinta); border-radius: 6px; background: #1a1622b8; overflow: hidden; } .jefe i { display: block; height: 100%; background: #e0473c; transform-origin: left; transition: transform .15s; }
+	.puntos { position: absolute; left: var(--orilla); bottom: calc(var(--abajo) + 52px); font-size: 17px; font-weight: 700; } .puntos strong { font: 400 24px/1 var(--letrero); color: var(--amarillo); }
+	.tacto .puntos { bottom: auto; top: calc(var(--arriba) + 96px); }
+	.oferta { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); display: grid; justify-items: center; gap: 2px; background: #1a1622c8; border-radius: 10px; padding: 8px 16px 9px; font-size: 18px; text-shadow: none; white-space: nowrap; } .oferta b { font: 400 21px/1.1 var(--letrero); color: var(--amarillo); } .oferta.no b { color: var(--crema); } .oferta small { font-size: 15px; color: #d9cddd; }
+	.alza { width: 190px; height: 12px; border: 3px solid var(--tinta); border-radius: 6px; background: #1a1622b8; overflow: hidden; margin: 6px auto 0; } .alza i { display: block; height: 100%; background: #5fd36a; transform-origin: left; }
+	.marca.puesto { font-size: 14px; color: #d9cddd; } .marca.puesto.mio { color: var(--amarillo); } .marca.puesto i { display: none; } .marca.auxilio { color: #ff9a86; }
 	.red { position: absolute; left: 50%; top: calc(var(--arriba) + 46px); transform: translateX(-50%); background: #a8221c; border-radius: 8px; padding: 4px 14px; font-size: 17px; text-shadow: none; white-space: nowrap; }
 	.pistas { position: absolute; left: var(--orilla); bottom: calc(var(--abajo) + 62px); display: grid; gap: 5px; font-size: 16px; }
 	kbd { font: inherit; background: var(--crema); color: var(--tinta); border-radius: 5px; padding: 0 7px; text-shadow: none; }

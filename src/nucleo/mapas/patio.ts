@@ -123,7 +123,7 @@ export function patio(): DatosMapa {
 			{ x: 25.5, y: 0, z: -1.5, giro: g / 2 }, { x: -2, y: 0, z: 6, giro: 0 }
 		],
 		trampolines: [{ x: 23.6, y: 0.3, z: 3.6, r: 0.95, vx: -5.9, vy: 17.4, vz: 4.1 }],
-		lugares: { bases: [{ x: -25.5, y: 0, z: -3, giro: -g / 2 }, { x: 25.8, y: 0, z: 1.5, giro: g / 2 }], bola: [{ x: 9, y: 0, z: 5 }] },
+		lugares: { podio: [{ x: 0, y: 0, z: 2.5, giro: 0 }], bases: [{ x: -25.5, y: 0, z: -14.5, giro: -g / 2 }, { x: 25.8, y: 0, z: 1.5, giro: g / 2 }], bola: [{ x: 9, y: 0, z: 5 }], puestos: [{ x: -26.6, y: 0, z: 5, vende: 'escopeta' }, { x: -10.6, y: 0, z: -14.8, vende: 'metralleta' }, { x: 15.4, y: 3.2, z: -12.8, vende: 'taller' }, { x: 26.4, y: 0, z: -5.6, vende: 'rifle' }, { x: 0.6, y: 0, z: 16.6, vende: 'granadas' }, { x: -20.4, y: 0, z: 17.8, vende: 'sniper' }, { x: 26, y: 0, z: 15.8, vende: 'bazuca' }, { x: 7.6, y: 0, z: -14.6, vende: 'botiquin' }] },
 		sol: [-0.52, 0.5, 0.62]
 	};
 }

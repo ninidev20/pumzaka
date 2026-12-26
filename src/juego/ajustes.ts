@@ -26,8 +26,10 @@ export interface Ajustes {
 	modo: Modo;
 	/** Mapa contra bots; vacío es uno distinto cada vez. */
 	mapa: string;
+	/** Bots que te acompañan contra los zombis. */
+	compas: number;
 }
-export const NORMAL: Ajustes = { nombre: '', aspecto: 0, dificultad: 'normal', sensibilidad: 1, apuntando: 0.8, tactil: 1, campo: 95, volumen: 0.7, musica: 0.5, invertir: false, solo: true, calidad: 'auto', calma: false, enemigo: 'rojo', verNumeros: true, armas: ARMAS_BASE, modo: 'todos', mapa: 'patio' };
+export const NORMAL: Ajustes = { nombre: '', aspecto: 0, dificultad: 'normal', sensibilidad: 1, apuntando: 0.8, tactil: 1, campo: 95, volumen: 0.7, musica: 0.5, invertir: false, solo: true, calidad: 'auto', calma: false, enemigo: 'rojo', verNumeros: true, armas: ARMAS_BASE, modo: 'todos', mapa: 'patio', compas: 1 };
 const CLAVE = 'pumzaka.ajustes';
 
 export function leer(crudo: string | null): Ajustes {
@@ -38,7 +40,7 @@ export function leer(crudo: string | null): Ajustes {
 	} catch { /* lo normal */ }
 	const a = r as unknown as Ajustes, topa = (v: number, x: number, y: number) => Math.min(y, Math.max(x, v));
 	a.sensibilidad = topa(a.sensibilidad, 0.1, 5); a.apuntando = topa(a.apuntando, 0.2, 1.5); a.tactil = topa(a.tactil, 0.2, 4); a.campo = topa(a.campo, 70, 120);
-	a.volumen = topa(a.volumen, 0, 1); a.musica = topa(a.musica, 0, 1); a.aspecto = Math.floor(topa(a.aspecto, 0, 7)); a.nombre = a.nombre.slice(0, 14);
+	a.volumen = topa(a.volumen, 0, 1); a.musica = topa(a.musica, 0, 1); a.aspecto = Math.floor(topa(a.aspecto, 0, 7)); a.compas = Math.floor(topa(a.compas, 0, 3)); a.nombre = a.nombre.slice(0, 14);
 	a.armas = mochila(a.armas); if (!esModo(a.modo)) a.modo = 'todos';
 	if (!['suave', 'normal', 'bravo'].includes(a.dificultad)) a.dificultad = 'normal';
 	if (!['auto', 'alta', 'media', 'baja'].includes(a.calidad)) a.calidad = 'auto';

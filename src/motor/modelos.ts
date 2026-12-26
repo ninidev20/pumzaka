@@ -63,6 +63,12 @@ export function personaje(cabeza: number): Forma {
 			f.caja(0, -LARGO.pierna - 0.075, -0.055, 0.178, 0.035, 0.305, OSC, 0.014);
 		});
 	}
+	if (cabeza === 5) f.con(H.torso, () => {
+		// Saco y corbata de lunes.
+		f.caja(0, 0.29, -0.168, 0.075, 0.3, 0.02, GORRO, 0.012, [0.6, 1]);
+		f.caja(0, 0.45, -0.158, 0.075, 0.05, 0.035, P(6, 0.8), 0.014);
+		for (const s of [-1, 1]) f.en(s * 0.075, 0.36, -0.166, 0, 0, s * 0.42, () => f.caja(0, 0, 0, 0.06, 0.24, 0.018, P(1, 1.3), 0.008));
+	});
 	f.con(H.cabeza, () => cabezas(f, cabeza));
 	return f;
 }
@@ -70,12 +76,27 @@ export function personaje(cabeza: number): Forma {
 /** La unión es el cuello. La cabeza es grande a propósito: se reconoce de lejos. */
 function cabezas(f: Forma, quien: number) {
 	const y = 0.19;
+	if (quien === 5) { despertador(f); return; }
 	f.torno([[0.058, -0.05], [0.068, 0.05]], PIEL, 10);
 	f.caja(0, y, 0, 0.29, 0.3, 0.28, PIEL, 0.095, [1.02, 1.02]);
 	for (const s of [-1, 1]) f.bola(s * 0.148, y - 0.015, 0.015, 0.036, P(4, 0.92), 1.2, 0.9, 8);
 	f.bola(0, y - 0.035, -0.148, 0.026, P(4, 0.96), 0.85, 1, 8);
 	const ojos = () => { for (const s of [-1, 1]) { f.bola(s * 0.062, y + 0.018, -0.133, 0.033, 0xfffaf0, 1.2, 0.5, 10); f.bola(s * 0.058, y + 0.014, -0.147, 0.018, OSC, 1.25, 0.5, 8); f.caja(s * 0.064, y + 0.073, -0.143, 0.062, 0.016, 0.02, P(6, 0.6), 0.006); } };
-	if (quien === 0) {
+	if (quien === 4) {
+		// Trasnochado: gorro de dormir, ojeras y la boca abierta de un bostezo que nunca acabó.
+		for (const s of [-1, 1]) {
+			f.caja(s * 0.066, y - 0.018, -0.138, 0.1, 0.05, 0.02, P(4, 0.55), 0.012);
+			f.bola(s * 0.064, y + 0.022, -0.13, 0.044, 0xf4f0d8, 1.05, 0.5, 10);
+			f.luce(0.5, () => f.bola(s * 0.064, y + 0.018, -0.15, 0.019, LENTE, 1, 0.4, 8));
+			f.en(s * 0.064, y + 0.058, -0.146, 0, 0, s * -0.22, () => f.caja(0, 0, 0, 0.1, 0.034, 0.03, P(4, 0.82), 0.01));
+		}
+		f.caja(0, y - 0.092, -0.136, 0.13, 0.075, 0.03, 0x3a1f2a, 0.02);
+		for (const x of [-0.036, 0.008, 0.044]) f.caja(x, y - 0.066, -0.15, 0.024, 0.024, 0.014, 0xeee6c8, 0.005);
+		f.caja(-0.02, y - 0.12, -0.15, 0.026, 0.022, 0.014, 0xeee6c8, 0.005);
+		f.torno([[0.168, y + 0.085], [0.182, y + 0.095], [0.182, y + 0.135], [0.166, y + 0.142]], CREMA, 16);
+		f.torno([[0.166, y + 0.13], [0.15, y + 0.2], [0.105, y + 0.27], [0.07, y + 0.3]], GORRO, 14, true);
+		f.en(0.03, y + 0.29, 0.02, 0.5, 0, -1.1, () => { f.torno([[0.075, -0.02], [0.055, 0.07], [0.028, 0.16], [0, 0.18]], GORRO, 12, true); f.bola(0, 0.19, 0, 0.045, CREMA, 1, 1, 10); });
+	} else if (quien === 0) {
 		// Capataza: casco de obra con lámpara y pañuelo.
 		ojos();
 		f.torno([[0.178, y + 0.075], [0.182, y + 0.09], [0.172, y + 0.16], [0.13, y + 0.215], [0.06, y + 0.24], [0, y + 0.243]], GORRO, 16, true, 1, 1.05);
@@ -121,6 +142,45 @@ function cabezas(f: Forma, quien: number) {
 		f.en(0, y + 0.02, 0.01, 0, 0, 0, () => { for (let k = 0; k <= 8; k++) { const a = (k / 8) * Math.PI; f.en(Math.cos(a) * 0.178, Math.sin(a) * 0.2, 0, 0, 0, a, () => f.caja(0, 0, 0, 0.018, 0.09, 0.035, OSC, 0.006)); } });
 	}
 }
+
+/** Don Lunes: un despertador furioso con corbata. */
+function despertador(f: Forma) {
+	const y = 0.24;
+	f.torno([[0.05, -0.05], [0.055, 0.06]], METAL, 10);
+	f.tubo(0, y, -0.1, 0.12, 0.215, GORRO, 26);
+	f.tubo(0, y, -0.128, -0.095, 0.225, 0xf2c94c, 26, 0.225, 0.196);
+	f.luce(0.25, () => f.tubo(0, y, -0.118, -0.108, 0.19, 0xfff6dc, 26));
+	for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2; f.en(Math.sin(a) * 0.165, y + Math.cos(a) * 0.165, -0.124, 0, 0, -a, () => f.caja(0, 0, 0, k % 3 ? 0.012 : 0.02, k % 3 ? 0.022 : 0.034, 0.012, OSC, 0.003)); }
+	// Ojos y las manecillas de cejas: marcan la hora de levantarse.
+	for (const s of [-1, 1]) {
+		f.bola(s * 0.075, y + 0.028, -0.12, 0.05, 0xffffff, 1, 0.4, 12);
+		f.luce(0.8, () => f.bola(s * 0.068, y + 0.02, -0.142, 0.02, 0xff4a2a, 1, 0.4, 8));
+		f.en(s * 0.075, y + 0.082, -0.142, 0, 0, s * 0.5, () => f.caja(0, 0, 0, 0.125, 0.026, 0.02, OSC, 0.008));
+	}
+	f.caja(0, y - 0.082, -0.128, 0.17, 0.066, 0.02, 0x3a1f2a, 0.018);
+	for (let k = 0; k < 5; k++) for (const s of [-1, 1]) f.caja(-0.06 + k * 0.03, y - 0.082 + s * 0.02, -0.14, 0.024, 0.022, 0.012, 0xfffaf0, 0.004);
+	for (const s of [-1, 1]) {
+		f.en(s * 0.13, y + 0.235, 0.01, 0, 0, s * -0.55, () => { f.torno([[0.1, 0], [0.098, 0.03], [0.07, 0.07], [0, 0.088]], 0xf2c94c, 16, true); f.torno([[0.018, 0.08], [0.018, 0.11], [0, 0.114]], METAL, 8); });
+		f.caja(s * 0.12, y - 0.22, 0, 0.05, 0.07, 0.07, METAL, 0.02);
+	}
+	f.caja(0, y + 0.265, 0.01, 0.022, 0.11, 0.022, METAL, 0.006); f.caja(0, y + 0.315, 0.01, 0.075, 0.035, 0.035, OSC, 0.012);
+	f.tubo(0, y, 0.12, 0.14, 0.05, METAL, 12);
+}
+/** Carretilla de raspao que vende lo que haga falta; lo que vende flota encima. */
+export function puesto(): Forma {
+	const f = new Forma(), R = 0xe0473c, C = 0x2fb5c8;
+	f.caja(0, 0.62, 0, 0.92, 0.52, 0.6, C, 0.05); f.caja(0, 0.9, 0, 1, 0.07, 0.68, CREMA, 0.03); f.caja(0, 0.62, -0.31, 0.72, 0.3, 0.02, CREMA, 0.01);
+	f.caja(0, 0.66, -0.325, 0.5, 0.06, 0.02, R, 0.008); f.caja(0, 0.56, -0.325, 0.32, 0.05, 0.02, 0xf2c230, 0.008);
+	for (const s of [-1, 1]) f.en(s * 0.5, 0.27, 0.08, 0, Math.PI / 2, 0, () => { f.tubo(0, 0, -0.035, 0.035, 0.27, OSC, 18); f.tubo(0, 0, -0.045, 0.045, 0.19, 0xf2c230, 14); f.tubo(0, 0, -0.055, 0.055, 0.06, R, 10); });
+	f.caja(0, 0.2, -0.24, 0.08, 0.4, 0.08, OSC, 0.02);
+	f.caja(0.34, 1.45, 0.2, 0.05, 1.15, 0.05, CREMA, 0.01);
+	f.en(0.34, 1.95, 0.2, 0.1, 0, 0.12, () => { for (let k = 0; k < 8; k++) f.en(0, 0, 0, 0, (k / 8) * Math.PI * 2, 0, () => f.en(0, 0.04, -0.34, -0.42, 0, 0, () => f.caja(0, 0, 0, 0.56, 0.03, 0.74, k % 2 ? CREMA : R, 0.01, [1, 1]))); f.bola(0, 0.2, 0, 0.05, 0xf2c230, 1, 1, 8); });
+	for (const [x, c] of [[-0.34, 0xff5c8c], [-0.2, 0x7cc043], [-0.06, 0xffa53c]] as const) f.en(x, 0.93, 0.1, 0, 0, 0, () => f.torno([[0.045, 0], [0.048, 0.17], [0.02, 0.22], [0.018, 0.27], [0, 0.27]], c, 10));
+	return f;
+}
+/** Olla de sancocho y engranaje del taller, para flotar sobre su puesto. */
+export function olla(): Forma { const f = new Forma(); f.torno([[0, 0], [0.16, 0.005], [0.2, 0.05], [0.2, 0.2], [0.215, 0.21], [0.18, 0.215], [0, 0.2]], [METAL, METAL, METAL, METAL, METAL, 0xe8b04a, 0xe8b04a], 18); for (const s of [-1, 1]) f.caja(s * 0.23, 0.15, 0, 0.06, 0.03, 0.1, OSC, 0.01); f.bola(0.06, 0.215, 0.03, 0.045, 0xfff0b0, 0.6, 1, 8); f.bola(-0.07, 0.215, -0.04, 0.04, 0x6aa84a, 0.6, 1, 8); f.bola(-0.02, 0.215, 0.08, 0.035, 0xd8783a, 0.6, 1, 8); return f; }
+export function engranaje(): Forma { const f = new Forma(); f.tubo(0, 0.16, -0.04, 0.04, 0.13, 0xf2c94c, 18); f.tubo(0, 0.16, -0.05, 0.05, 0.055, OSC, 12); for (let k = 0; k < 8; k++) f.en(0, 0.16, 0, 0, 0, (k / 8) * Math.PI * 2, () => f.caja(0, 0.15, 0, 0.06, 0.06, 0.08, 0xf2c94c, 0.012)); return f; }
 
 /** Manga y guante para la primera persona. */
 export function brazoPropio(lado: number): Forma {

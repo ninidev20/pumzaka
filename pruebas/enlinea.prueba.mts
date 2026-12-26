@@ -48,6 +48,14 @@ const salud = await (await fetch(`http://localhost:${puerto}/salud`)).json() as 
 assert.equal(salud.gente, 0);
 paso('pausa sin parar la partida y sale limpio');
 
+j.ajustes.modo = 'zombis'; await m.vivir(0.1); m.boton('Con amigos'); await m.vivir(9);
+assert.equal(j.pantalla, 'jugando');
+assert.equal(j.p.jugadores.filter((q: { zombi: number }) => !q.zombi).length, 1);
+assert.ok(j.p.horda.oleada === 1 && j.p.jugadores.some((q: { zombi: number; vivo: boolean }) => q.zombi && q.vivo), 'la horda sale en línea');
+assert.match(m.texto(), /Oleada 1/);
+paso('zombis en línea: sala sin bots y la horda sale');
+j.salir(); j.ajustes.modo = 'todos'; await m.vivir(0.4);
+
 j.invitado = 'ZZZZZ'; await m.vivir(0.1); m.boton('Entrar'); await m.vivir(0.8);
 assert.equal(j.pantalla, 'menu');
 assert.match(j.nota, /ya no existe/);

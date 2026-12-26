@@ -133,7 +133,7 @@ function acelerar(c: Cuerpo, dx: number, dz: number, tope: number, cuanto: numbe
 
 function eje(m: Mundo, c: Cuerpo, d: number, cual: 0 | 1) {
 	if (d === 0) return;
-	const R = CUERPO.radio;
+	const R = CUERPO.radio, era = cual === 0 ? c.x : c.z;
 	if (cual === 0) c.x += d; else c.z += d;
 	for (const b of [...m.cerca(c.x - R, c.z - R, c.x + R, c.z + R)]) {
 		if (c.x + R <= b.x0 || c.x - R >= b.x1 || c.z + R <= b.z0 || c.z - R >= b.z1 || c.y + c.alto <= b.y0 + 0.001) continue;
@@ -141,7 +141,11 @@ function eje(m: Mundo, c: Cuerpo, d: number, cual: 0 | 1) {
 		if (c.y >= a - 0.001) continue;
 		if (b.rampa && a - c.y <= CUERPO.escalon) { c.y = a; continue; }
 		if (a - c.y <= CUERPO.escalon && (c.suelo || c.vy <= 0) && !m.ocupado(c.x, a, c.z, R, c.alto)) { c.y = a; continue; }
-		if (cual === 0) { c.x = d > 0 ? b.x0 - R - 0.0005 : b.x1 + R + 0.0005; c.vx = 0; }
-		else { c.z = d > 0 ? b.z0 - R - 0.0005 : b.z1 + R + 0.0005; c.vz = 0; }
+		const b0 = (cual === 0 ? b.x0 : b.z0) - R - 0.0005, b1 = (cual === 0 ? b.x1 : b.z1) + R + 0.0005;
+		let sale = d > 0 ? b0 : b1;
+		// Si ya estaba metido en el bloque (lo apretaron contra una rampa), sale por el lado más cerca o se queda:
+		// nunca aparece del otro lado de la pared.
+		if (Math.abs(sale - era) > Math.abs(d) + 0.02) { sale = era - b0 < b1 - era ? b0 : b1; if (Math.abs(sale - era) > 0.45) sale = era; }
+		if (cual === 0) { c.x = sale; c.vx = 0; } else { c.z = sale; c.vz = 0; }
 	}
 }

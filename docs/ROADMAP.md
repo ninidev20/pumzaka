@@ -9,7 +9,7 @@ Una etapa está **lista** cuando se probó con gente y aparatos de verdad. Si so
 | 3. Servidor propio | El servidor decide; invitar por enlace | Hecha con 64 simulados, falta la máquina y gente |
 | 4. Todos contra todos en línea | Buscar partida, bots que rellenan, frases, reportes | Hecha, falta probarla con gente |
 | 5. Equipos | Por equipos, bandera, bola, SWAT, tres mapas, seis armas | Hecha, falta probarla con gente |
-| 6. Zombis | De 1 a 4 contra oleadas, con jefe | — |
+| 6. Zombis | De 1 a 4 contra oleadas, puestos de compra, revivir, con jefe | Hecha, falta probarla con gente |
 | 7. Arte y skins | Pixel art sobre 3D, personajes, efectos, bailes, espráis | — |
 | 8. Cuentas y armario | Niveles, retos, amigos, borrar datos | — |
 | 9. Carros y tanques | | — |
