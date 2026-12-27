@@ -14,7 +14,7 @@ Se paga con **chenchenes** (nombre propuesto), las monedas del juego. El saldo, 
 Una pintura sirve en todas las armas y todos los carros. Los bots no usan lo que se vende.
 
 ## El pase
-Treinta días, un premio fijo cada uno, y diez más que son libres para todo el mundo. La primera temporada se llama Carnaval (nombre propuesto) y cuesta 500 chenchenes. **También está apagado:** sin fecha de inicio en la cuenta NiniDev20, el botón ni sale.
+Treinta días, un premio fijo cada uno, y diez más que son libres para todo el mundo. La primera temporada se llama Carnaval y cuesta 500 chenchenes. **También está apagado:** sin fecha de inicio en la cuenta NiniDev20, el botón ni sale.
 
 1. **Se ve entero antes de pagar.** Las cuarenta casillas están a la vista y cada premio se prueba en 3D.
 2. **No entrar no castiga.** Lo de cada día se acumula, y quien lo compra tarde recibe también lo de los días que ya pasaron. Al terminar, su dueño todavía recoge lo suyo.
@@ -38,7 +38,7 @@ En las partidas en línea nadie más ve lo comprado todavía: el servidor propio
 
 ## Por decidir antes de abrir
 - Que quien cobre confirme que acepta monedas y pase en un juego que también juegan menores.
-- El nombre de la moneda, los paquetes y los precios, también el del pase.
+- El nombre de la moneda, los paquetes y los precios de las pinturas.
 - Cuándo empieza la primera temporada.
 - La licencia del arte.
 - Términos y reglas para menores, con alguien que sepa de leyes.
