@@ -1,11 +1,14 @@
 // Quién eres y qué has ganado: sin cuenta vive en este navegador; con cuenta, en el servidor.
 import { alDia, diaDe, nivelDe, progresoDe, progresoNuevo, sumar, type Ganancia, type Progreso, type Resumen } from '../nucleo/progreso';
-import { Fallo, Oficina, type Amigos, type Entrada, type Ficha, type Ligas, type Tienda } from '../red/cuenta';
+import { Fallo, Oficina, type Amigos, type Entrada, type Ficha, type Ligas } from '../red/cuenta';
+import { ponerArte } from '../arte/llega';
+import { hayNini, nini, Reparo, type Monedero } from '../red/nini';
 import type { Ajustes } from './ajustes';
 
-const PROGRESO = 'pumzaka.progreso', SESION = 'pumzaka.sesion';
+const PROGRESO = 'pumzaka.progreso', SESION = 'pumzaka.sesion', MIAS = 'pumzaka.mias', ARTE_MIO = 'pumzaka.arte';
 const lee = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const guarda = (k: string, v: string | null) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* sin permiso para guardar */ } };
+const lista = (t: string | null): string[] => { try { const l: unknown = JSON.parse(t ?? '[]'); return Array.isArray(l) ? l.filter((x) => typeof x === 'string') : []; } catch { return []; } };
 const delNavegador = () => { try { return progresoDe(JSON.parse(lee(PROGRESO) ?? 'null')); } catch { return progresoNuevo(); } };
 
 export class Perfil {
@@ -14,8 +17,13 @@ export class Perfil {
 	cuenta = $state.raw<Ficha | null>(null);
 	amigos = $state.raw<Amigos | null>(null);
 	ligas = $state.raw<Ligas | null>(null);
-	/** Precios y recibos; `null` mientras no se sepa o si la tienda está cerrada. */
-	tienda = $state.raw<Tienda | null>(null);
+	/** Monedas, precios y lo comprado en la cuenta NiniDev20; `null` mientras no se sepa. */
+	monedero = $state.raw<Monedero | null>(null);
+	/** Lo último que se supo que es tuyo: así la pintura sale puesta sin esperar a la red. */
+	private sabidas = $state.raw<string[]>(lista(lee(MIAS)));
+	readonly compradas = $derived(this.monedero ? (this.monedero.cuenta?.cosas ?? []).map((c) => c.id) : this.sabidas);
+	/** La tienda sale si se vende algo o si ya tienes algo ahí. */
+	readonly hayTienda = $derived(!!this.monedero && (this.monedero.abierta || !!this.monedero.cuenta?.pagos.length || !!this.monedero.cuenta?.cosas.length));
 	/** Lo que dejó la última partida. */
 	ganancia = $state.raw<Ganancia | null>(null);
 	/** Con sesión guardada pero sin respuesta todavía. */
@@ -32,7 +40,6 @@ export class Perfil {
 	/** `url` vacía: esta página no tiene cuentas. `viste` pone en el juego lo que trae la cuenta. */
 	constructor(url: string, private ajustes: () => Ajustes, private viste: (a: Partial<Ajustes>) => void) {
 		this.oficina = url ? new Oficina(url, lee(SESION) ?? '') : null;
-		void this.verTienda();
 		if (this.oficina?.sesion) {
 			this.buscando = true;
 			this.lista = this.oficina.yo().then((f) => this.pon(f), (e) => { if (e instanceof Fallo && e.codigo === 401) this.olvida(); }).finally(() => (this.buscando = false));
@@ -92,19 +99,51 @@ export class Perfil {
 	async otraLlave() { const f = await this.haz((o) => o.otraLlave()); if (f) this.cuenta = f; return !!f; }
 	async verse(visible: boolean) { const f = await this.haz((o) => o.cambiar({ visible })); if (f) this.cuenta = f; }
 	async verLigas() { if (!this.cuenta || !this.oficina) return; try { this.ligas = await this.oficina.ligas(); this.error = ''; } catch { this.error = 'No pudimos traer tu liga. Cierra y vuelve a abrir.'; } }
-	async verTienda() { if (!this.oficina) return; try { this.tienda = await this.oficina.tienda(); } catch { /* cerrada */ } }
-	/** Abre la compra y devuelve la página donde se paga. */
-	async comprar(articulo: string, centavos: number) { return (await this.haz((o) => o.comprar(articulo, centavos)))?.url ?? ''; }
-	/** Vuelve de pagar: el aviso de quien cobra puede tardar unos segundos. */
-	async volvio(compra: string, veces = 12) {
-		for (let i = 0; i < veces && this.oficina?.sesion; i++) {
-			try { const r = await this.oficina.compra(compra); if (r.estado !== 'abierta' || i === veces - 1) { await this.ponerFicha(); return r; } } catch (e) { if (!(e instanceof Fallo) || e.codigo) return null; }
-			await new Promise((r) => setTimeout(r, i < 3 ? 700 : 2000));
-		}
-		return null;
+	/** Trae el arte, el saldo y lo comprado. Nada de esto frena el juego: llega cuando llega. */
+	async traerNini(repinta: () => void) {
+		if (!hayNini()) return;
+		const mio = lee(ARTE_MIO);
+		const pone = async (d: Record<string, string>) => { for (const t of Object.values(d)) if (await ponerArte(t)) repinta(); };
+		const libre = nini.arte().then(pone).catch(() => {});
+		// Lo comprado va encima de la muestra, así que espera su turno.
+		if (mio) void libre.then(() => { try { return pone(JSON.parse(mio) as Record<string, string>); } catch { return; } });
+		await Promise.all([libre, this.verMonedero(async () => { await libre; repinta(); })]);
 	}
-	private async ponerFicha() { if (this.oficina) try { this.cuenta = await this.oficina.yo(); } catch { /* se verá al recargar */ } }
-	async devolver(compra: string) { const t = await this.haz((o) => o.devolver(compra)); if (t) { this.tienda = t; await this.ponerFicha(); } return !!t; }
+	private alTener: (() => Promise<void>) | null = null;
+	private async verMonedero(alTener?: () => Promise<void>) { if (alTener) this.alTener = alTener; try { await this.ponMonedero(await nini.monedero()); } catch { /* sin red: vale lo último que se supo */ } }
+	private async ponMonedero(m: Monedero) {
+		const antes = this.compradas.join();
+		this.monedero = m;
+		const ids = (m.cuenta?.cosas ?? []).map((c) => c.id), sabe = lee(ARTE_MIO);
+		guarda(MIAS, ids.length ? JSON.stringify(ids) : null); this.sabidas = ids;
+		if (!ids.length) guarda(ARTE_MIO, null);
+		else if (ids.join() !== antes || !sabe) { const a = await nini.arteMio().catch(() => null); if (a) { guarda(ARTE_MIO, JSON.stringify(a)); await this.alTener?.(); for (const t of Object.values(a)) await ponerArte(t); await this.alTener?.(); } }
+		if (ids.join() !== antes) this.viste({});
+	}
+	/** Como `haz`, pero con la cuenta NiniDev20. */
+	private async conNini<T>(f: () => Promise<T>): Promise<T | null> {
+		if (this.ocupado) return null;
+		this.ocupado = true; this.error = '';
+		try { return await f(); } catch (e) {
+			this.error = e instanceof Reparo ? e.message : 'Algo falló. Prueba en un momento.';
+			if (e instanceof Reparo && (e.codigo === 401 || e.codigo === 409)) void this.verMonedero();
+			return null;
+		} finally { this.ocupado = false; }
+	}
+	/** La página donde se pagan las monedas. */
+	async pagarMonedas(paquete: string) { return (await this.conNini(() => nini.pagar(paquete)))?.url ?? ''; }
+	async canjear(cosa: string, precio: number) { const m = await this.conNini(() => nini.canjear(cosa, precio)); if (m) await this.ponMonedero(m); return !!m; }
+	async devolver(cosa: string) { const m = await this.conNini(() => nini.devolver(cosa)); if (m) await this.ponMonedero(m); return !!m; }
+	/** Vuelve de pagar: el aviso de quien cobra puede tardar unos segundos. Dice cuántas monedas llegaron. */
+	async esperarMonedas(habia: number, veces = 14): Promise<number> {
+		for (let i = 0; i < veces; i++) {
+			await this.verMonedero();
+			const n = (this.monedero?.cuenta?.pagos.length ?? 0) - habia;
+			if (n > 0) return this.monedero!.cuenta!.pagos.slice(0, n).reduce((s, p) => s + p.monedas, 0);
+			await new Promise((r) => setTimeout(r, i < 4 ? 1000 : 2500));
+		}
+		return 0;
+	}
 	async verAmigos() { if (!this.cuenta || !this.oficina) return; try { this.amigos = await this.oficina.amigos(); } catch { /* se intenta otra vez */ } }
 	async amistad(que: 'pedir' | 'quitar' | 'bloquear', codigo: string) { const l = await this.haz((o) => o.amistad(que, codigo)); if (l) this.amigos = l; return !!l; }
 	datos() { return this.haz((o) => o.datos()); }

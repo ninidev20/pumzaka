@@ -1,0 +1,28 @@
+// La cuenta NiniDev20: la misma para todos los juegos. De ella salen el saldo, lo comprado y el arte que no
+// viaja con el código. Sin ella el juego va igual, solo que sin tienda.
+export interface Tengo { saldo: number; cosas: { id: string; precio: number; cuando: number; /** Hasta cuándo se puede devolver; 0 si ya no. */ devolverHasta: number }[]; pagos: { monedas: number; quitadas: number; centavos: number; cuando: number }[] }
+export interface Monedero { moneda: [string, string]; /** Quién cobra. */ cobra: string; abierta: boolean; paquetes: { id: string; monedas: number; centavos: number }[]; cosas: { id: string; precio: number }[]; cuenta: Tengo | null }
+export class Reparo extends Error { constructor(readonly codigo: number, m: string) { super(m); } }
+
+const JUEGO = 'pumzaka';
+/** Solo hay cuenta donde se publica el juego; en un archivo suelto o en un servidor propio no se busca. */
+export const hayNini = () => !!import.meta.env?.BASE_URL?.startsWith('/' + JUEGO) || document.querySelector('meta[name="pumzaka:nini"]')?.getAttribute('content') === 'si';
+/** A entrar en la cuenta, y de vuelta a la tienda. */
+export const ENTRAR = `/cuenta?volver=${JUEGO}`;
+
+async function pide<T>(que: string, d?: object): Promise<T> {
+	let r: Response;
+	try { r = await fetch('/cuenta/api/' + que, { ...(d ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ juego: JUEGO, ...d }) } : {}), signal: AbortSignal.timeout(12000) }); } catch { throw new Reparo(0, 'No hay conexión. Prueba en un momento.'); }
+	const q = (await r.json().catch(() => null)) as (T & { error?: string }) | null;
+	if (!r.ok || !q) throw new Reparo(r.status, q?.error ?? 'Algo falló. Prueba en un momento.');
+	return q;
+}
+export const nini = {
+	monedero: () => pide<Monedero>('monedero?juego=' + JUEGO),
+	/** El arte que ve todo el mundo, y el de lo que compraste. */
+	arte: () => pide<Record<string, string>>('arte?juego=' + JUEGO),
+	arteMio: () => pide<Record<string, string>>('arte-mio?juego=' + JUEGO),
+	pagar: (paquete: string) => pide<{ url: string }>('pagar', { paquete }),
+	canjear: (cosa: string, precio: number) => pide<Monedero>('canjear', { cosa, precio }),
+	devolver: (cosa: string) => pide<Monedero>('devolver', { cosa })
+};

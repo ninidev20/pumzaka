@@ -22,7 +22,6 @@ import { BORDES, Escenario } from './escenario';
 import { callarMotores, despertar, dormir, motor, oir, ponerVolumen, llover, sonar, tamborera } from './sonido';
 import type { ColaDe } from '../nucleo/ligas';
 import { FRASES, type Cambio } from '../red/cable';
-import type { Recibo } from '../red/cuenta';
 import { cuentas, enchufar, servidor } from '../red/enchufe';
 import { Linea } from '../red/linea';
 import { dondePintar, ESPRAY, G, GENTE, TIPOS, type Gala } from '../nucleo/galas';
@@ -312,7 +311,7 @@ export class Juego {
 	/** Cierra el cuaderno y suma lo hecho, aunque te vayas a mitad de partida. */
 	private pagar() { const c = this.cuaderno; this.cuaderno = null; if (c && this.p) void this.perfil.partida(c.cierra(this.p)); }
 	/** Quita de encima lo que tu nivel todavía no abre. */
-	private abotonar() { const q = vestible(this.perfil?.nivel.nivel ?? 1, this.ajustes.aspecto, $state.snapshot(this.ajustes.gala), this.perfil?.cuenta?.compradas); this.ajustes.aspecto = q.aspecto; this.ajustes.gala = q.gala; }
+	private abotonar() { const q = vestible(this.perfil?.nivel.nivel ?? 1, this.ajustes.aspecto, $state.snapshot(this.ajustes.gala), this.perfil?.compradas); this.ajustes.aspecto = q.aspecto; this.ajustes.gala = q.gala; }
 	/** Suelta la partida en línea, si hay. */
 	private colgar() { this.pagar(); if (this.linea && this.perfil.sesion) setTimeout(() => { void this.perfil.refresca(); if (this.perfil.ligas) void this.perfil.verLigas(); }, 1200); this.linea?.salir(); this.linea = null; this.red = null; this.verFrases = false; this.controles.soloDedos = false; this.deLiga = null; this.cambio = null; document.title = 'Pumzaka'; }
 	private pinto = -9999;
@@ -331,17 +330,25 @@ export class Juego {
 	verTienda = $state(false);
 	/** La página se armó para enseñar la vitrina, sin servidor y sin vender. */
 	readonly escaparate = (import.meta as { env?: Record<string, string> }).env?.VITE_ESCAPARATE === '1';
-	/** La compra de la que acabas de volver. */
-	recibo = $state.raw<Recibo | null>(null);
+	/** Por dónde abre la tienda y qué decir al abrir. */
+	alAbrir: { paso: 'ver' | 'monedas'; dice: string } = { paso: 'ver', dice: '' };
+	/** Sube cuando llega el arte, para que las pantallas se vuelvan a pintar. */
+	arte = $state(0);
 	abrirTienda() { this.armario = 'armas'; this.verTienda = true; }
-	/** El pago te trae de vuelta con el número de la compra en la dirección. */
+	/** Se vuelve de entrar a la cuenta con `?tienda`, y de pagar monedas con `?monedas`. */
 	private async alVolver() {
-		const u = new URL(location.href), id = u.searchParams.get('compra');
-		if (!id) return;
-		const no = u.searchParams.get('pago') === 'no'; u.searchParams.delete('compra'); u.searchParams.delete('pago'); history.replaceState(null, '', u.pathname + u.search + u.hash);
-		this.nota = 'Revisando tu compra'; await this.perfil.lista;
-		this.recibo = await this.perfil.volvio(id, no ? 1 : 12); this.nota = this.recibo ? '' : 'No pudimos ver esa compra. Mira en Tienda, Mis compras.';
-		if (this.recibo && this.pantalla === 'menu') this.abrirTienda();
+		const u = new URL(location.href), pago = u.searchParams.has('monedas'), tienda = u.searchParams.has('tienda');
+		const trae = this.perfil.traerNini(() => { this.esc?.repintar(); this.arte++; });
+		if (!pago && !tienda) return;
+		u.searchParams.delete('monedas'); u.searchParams.delete('tienda'); u.searchParams.delete('customer_session_token'); u.searchParams.delete('checkout_id'); history.replaceState(null, '', u.pathname + u.search + u.hash);
+		this.nota = pago ? 'Revisando tu pago' : 'Abriendo la tienda';
+		let habia = 0; try { habia = Number(sessionStorage.getItem('pumzaka.pagos') ?? 0) || 0; sessionStorage.removeItem('pumzaka.pagos'); } catch { /* sin memoria: se cuenta desde cero */ }
+		await trae;
+		const n = pago ? await this.perfil.esperarMonedas(habia) : 0, m = this.perfil.monedero;
+		this.nota = '';
+		if (!this.perfil.hayTienda || this.pantalla !== 'menu') return;
+		this.alAbrir = { paso: 'ver', dice: !pago ? '' : n ? `Llegaron ${n} ${m!.moneda[1]}` : 'Tu pago todavía no llega. Puede tardar unos minutos: si ya pagaste, no pagues otra vez.' };
+		this.abrirTienda();
 	}
 	pitar(n: number) { despertar(); sonar('bocina' + n, 0.5); }
 	verArma = $state<TipoArma>('metralleta');
@@ -422,7 +429,9 @@ export class Juego {
 			this.medida.listo = performance.now();
 			performance.mark('pumzaka:listo');
 			this.pantalla = 'menu';
-			if (this.nueva) this.estrenar(); else void this.alVolver();
+			const vuelve = /[?&](tienda|monedas)\b/.test(location.search);
+			void this.alVolver();
+			if (this.nueva && !vuelve) this.estrenar();
 		}
 	}
 

@@ -33,6 +33,11 @@ export interface Pose {
 	maneja?: number;
 	t: number;
 }
+/** Un baile que llega con el arte, ya calculado: ocho tiempos en cuadros, con cada número por mil. */
+export interface Grabado { cuadros: number; v: number[] }
+export const grabados: Record<number, Grabado> = {};
+/** Cuántos números lleva un cuadro: diez del cuerpo y siete puntos de tres. */
+export const POR_CUADRO = 31;
 type V = [number, number, number];
 const raiz = new Float32Array(16), tmp = new Float32Array(16);
 const pt = (m: Float32Array, x: number, y: number, z: number): V => [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]];
@@ -62,7 +67,12 @@ export function posar(p: Pose, r: Float32Array, w: Float32Array) {
 		// Bailes nuestros, contados en tiempos de medio segundo.
 		const b = p.baile * 2.1, n = b % 1, k = Math.floor(b) % 8, g = Math.sin(b * Math.PI), rebote = Math.abs(Math.sin(b * Math.PI));
 		cadG = 0;
-		if (p.cualBaile === 0) {
+		const gr = grabados[p.cualBaile];
+		if (gr) {
+			const q = ((b % 8) / 8) * gr.cuadros, i = Math.floor(q), o = Math.min(gr.cuadros - 1, i + 1), k = q - i, d = (n: number) => { const x = gr.v[i * POR_CUADRO + n]; return (x + (gr.v[o * POR_CUADRO + n] - x) * k) / 1000; }, tres = (n: number): V => [d(n), d(n + 1), d(n + 2)];
+			cadX = d(0); cadY += d(1); incX = d(2); incZ = d(3); torce = d(4); cabX = d(5); cabG = d(6); cabZ = d(7); salto = d(8); vuelta = d(9);
+			brI = tres(10); brD = tres(13); codI = tres(16); codD = tres(19); pI = tres(22); pD = tres(25); rod = tres(28);
+		} else if (p.cualBaile === 0) {
 			// «El Meneo»: cadera de lado a lado, puños al cielo y vuelta en el ocho.
 			cadX = g * 0.085; incZ = -g * 0.17; incX = -0.05; cadY -= 0.08 + rebote * 0.05; torce = g * 0.35; cabZ = g * 0.16;
 			const arr = k < 4 ? 1 : 0, u = k % 2 ? 1 : -1;

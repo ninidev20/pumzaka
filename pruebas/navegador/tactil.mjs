@@ -399,33 +399,37 @@ if (toca('entrada')) {
 	}
 	prueba('sin errores', errores.length === 0, errores.slice(0, 3).join(' | '));
 }
-// La tienda, con un cobro de ensayo: probarse, pagar, volver, ponérsela, el recibo y devolver.
+// La tienda, con una cuenta NiniDev20 de mentira: probarse, entrar, pagar monedas, volver, comprar, ponérsela y devolver.
 if (toca('tienda')) {
 	console.log('\ntienda');
-	const casa = spawn('bun', ['servidor/index.ts'], { env: { ...process.env, PUERTO: '8126', CUENTAS: `${tmpdir()}/pumzaka-tienda-${process.pid}.db`, COBRO: 'ensayo' }, stdio: ['ignore', 'ignore', 'inherit'] }), errores = [];
-	for (let i = 0; i < 50; i++) { if (await fetch('http://localhost:8126/salud').then((r) => r.ok, () => false)) break; await new Promise((r) => setTimeout(r, 200)); }
+	const casa = spawn('bun', ['pruebas/cuenta-falsa.ts', ...(process.env.ARTE ? [process.env.ARTE] : [])], { env: { ...process.env, PUERTO: '8126' }, stdio: ['ignore', 'ignore', 'inherit'] }), errores = [], URLJ = 'http://localhost:8126/pumzaka/';
+	for (let i = 0; i < 50; i++) { if (await fetch(URLJ).then((r) => r.ok, () => false)) break; await new Promise((r) => setTimeout(r, 200)); }
 	for (const [w, h, tactil] of [[320, 568, true], [360, 780, true], [390, 844, true], [780, 360, true], [1280, 720, false]]) {
-		const c = await contexto(tactil ? { viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: UA } : { viewport: { width: w, height: h } }), p = await c.newPage(), k = await c.newCDPSession(p);
-		await k.send('WebAuthn.enable');
-		await k.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+		const c = await contexto(tactil ? { viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: UA } : { viewport: { width: w, height: h } }), p = await c.newPage();
 		p.on('pageerror', (e) => errores.push(e.message));
 		const foto = async (n) => { if (process.env.FOTOS_EN_REGISTRO) console.log(`FOTO ${n}-${w} ${(await p.screenshot({ type: 'jpeg', quality: 45, scale: 'css' })).toString('base64')}`); };
-		const espera = (f, a, ms = 15000) => p.waitForFunction(f, a, { timeout: ms }).then(() => true, () => false), pie = () => p.locator('.tienda footer').innerText();
-		const cabe = async (n) => { const l = await p.evaluate(() => [...document.querySelectorAll('.tienda button, .tienda p, .tienda li, .tienda .dentro, .tienda footer span, .titulo button')].filter((q) => { const r = q.getBoundingClientRect(); return q.scrollWidth > q.clientWidth + 1 || (q.tagName === 'BUTTON' && q.scrollHeight > q.clientHeight + 2) || r.left < -1 || r.right > innerWidth + 1; }).map((q) => q.textContent.trim().slice(0, 24))); prueba(`cabe ${n} a ${w}`, l.length === 0, l.join(', ')); };
-		await p.goto('http://localhost:8126/#prueba'); await p.waitForSelector('#tienda'); await foto('tienda-menu'); await cabe('el menú');
+		const espera = (f, a, ms = 25000) => p.waitForFunction(f, a, { timeout: ms }).then(() => true, () => false), pie = () => p.locator('.tienda footer').innerText(), texto = () => p.locator('.tienda').innerText();
+		const cabe = async (n) => { const l = await p.evaluate(() => [...document.querySelectorAll('.tienda button, .tienda a, .tienda p, .tienda li, .tienda .dentro, .tienda header, .tienda footer, .tienda footer > span, .titulo button')].filter((q) => { const r = q.getBoundingClientRect(); return q.scrollWidth > q.clientWidth + 1 || (/^(BUTTON|A)$/.test(q.tagName) && q.scrollHeight > q.clientHeight + 2) || r.left < -1 || r.right > innerWidth + 1; }).map((q) => q.tagName + ' ' + q.textContent.trim().slice(0, 24))); prueba(`cabe ${n} a ${w}`, l.length === 0, l.join(', ')); };
+		await p.goto(URLJ + '#prueba'); await p.waitForSelector('#tienda'); await foto('tienda-menu'); await cabe('el menú');
 		await p.click('#tienda'); await p.waitForSelector('.pintas em'); await p.waitForTimeout(500); await foto('tienda-vitrina'); await cabe('la vitrina');
 		prueba('te la pruebas sin cuenta', await p.evaluate(() => window.pumzaka.prueba.gala[0] === 10 && window.pumzaka.ajustes.gala[0] < 10));
+		prueba('al lado de las monedas dice cuánto es en dólares', /\$2\.50/.test(await pie()), await pie());
 		await p.click('.tienda >> text=En el carro'); await p.waitForTimeout(500); await foto('tienda-carro'); await cabe('el carro');
-		await p.click('.tienda footer >> text=Crear cuenta'); await p.click('.caja .dentro >> text=Crear cuenta'); await espera(() => window.pumzaka.perfil.cuenta); await p.click('.caja footer .boton');
-		await p.click('#tienda'); await p.click('.pintas button:nth-child(3)'); await p.click('#comprar'); await foto('tienda-confirmar'); await cabe('confirmar');
-		prueba('antes de pagar se dice qué es, cuánto y cómo se devuelve', /Volcán/.test(await p.locator('.tienda').innerText()) && /\$1\.99/.test(await p.locator('.tienda').innerText()) && /devuelves/.test(await p.locator('.tienda').innerText()));
-		await p.click('#pagar'); await p.waitForURL(/cobro\/ensayo/); await p.click('text=Cancelar');
-		await p.waitForSelector('#tienda, .tienda', { timeout: 20000 });
-		if (w === 320) { prueba('si no pagas no se entrega nada', await espera(() => /no se completó/.test(document.querySelector('.tienda footer')?.textContent ?? '')) && await p.evaluate(() => window.pumzaka === undefined || window.pumzaka.perfil.cuenta.compradas.length === 0)); }
-		await p.goto('about:blank'); await p.goto('http://localhost:8126/#prueba'); await p.waitForSelector('#tienda'); await espera(() => window.pumzaka.perfil.cuenta); await p.click('#tienda'); await p.click('.pintas button:nth-child(3)'); await p.click('#comprar'); await p.click('#pagar'); await p.waitForURL(/cobro\/ensayo/); await p.click('text=Hacer como');
-		prueba('al volver ya es tuya', await espera(() => /Ya es tuya/.test(document.querySelector('.tienda footer')?.textContent ?? '')), await pie().catch(() => '')); await foto('tienda-tuya'); await cabe('ya es tuya');
-		await p.click('.tienda footer >> text=Ponérmela'); await p.click('.tienda >> text=Mis compras'); await p.waitForTimeout(200); await foto('tienda-recibo'); await cabe('el recibo');
-		await p.click('text=/^Devolver, hasta/'); await cabe('devolver'); await p.click('text=/^Sí, devolver/'); prueba('se devuelve sola', await espera(() => /Devuelta/.test(document.querySelector('.tienda .dentro')?.textContent ?? ''))); await foto('tienda-devuelta');
+		await p.click('#entrar'); prueba('entras a tu cuenta y vuelves a la tienda', await espera(() => document.querySelector('#saldo')?.textContent === '0'));
+		await p.click('.pintas button:nth-child(3)'); await p.click('#comprar'); await foto('tienda-confirmar'); await cabe('confirmar');
+		prueba('antes de comprar se dice qué es, cuánto y cómo se devuelve', /Volcán/.test(await texto()) && /\$2\.50/.test(await texto()) && /te faltan 250/.test(await texto()) && /devuelves/.test(await texto()), await texto());
+		await p.click('.tienda footer >> text=Más chenchenes'); await foto('tienda-monedas'); await cabe('las monedas');
+		if (w === 320) { await p.click('.bolsas button'); await p.waitForURL(/\/pago/); await p.click('text=Cancelar'); prueba('si no pagas no llega nada', await espera(() => document.querySelector('#saldo')?.textContent === '0')); await p.click('#monedas'); }
+		await p.click('.bolsas button'); await p.waitForURL(/\/pago/); await p.click('text=Hacer como');
+		prueba('al volver ya tienes tus monedas', await espera(() => document.querySelector('#saldo')?.textContent === '500' && /Llegaron 500 chenchenes/.test(document.querySelector('.tienda footer')?.textContent ?? '')), await pie().catch(() => '')); await foto('tienda-llegaron'); await cabe('las monedas nuevas');
+		prueba('la dirección queda limpia', !/monedas|tienda/.test(p.url()), p.url());
+		await p.click('.pintas button:nth-child(3)'); await p.click('#comprar'); await p.click('#pagar');
+		prueba('la compras y se descuenta', await espera(() => /Ya es tuya/.test(document.querySelector('.tienda footer')?.textContent ?? '') && document.querySelector('#saldo')?.textContent === '250'), await pie()); await foto('tienda-tuya'); await cabe('ya es tuya');
+		await p.click('.tienda footer >> text=Ponérmela'); prueba('la llevas puesta', await p.evaluate(() => window.pumzaka.ajustes.gala[0] === 12));
+		await p.reload(); await p.waitForSelector('#tienda'); prueba('al volver otro día sigue puesta', await p.evaluate(() => window.pumzaka.yo === undefined || window.pumzaka.perfil.compradas.includes('volcan')) && await espera(() => window.pumzaka.perfil.monedero && window.pumzaka.ajustes.gala[0] === 12));
+		await p.click('#tienda'); await p.click('.tienda >> text=Mis compras'); await p.waitForTimeout(200); await foto('tienda-recibo'); await cabe('tus compras');
+		await p.click('text=/^Devolver, hasta/'); await cabe('devolver'); await p.click('text=/^Sí, devolver/'); prueba('se devuelve sola y vuelven las monedas', await espera(() => document.querySelector('#saldo')?.textContent === '500' && !/Volcán/.test(document.querySelector('.tienda .dentro')?.textContent ?? ''))); await foto('tienda-devuelta');
+		prueba('y ya no se lleva', await espera(() => !window.pumzaka.perfil.compradas.length));
 		await c.close();
 	}
 	prueba('sin errores', errores.length === 0, errores.slice(0, 3).join(' | '));

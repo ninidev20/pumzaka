@@ -5,12 +5,15 @@ export type Idioma = 'es' | 'en';
 type Dicc = Record<string, string>;
 const NUM = /\d+(?:[.,]\d+)?/g, escapa = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+/** Lo que llega después, con el arte. */
+export const extra: Dicc = {};
 export function traductor(d: Dicc) {
 	// Los de más letras primero: «Sala *, solo con enlace» antes que «Sala *».
 	const moldes = Object.entries(d).filter(([k]) => k.includes('*')).sort((a, b) => b[0].replaceAll('*', '').length - a[0].replaceAll('*', '').length).map(([k, v]) => ({ r: new RegExp('^' + k.split('*').map((q) => escapa(q).replaceAll('#', '(\\d+(?:[.,]\\d+)?)')).join('(.+?)') + '$'), k: k.replace(/[^#*]/g, ''), v }));
 	const cache = new Map<string, string>(), punto = (n: string) => n.replace(',', '.');
 	const uno = (s: string): string => {
 		if (s.startsWith('· ')) return '· ' + decir(s.slice(2));
+		if (Object.hasOwn(extra, s)) return extra[s];
 		if (Object.hasOwn(d, s) && !/[#*]/.test(s)) return d[s];
 		const n = s.match(NUM) ?? [];
 		if (n.length) { const v = Object.hasOwn(d, s.replace(NUM, '#')) ? d[s.replace(NUM, '#')] : ''; if (v && !v.includes('*')) { let i = 0; return v.replace(/#/g, () => punto(n[i++])); } }
