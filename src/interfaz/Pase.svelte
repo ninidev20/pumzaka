@@ -33,8 +33,10 @@
 		else if (q.tipo === 'bocina') j.pitar(q.n);
 		else if (q.tipo !== 'carro') { j.armario = q.tipo; pon(G[q.tipo]); }
 	};
-	const recoge = async () => { const n = pase.listos.length; if (await p.recoger()) listo = n === 1 ? 'Recogiste 1 premio. Está en tu armario' : `Recogiste ${n} premios. Están en tu armario`; };
-	const compra = async () => { if (await p.canjear(pase.id, pase.precio)) { paso = 'ver'; listo = 'El pase es tuyo. Gracias por apoyar a Pumzaka'; } };
+	/** Al llegar algo a la cuenta la vista previa se quita: se vuelve a poner lo que estabas mirando. */
+	const sigue = () => { if (cual && cual.cosa?.tipo !== 'bocina') mira(cual); };
+	const recoge = async () => { const n = pase.listos.length; if (!(await p.recoger())) return; sigue(); listo = n === 1 ? 'Recogiste 1 premio. Está en tu armario' : `Recogiste ${n} premios. Están en tu armario`; };
+	const compra = async () => { if (await p.canjear(pase.id, pase.precio)) { paso = 'ver'; sigue(); listo = 'El pase es tuyo. Gracias por apoyar a Pumzaka'; } };
 	const cierra = () => { p.error = ''; j.verPase = false; j.armario = ''; j.prueba = null; };
 	const monedas = () => { cierra(); j.alAbrir = { paso: 'monedas', dice: '' }; j.abrirTienda(); };
 	/** El cuadro grande recuerda dónde estabas al volver de otra pantalla. */
@@ -63,11 +65,11 @@
 			<div class="cuanto"><strong class="moneda">{pase.precio}</strong><span>Son {valen(pase.precio, m.paquetes)}</span></div>
 			<ul>
 				{#if falta}<li>Tienes {yo?.saldo ?? 0} {moneda}: te faltan {falta}.</li>{:else}<li>Te quedan {(yo?.saldo ?? 0) - pase.precio} {moneda}.</li>{/if}
-				<li>Son {pagos.length} premios fijos, uno por día. Ya los viste todos: nada sale al azar.</li>
-				<li>{pase.hoy === 1 ? 'Hoy recoges el del primer día.' : `Hoy recoges de una vez los de los ${pase.hoy} días que van.`} Si un día no entras, tu premio te espera.</li>
+				<li>{pase.hoy === 1 ? 'Hoy recoges el premio del primer día.' : `Hoy recoges de una vez los ${pase.hoy} premios que van.`} Si un día no entras, el tuyo te espera.</li>
+				<li>Lo devuelves en 7 días, si no has recogido ningún premio del pase.</li>
+				<li>Se paga una sola vez: no se renueva solo.</li>
+				<li>Son {pagos.length} premios fijos, los que ya viste. Nada sale al azar ni cambia la pelea.</li>
 				<li>Termina el {fecha(pase.hasta - 1)}. Después todavía puedes recoger lo tuyo.</li>
-				<li>Si te arrepientes, lo devuelves en 7 días, siempre que no hayas recogido ningún premio del pase.</li>
-				<li>Se paga una sola vez: no se renueva solo. Nada de esto cambia la pelea.</li>
 			</ul>
 		{:else}
 			<h3><span>Con el pase</span>{#if pase.tiene}<em class="mio">Es tuyo</em>{:else if vende}<button class="boton" id="conseguir" onclick={() => va('confirmar')}><span class="moneda">{pase.precio}</span></button>{:else}<em class="moneda">{pase.precio}</em>{/if}</h3>

@@ -18,6 +18,6 @@ export const PINTADO: Pinta[] = PARES.map(([a, b], n) => ({ ...(n ? { colores: [
 export const TELAS: (() => Lienzo)[] = [0, 1, 2, 3, 4].map((n) => () => { const l = new Lienzo(64, 64, [236, 236, 236], 255); for (let i = 0; i < 64; i += 16) { if (n & 1) l.luz(i, 0, 4, 64, 0.8); if (n & 2) l.luz(0, i, 64, 4, 0.8); if (n & 4) l.luz(i, i, 8, 8, 0.7); } return l; });
 
 export const LADO = 32;
-export function espray(n: number): Lienzo { const l = new Lienzo(LADO, LADO, [255, 255, 255], 0); l.caja(3, 3, 26, 26, [255, 255, 255]); l.caja(4, 4, 24, 24, hex(PARES[n + 1][0])); l.texto(11, 11, String(n + 1), hex(PARES[n + 1][1]), 2); return l; }
+export function espray(n: number): Lienzo { const l = new Lienzo(LADO, LADO, [255, 255, 255], 0); l.caja(3, 3, 26, 26, [255, 255, 255]); l.caja(4, 4, 24, 24, hex(PARES[n + 1][0])); l.texto(n > 8 ? 5 : 11, 11, String(n + 1), hex(PARES[n + 1][1]), 2); return l; }
 /** Todos en una sola textura de 4 × 4. */
 export function lamina(): Lienzo { const l = new Lienzo(128, 128, [255, 255, 255], 0); for (let n = 0; n < 16; n++) { const e = espray(n); for (let y = 0; y < LADO; y++) for (let x = 0; x < LADO; x++) { const i = (y * LADO + x) * 4; if (e.d[i + 3]) l.px((n % 4) * LADO + x, (n >> 2) * LADO + y, [e.d[i], e.d[i + 1], e.d[i + 2]], 255); } } return l; }
