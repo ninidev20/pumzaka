@@ -30,8 +30,8 @@
 		try { sessionStorage.setItem('pumzaka.pagos', String(yo?.pagos.length ?? 0)); } catch { /* sin memoria: al volver se cuenta desde cero */ }
 		location.assign(url);
 	};
-	const compra = async () => { if (await p.canjear(cual.id, vale)) { va('ver'); listo = 'Ya es tuya. Gracias por apoyar a Pumzaka'; } };
-	const devolver = async (id: string) => { const n = precioDe(id); if (await p.devolver(id)) { listo = `Te devolvimos ${n} ${monedas}`; j.aplicar(); } devuelve = ''; };
+	const compra = async () => { if (await p.canjear(cual.id, vale)) { va('ver'); prueba(cual); listo = 'Ya es tuya. Gracias por apoyar a Pumzaka'; } };
+	const devolver = async (id: string) => { const n = precioDe(id); if (await p.devolver(id)) { listo = `Te devolvimos ${n} ${monedas}`; j.aplicar(); prueba(cual); } devuelve = ''; };
 	untrack(() => { paso = j.alAbrir.paso; listo = j.alAbrir.dice; prueba(VITRINA[0]); });
 </script>
 

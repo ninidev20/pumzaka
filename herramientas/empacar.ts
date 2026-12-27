@@ -24,7 +24,7 @@ export function empacar(arma: (pon: (l: Lienzo) => Dibujado) => Paquete): string
 }
 /** Para probársela antes de comprar: se ve cómo es, pero dice que es una muestra. */
 export function muestra(l: Lienzo): Lienzo {
-	for (let y = 5, n = 0; y < l.h; y += 16, n++) for (let x = n % 2 ? -14 : 4; x < l.w; x += 38) { l.texto(x + 1, y + 1, 'MUESTRA', [20, 16, 28], 1, 255); l.texto(x, y, 'MUESTRA', [255, 255, 255], 1, 255); }
+	for (let y = 5, n = 0; y < l.h; y += 16, n++) for (let x = n % 2 ? -14 : 4; x < l.w; x += 38) { l.texto(x + 1, y + 1, 'MUESTRA', [20, 16, 28], 1, 0); l.texto(x, y, 'MUESTRA', [255, 255, 255], 1, 0); }
 	return l;
 }
 

@@ -424,7 +424,7 @@ if (toca('tienda')) {
 		prueba('al volver ya tienes tus monedas', await espera(() => document.querySelector('#saldo')?.textContent === '500' && /Llegaron 500 chenchenes/.test(document.querySelector('.tienda footer')?.textContent ?? '')), await pie().catch(() => '')); await foto('tienda-llegaron'); await cabe('las monedas nuevas');
 		prueba('la dirección queda limpia', !/monedas|tienda/.test(p.url()), p.url());
 		await p.click('.pintas button:nth-child(3)'); await p.click('#comprar'); await p.click('#pagar');
-		prueba('la compras y se descuenta', await espera(() => /Ya es tuya/.test(document.querySelector('.tienda footer')?.textContent ?? '') && document.querySelector('#saldo')?.textContent === '250'), await pie()); await foto('tienda-tuya'); await cabe('ya es tuya');
+		prueba('la compras y se descuenta', await espera(() => /Ya es tuya/.test(document.querySelector('.tienda footer')?.textContent ?? '') && document.querySelector('#saldo')?.textContent === '250'), await pie()); prueba('y la sigues viendo puesta', await p.evaluate(() => window.pumzaka.prueba?.gala[0] === 12)); await foto('tienda-tuya'); await cabe('ya es tuya');
 		await p.click('.tienda footer >> text=Ponérmela'); prueba('la llevas puesta', await p.evaluate(() => window.pumzaka.ajustes.gala[0] === 12));
 		await p.reload(); await p.waitForSelector('#tienda'); prueba('al volver otro día sigue puesta', await p.evaluate(() => window.pumzaka.yo === undefined || window.pumzaka.perfil.compradas.includes('volcan')) && await espera(() => window.pumzaka.perfil.monedero && window.pumzaka.ajustes.gala[0] === 12));
 		await p.click('#tienda'); await p.click('.tienda >> text=Mis compras'); await p.waitForTimeout(200); await foto('tienda-recibo'); await cabe('tus compras');
