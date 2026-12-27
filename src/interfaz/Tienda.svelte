@@ -37,7 +37,10 @@
 
 {#snippet dibujo(a: Articulo)}{#key j.arte}<Muestra dibujo={PINTADO[a.pinta].pinta} ancho={72} alto={30} desde={18} />{/key}{/snippet}
 <section class="tienda" aria-label="Tienda">
-	<header><h2>Tienda</h2>{#if m && yo}<div class="saldo"><span class="moneda" id="saldo" aria-label="Tienes {yo.saldo} {monedas}">{yo.saldo}</span>{#if paso !== 'ver'}<button class="calla" onclick={() => va('ver')}>Ver la vitrina</button>{:else}{#if m.abierta}<button class="calla" id="monedas" onclick={() => va('monedas')}>Comprar {monedas}</button>{/if}<button class="calla" onclick={() => va('compras')}>Mis compras</button>{/if}</div>{/if}</header>
+	<header><h2>Tienda</h2>{#if m && yo}<div class="saldo">
+		{#if m.abierta && paso !== 'monedas'}<button class="monedero" id="monedas" aria-label="Comprar {monedas}" onclick={() => va('monedas')}><span class="moneda" id="saldo">{yo.saldo}</span><b aria-hidden="true">+</b></button>{:else}<span class="moneda" id="saldo">{yo.saldo}</span>{/if}
+		{#if paso !== 'ver'}<button class="calla" onclick={() => va('ver')}>Ver la vitrina</button>{:else}<button class="calla" onclick={() => va('compras')}>Mis compras</button>{/if}
+	</div>{/if}</header>
 	<div class="dentro" {@attach (d) => { void paso; d.scrollTop = 0; }}>
 		{#if paso === 'compras' && yo}
 			{#if !yo.cosas.length && !yo.pagos.length}<p>Todavía no has comprado nada.</p>{/if}
@@ -80,14 +83,14 @@
 		<span role="status" class={{ malo: !!p.error }}>{p.error || listo || (paso !== 'ver' ? '' : !vende ? 'Vitrina de prueba: todavía no se vende nada.' : mia ? 'Nada de esto cambia la pelea.' : `Son ${valen(vale, m?.paquetes ?? [])}. No cambia la pelea.`)}</span>
 		{#if paso === 'ver' && mia}<button class="boton" onclick={lleva}>Ponérmela</button>
 		{:else if paso === 'ver' && vende && yo}<button class="boton" id="comprar" onclick={() => va('confirmar')}><span class="vale">{vale}</span></button>
-		{:else if paso === 'ver' && vende}<a class="boton" id="entrar" href={ENTRAR}>Entrar para comprar</a>{/if}
+		{:else if paso === 'ver' && vende}<a class="boton" id="entrar" href={ENTRAR}>Mi cuenta</a>{/if}
 		{#if paso === 'confirmar'}{#if !falta}<button class="boton" id="pagar" disabled={p.ocupado} onclick={compra}>Comprar</button>{:else if m?.abierta}<button class="boton" onclick={() => va('monedas')}>Más {monedas}</button>{/if}<button class="boton otro" onclick={() => va('ver')}>Volver</button>{:else}<button class="boton otro" onclick={cierra}>Listo</button>{/if}
 	</footer>
 </section>
 
 <style>
 	.tienda { position: fixed; z-index: 4; left: 0; right: 0; bottom: 0; height: 56%; background: #1a1622f2; border-top: 4px solid var(--amarillo); display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); gap: 10px; padding: 10px var(--orillad) var(--abajo) var(--orilla); }
-	header { display: flex; justify-content: space-between; align-items: center; min-height: 44px; } h2 { margin: 0; font: 400 22px/1 var(--letrero); color: var(--amarillo); }
+	header { display: flex; justify-content: space-between; align-items: center; min-height: 44px; } h2 { margin: 0; flex: none; font: 400 22px/1 var(--letrero); color: var(--amarillo); }
 	button { font-weight: 700; color: var(--crema); } button:disabled { opacity: .5; }
 	.calla { justify-self: start; border: 0; background: none; text-decoration: underline; min-height: 44px; font-size: 16px; padding: 0; text-align: left; }
 	.dentro { overflow-y: auto; touch-action: pan-y; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; }
@@ -100,7 +103,8 @@
 	ul:not(.claro) li { display: grid; gap: 4px; background: #2b2438; border-radius: 10px; padding: 9px 12px; } li > div:first-child { display: flex; justify-content: space-between; font-size: 17px; } small { font-size: 14px; color: #d9cddd; overflow-wrap: anywhere; } .dos .peligro { background: #c2281f; }
 	.claro li { padding-left: 16px; position: relative; } .claro li::before { content: ''; position: absolute; left: 0; top: .45em; width: 7px; height: 7px; background: var(--turquesa); }
 	.cual { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 14px; align-items: center; } .cual div { display: grid; gap: 2px; } .cual b { font-size: 19px; } .cual strong { font: 400 28px/1 var(--letrero); color: var(--amarillo); } .cual span { font-size: 15px; } .cual :global(canvas) { border-radius: 8px; }
-	.saldo { display: flex; align-items: center; gap: 8px; } .saldo > span { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+	.saldo { display: flex; align-items: center; gap: 14px; } .saldo > span { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+	.monedero { display: flex; align-items: center; gap: 8px; min-height: 44px; border: 3px solid var(--tinta); border-radius: 10px; background: #3a3148; padding: 0 6px 0 10px; font-size: 17px; font-variant-numeric: tabular-nums; } .monedero b { background: var(--amarillo); color: var(--tinta); border-radius: 6px; width: 22px; line-height: 22px; text-align: center; }
 	.vale { display: inline-flex; align-items: center; gap: 5px; } .vale::before, .moneda::before { content: ''; flex: none; width: 13px; height: 13px; background: var(--amarillo); box-shadow: inset -3px -3px #b97a12; border: 2px solid var(--tinta); }
 	.moneda { display: inline-flex; align-items: center; gap: 5px; }
 	.bolsas { display: grid; gap: 7px; } .bolsas button { border: 3px solid var(--tinta); border-radius: 10px; background: #3a3148; min-height: 54px; padding: 6px 12px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; text-align: left; font-size: 18px; } .bolsas strong { font: 400 20px/1 var(--letrero); color: var(--amarillo); }

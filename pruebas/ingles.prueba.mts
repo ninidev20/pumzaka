@@ -22,7 +22,7 @@ j.abrirTienda(); await m.pasar(0.2); donde = 'tienda'; await mira();
 // Con sesión en la cuenta NiniDev20 y saldo: las otras pantallas de la tienda.
 j.perfil.monedero = { moneda: ['chenchén', 'chenchenes'], cobra: 'Polar', abierta: true, paquetes, cosas, cuenta: { saldo: 400, cosas: [{ ...cosas[2], cuando: Date.now(), devolverHasta: Date.now() + 9e7 }, { ...cosas[3], cuando: 1, devolverHasta: 0 }], pagos: [{ monedas: 1000, quitadas: 100, centavos: 899, cuando: 2 }] } }; await m.pasar(0.2); await mira();
 const toca = async (q: string) => { const b = m.win.document.querySelector('.tienda ' + q) as any; assert.ok(b, 'hay ' + q); b.click(); await m.pasar(0.2); await mira(); };
-await toca('#comprar'); await toca('footer .otro'); await toca('.pintas button:nth-child(5)'); await toca('#comprar'); await toca('footer .otro'); await toca('#monedas'); await toca('.saldo .calla'); await toca('.saldo .calla:last-child'); await toca('li .calla');
+await toca('#comprar'); await toca('footer .otro'); await toca('.pintas button:nth-child(5)'); await toca('#comprar'); await toca('footer .otro'); await toca('#monedas'); await toca('.saldo .calla'); await toca('.saldo .calla'); await toca('li .calla');
 j.perfil.monedero = null; j.verTienda = false; j.armario = ''; await m.pasar(0.1);
 for (const modo of ['todos', 'equipos', 'bandera', 'bola', 'swat', 'choques', 'territorios', 'ultimo', 'duos', 'zombis']) {
 	j.ajustes.modo = modo; j.jugar(); donde = modo;

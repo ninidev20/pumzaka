@@ -16,10 +16,10 @@ export function abrir(puerto: number, arte: Record<string, string> = {}) {
 		async fetch(req) {
 			const u = new URL(req.url), quien = /quien=(\w+)/.exec(req.headers.get('cookie') ?? '')?.[1] ?? '', c = cuentas.get(quien);
 			if (u.pathname === '/pumzaka/') return html(readFileSync('dist/index.html', 'utf8').replace('<meta name="pumzaka:nini" content="">', '<meta name="pumzaka:nini" content="si">'));
-			if (u.pathname === '/cuenta') { const n = crypto.randomUUID().slice(0, 8); cuentas.set(n, { cosas: [], pagos: [] }); return new Response(null, { status: 302, headers: { location: `/${u.searchParams.get('volver')}/?tienda`, 'set-cookie': `quien=${n}; Path=/` } }); }
+			if (u.pathname === '/cuenta') { const n = crypto.randomUUID().slice(0, 8); cuentas.set(n, { cosas: [], pagos: [] }); return new Response(null, { status: 302, headers: { location: `/${u.searchParams.get('volver')}/?tienda#prueba`, 'set-cookie': `quien=${n}; Path=/` } }); }
 			// La página de quien cobra: pagar abona, y volver sin pagar no.
-			if (u.pathname === '/pago') return html(`<a href="/pagado?p=${encodeURIComponent(u.searchParams.get('p') ?? '')}">Hacer como que pago</a> <a href="/pumzaka/?tienda">Cancelar</a>`);
-			if (u.pathname === '/pagado' && c) { const p = paquetes.find((x) => x.id === u.searchParams.get('p'))!; setTimeout(() => c.pagos.unshift({ monedas: p.monedas, quitadas: 0, centavos: p.centavos, cuando: Date.now() }), 1200); return new Response(null, { status: 302, headers: { location: '/pumzaka/?monedas' } }); }
+			if (u.pathname === '/pago') return html(`<a href="/pagado?p=${encodeURIComponent(u.searchParams.get('p') ?? '')}">Hacer como que pago</a> <a href="/pumzaka/?tienda#prueba">Cancelar</a>`);
+			if (u.pathname === '/pagado' && c) { const p = paquetes.find((x) => x.id === u.searchParams.get('p'))!; setTimeout(() => c.pagos.unshift({ monedas: p.monedas, quitadas: 0, centavos: p.centavos, cuando: Date.now() }), 1200); return new Response(null, { status: 302, headers: { location: '/pumzaka/?monedas#prueba' } }); }
 			if (!u.pathname.startsWith('/cuenta/api/')) return new Response(null, { status: 404 });
 			const que = u.pathname.slice(12), d = req.method === 'POST' ? ((await req.json()) as { paquete?: string; cosa?: string; precio?: number }) : {};
 			if (que === 'monedero') return Response.json(vista(c));
