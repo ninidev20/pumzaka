@@ -102,7 +102,8 @@ async function naves(p, f, foto, w, tactil) {
 	await p.waitForTimeout(900);
 	const cabe = () => f.evaluate(() => [...document.querySelectorAll('.zonas div, .salidas button, .tablero, .marcador')].filter((q) => { const r = q.getBoundingClientRect(); return r.left < -1 || r.right > innerWidth + 1 || q.scrollWidth > q.clientWidth + 2; }).map((q) => q.textContent.trim().slice(0, 24)).join(', '));
 	const cuadra = await cabe(); prueba('las cinco zonas caben arriba', !cuadra && await f.locator('.zonas div').count() === 5, cuadra); await foto(`isla-a-pie-${w}`);
-	const sube = async (t) => { await f.evaluate((t) => window.__junto(t), t); await f.waitForFunction(() => /Pilotar/.test(window.pumzaka.hud.sube), null, { timeout: 9000 }).catch(() => {}); if (t === 'heli') await foto(`heli-a-la-mano-${w}`); if (tactil) await f.tap('.sube'); else await p.keyboard.press('KeyF', { delay: 150 }); return f.waitForFunction((t) => window.pumzaka.hud.carro?.clase === t, t, { timeout: 9000 }).then(() => true, () => false); };
+	// Al tirarse junto al heli, el juego ya ofrece pilotarlo en ese mismo cuadro: hay que esperar a que note que soltaste la tecla.
+	const sube = async (t) => { await f.evaluate((t) => window.__junto(t), t); await f.waitForFunction(() => /Pilotar/.test(window.pumzaka.hud.sube) && !window.pumzaka.yo.teniaUsar, null, { timeout: 9000 }).catch(() => {}); if (t === 'heli') await foto(`heli-a-la-mano-${w}`); if (tactil) await f.tap('.sube'); else await p.keyboard.press('KeyF', { delay: 150 }); return f.waitForFunction((t) => window.pumzaka.hud.carro?.clase === t, t, { timeout: 9000 }).then(() => true, () => false); };
 	for (const t of ['heli', 'avion']) {
 		prueba(`pilotas ${t}`, await sube(t));
 		const b = t === 'heli' ? '.salta' : null;
