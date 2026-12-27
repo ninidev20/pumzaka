@@ -25,7 +25,7 @@ Todo lo que corre en el navegador se puede cambiar: alguien puede ponerse cualqu
 En las partidas en línea nadie más ve lo comprado todavía: el servidor propio tendrá que preguntarle a la cuenta NiniDev20 qué tiene cada quien. Mientras no lo haga, lo de la tienda se quita al entrar.
 
 ## Por decidir antes de abrir
-- Quién cobra, y qué regla pone sobre compradores menores de edad.
+- Que quien cobre confirme que acepta monedas y pase en un juego que también juegan menores.
 - El nombre de la moneda, los paquetes y los precios.
 - La licencia del arte.
 - Términos y reglas para menores, con alguien que sepa de leyes.

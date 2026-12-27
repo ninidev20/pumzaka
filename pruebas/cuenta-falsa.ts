@@ -9,7 +9,7 @@ interface Cuenta { cosas: { id: string; precio: number; cuando: number }[]; pago
 export function abrir(puerto: number, arte: Record<string, string> = {}) {
 	const cuentas = new Map<string, Cuenta>(), DIA = 86_400_000;
 	const saldo = (c: Cuenta) => c.pagos.reduce((s, p) => s + p.monedas - p.quitadas, 0) - c.cosas.reduce((s, x) => s + x.precio, 0);
-	const vista = (c?: Cuenta) => ({ moneda: ['chenchén', 'chenchenes'], cobra: 'Polar', abierta: true, paquetes, cosas, cuenta: c ? { saldo: saldo(c), cosas: c.cosas.map((x) => ({ ...x, devolverHasta: x.cuando + 7 * DIA })), pagos: c.pagos } : null });
+	const vista = (c?: Cuenta) => ({ moneda: ['chenchén', 'chenchenes'], cobra: 'Acme', abierta: true, paquetes, cosas, cuenta: c ? { saldo: saldo(c), cosas: c.cosas.map((x) => ({ ...x, devolverHasta: x.cuando + 7 * DIA })), pagos: c.pagos } : null });
 	const mal = (n: number, error: string) => Response.json({ error }, { status: n }), html = (h: string) => new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">${h}`, { headers: { 'content-type': 'text/html' } });
 	return Bun.serve({
 		port: puerto,
