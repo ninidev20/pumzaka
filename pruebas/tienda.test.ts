@@ -5,20 +5,23 @@ import { LADO, PINTADO, TELAS } from '../src/arte/pintas';
 import { PERSONAJES } from '../src/juego/aspectos';
 import { grabados, POR_CUADRO } from '../src/motor/animar';
 import { Lienzo } from '../src/motor/pixeles';
-import { DE_PAGA, PINTAS } from '../src/nucleo/galas';
 import { vestible } from '../src/nucleo/progreso';
-import { pagada, valen, VITRINA } from '../src/nucleo/tienda';
+import { CARNAVAL, casillas, hayPase, type Pase } from '../src/nucleo/pase';
+import { nombreDe } from '../src/juego/nombres';
+import { BAILES, BOCINAS, DE_PAGA, EFECTOS, ESPRAIS, esGente, G, galaDeBot, PINTAS, SENCILLA } from '../src/nucleo/galas';
+import { nivelPara } from '../src/nucleo/progreso';
+import { premioDe, tuya, valen, VITRINA } from '../src/nucleo/tienda';
 import { cosas, paquetes } from './cuenta-falsa';
 
 test('cada pintura que se vende tiene su nombre, y ninguna se repite', () => {
 	expect(new Set(VITRINA.map((a) => a.id)).size).toBe(VITRINA.length);
-	expect(VITRINA.map((a) => a.pinta)).toEqual(PINTAS.map((_, i) => i).slice(DE_PAGA));
+	expect(VITRINA.map((a) => a.pinta)).toEqual(PINTAS.map((_, i) => i).slice(DE_PAGA, 20));
 	expect(cosas.map((c) => c.id)).toEqual(VITRINA.map((a) => a.id));
 });
 test('lo de la tienda solo lo lleva quien lo tiene', () => {
-	expect(pagada(DE_PAGA, [])).toBe(false);
-	expect(pagada(DE_PAGA, ['tucan'])).toBe(true);
-	expect(pagada(DE_PAGA + 1, ['tucan'])).toBe(false);
+	expect(tuya('pinta', DE_PAGA, [])).toBe(false);
+	expect(tuya('pinta', DE_PAGA, ['tucan']) && tuya('carro', DE_PAGA, ['tucan'])).toBe(true);
+	expect(tuya('pinta', DE_PAGA + 1, ['tucan'])).toBe(false);
 	const g = [DE_PAGA, 0, 0, 0, 0, 0, DE_PAGA, 0, 0, 0, 0];
 	expect(vestible(1, 0, g, []).gala[0]).toBe(0);
 	expect(vestible(1, 0, g, ['tucan']).gala[0]).toBe(DE_PAGA);
@@ -46,3 +49,32 @@ test('el arte llega empacado y reemplaza al relleno, punto por punto', async () 
 });
 test('un paquete dañado no tumba nada', async () => { for (const t of ['', '%%%', 'AAAA', btoa('hola')]) expect(await ponerArte(t)).toBe(false); });
 test('la muestra se nota', () => { const l = new Lienzo(128, 64, [10, 10, 10], 0), n = [...muestra(l).d].filter((v, i) => i % 4 === 0 && v === 255).length; expect(n).toBeGreaterThan(400); });
+
+const pase = (mas: Partial<Pase> = {}): Pase => ({ ...CARNAVAL, hoy: 1, desde: 0, hasta: 0, tiene: false, recogidos: [], listos: [], ...mas });
+test('el pase tiene un premio fijo cada día, y todos existen y nadie los gana jugando', () => {
+	const p = casillas(pase(), 'p'), l = casillas(pase(), 'l'), todas = [...p, ...l];
+	expect(p.map((c) => c.dia)).toEqual(Array.from({ length: 30 }, (_, i) => i + 1));
+	expect(l).toHaveLength(10);
+	const cosas = todas.flatMap((c) => c.cosa ?? []);
+	expect(new Set(cosas.map(nombreDe)).size).toBe(cosas.length);
+	const hay = { pinta: PINTAS.length, baile: BAILES.length, efecto: EFECTOS.length, espray: ESPRAIS.length, bocina: BOCINAS.length } as Record<string, number>;
+	for (const c of cosas) { expect(c.tipo === 'gente' ? esGente(c.n) : c.n < hay[c.tipo]).toBe(true); expect([c, nivelPara(c.tipo, c.n)]).toEqual([c, 0]); }
+	// Y al revés: nada nuevo queda sin manera de conseguirse.
+	const suelto = (t: string) => cosas.filter((c) => c.tipo === t).map((c) => c.n).sort((a, b) => a - b);
+	expect(suelto('pinta')).toEqual([20, 21, 22, 23, 24, 25, 26]);
+	expect([suelto('gente'), suelto('espray')]).toEqual([[16, 17, 18, 19, 20, 21, 22, 23], [8, 9, 10, 11, 12, 13, 14, 15]]);
+	for (const t of ['baile', 'efecto', 'bocina']) expect(suelto(t)).toEqual([5, 6, 7, 8]);
+});
+test('un premio solo se lleva cuando es tuyo', () => {
+	const g = SENCILLA.map((v, i) => (i === G.espray ? 9 : i === G.baile ? 6 : i === G.carro ? 21 : v));
+	expect(vestible(99, 18, g, [])).toEqual({ aspecto: 2, gala: SENCILLA });
+	expect(vestible(1, 18, g, ['gente-18', 'espray-9', 'baile-6', 'pinta-21'])).toEqual({ aspecto: 18, gala: g });
+	for (let i = 0; i < 300; i++) expect(vestible(99, 0, galaDeBot(i)).gala).toEqual(galaDeBot(i));
+});
+test('un premio que esta versión no conoce no rompe nada', () => {
+	expect([premioDe('sombrero-3'), premioDe('pinta-'), premioDe(50)]).toEqual([null, null, null]);
+	expect(casillas(pase({ dias: [['sombrero-3'], [50], ['pinta-21', 'espray-8']] }), 'p').map((c) => c.k)).toEqual(['p2', 'p3']);
+});
+test('el pase se ve mientras corre, o si queda algo tuyo por recoger', () => {
+	expect([hayPase(null), hayPase(pase({ hoy: 0 })), hayPase(pase({ hoy: 30 })), hayPase(pase({ hoy: 31 })), hayPase(pase({ hoy: 31, listos: ['p3'] }))]).toEqual([false, true, true, false, true]);
+});

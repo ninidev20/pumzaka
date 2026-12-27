@@ -5,6 +5,8 @@
 	import { MODOS } from '../nucleo/reglas';
 	import { GENTE } from '../nucleo/galas';
 	import { abierta } from '../nucleo/progreso';
+	import { tuya } from '../nucleo/tienda';
+	import Pase from './Pase.svelte';
 	import Armario from './Armario.svelte';
 	import Cuenta from './Cuenta.svelte';
 	import Tienda from './Tienda.svelte';
@@ -18,14 +20,14 @@
 	let abierto = $state(false), escoge = $state(false), perfil = $state<'' | 'nivel' | 'cuenta'>(''), ligas = $state(false);
 	const a = $derived(j.ajustes);
 	const r = $derived(j.perfil.ligas?.[j.aparato === 'tactil' ? 'dedos' : 'mouse'].rango);
-	const n = $derived(j.perfil.nivel), mios = $derived(GENTE.filter((a) => abierta(n.nivel, 'gente', a)));
+	const n = $derived(j.perfil.nivel), mios = $derived(GENTE.filter((a) => abierta(n.nivel, 'gente', a) || tuya('gente', a, j.perfil.compradas)));
 	const cambia = (d: number) => { j.ajustes.aspecto = mios[(mios.indexOf(j.ajustes.aspecto) + d + mios.length) % mios.length]; j.aplicar(); };
 	const niveles = [['suave', 'Suave'], ['normal', 'Normal'], ['bravo', 'Bravo']] as const;
 </script>
 
-{#if j.verTienda}<Tienda {j} />{:else if j.armario}<Armario {j} />{:else}
+{#if j.verPase && j.perfil.pase}<Pase {j} />{:else if j.verTienda}<Tienda {j} />{:else if j.armario}<Armario {j} />{:else}
 <main>
-	<div class="titulo"><Logo />{#if j.invitado}<p>Te invitaron a una partida</p>{/if}<div class="par"><button class="cual tuyo" aria-label="Tu nivel: {n.nivel}" onclick={() => (perfil = 'nivel')}><b>Nivel {n.nivel}</b><i><u style:width="{(n.lleva / n.pide) * 100}%"></u></i></button>{#if j.hayServidor && j.perfil.hayCuentas && !j.invitado}<button id="ligas" class="cual tuyo" onclick={() => (ligas = true)}>{#if r && !r.falta}<Placa {r} lado={22} /><b>{nombreRango(r)}</b>{:else}<b>Ligas</b>{/if}</button>{/if}{#if (j.perfil.hayTienda || j.escaparate) && !j.invitado}<button id="tienda" class="cual tuyo" onclick={() => j.abrirTienda()}><b>Tienda</b></button>{/if}</div></div>
+	<div class="titulo"><Logo />{#if j.invitado}<p>Te invitaron a una partida</p>{/if}<div class="par"><button class="cual tuyo" aria-label="Tu nivel: {n.nivel}" onclick={() => (perfil = 'nivel')}><b>Nivel {n.nivel}</b><i><u style:width="{(n.lleva / n.pide) * 100}%"></u></i></button>{#if j.hayServidor && j.perfil.hayCuentas && !j.invitado}<button id="ligas" class="cual tuyo" onclick={() => (ligas = true)}>{#if r && !r.falta}<Placa {r} lado={22} /><b>{nombreRango(r)}</b>{:else}<b>Ligas</b>{/if}</button>{/if}{#if (j.perfil.hayTienda || j.escaparate) && !j.invitado}<button id="tienda" class="cual tuyo" onclick={() => j.abrirTienda()}><b>Tienda</b></button>{/if}{#if j.perfil.pase && !j.invitado}<button id="pase" class="cual tuyo" onclick={() => (j.verPase = true)}><b>Pase</b>{#if j.perfil.pase.listos.length}<em aria-label="{j.perfil.pase.listos.length} premios por recoger">{j.perfil.pase.listos.length}</em>{/if}</button>{/if}</div></div>
 	<div class="quien">
 		<button aria-label="Personaje anterior" onclick={() => cambia(-1)}>‹</button>
 		<button class="baila" onclick={() => j.saludar()}>Bailar</button>
@@ -85,6 +87,7 @@
 	.que button:hover { filter: brightness(1.07); }
 	.par { display: flex; flex-wrap: wrap; gap: 0 8px; } @media (max-width: 400px) { .par i { display: none; } }
 	.tuyo { display: flex; align-items: center; gap: 10px; margin-top: 8px; transform: rotate(-1deg); } .tuyo i { width: 74px; height: 10px; border-radius: 5px; background: #57496b; overflow: hidden; } .tuyo u { display: block; height: 100%; background: var(--turquesa); }
+	.tuyo em { font-style: normal; font-size: 15px; line-height: 1; background: var(--turquesa); color: var(--tinta); border-radius: 6px; padding: 4px 7px; }
 	.titulo p { margin: 16px 0 0 4px; font-size: 19px; font-weight: 700; width: fit-content; background: var(--tinta); padding: 3px 12px 4px; border-radius: 6px; transform: rotate(-3deg); }
 	.quien { grid-area: 3 / 1; display: flex; gap: 8px; align-items: center; justify-content: center; pointer-events: none; margin-bottom: 16px; }
 	.quien > * { pointer-events: auto; }

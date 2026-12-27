@@ -1,7 +1,9 @@
 // La cuenta NiniDev20: la misma para todos los juegos. De ella salen el saldo, lo comprado y el arte que no
 // viaja con el código. Sin ella el juego va igual, solo que sin tienda.
+import type { Pase } from '../nucleo/pase';
+
 export interface Tengo { saldo: number; cosas: { id: string; precio: number; cuando: number; /** Hasta cuándo se puede devolver; 0 si ya no. */ devolverHasta: number }[]; pagos: { monedas: number; quitadas: number; centavos: number; cuando: number }[] }
-export interface Monedero { moneda: [string, string]; /** Quién cobra. */ cobra: string; abierta: boolean; paquetes: { id: string; monedas: number; centavos: number }[]; cosas: { id: string; precio: number }[]; cuenta: Tengo | null }
+export interface Monedero { moneda: [string, string]; /** Quién cobra. */ cobra: string; abierta: boolean; paquetes: { id: string; monedas: number; centavos: number }[]; cosas: { id: string; precio: number }[]; /** La temporada del pase, si hay. */ pase?: Pase | null; cuenta: Tengo | null }
 export class Reparo extends Error { constructor(readonly codigo: number, m: string) { super(m); } }
 
 const JUEGO = 'pumzaka';
@@ -24,5 +26,7 @@ export const nini = {
 	arteMio: () => pide<Record<string, string>>('arte-mio?juego=' + JUEGO),
 	pagar: (paquete: string) => pide<{ url: string }>('pagar', { paquete }),
 	canjear: (cosa: string, precio: number) => pide<Monedero>('canjear', { cosa, precio }),
+	/** Todo lo que el pase tenga listo hoy. */
+	recoger: () => pide<Monedero>('recoger', {}),
 	devolver: (cosa: string) => pide<Monedero>('devolver', { cosa })
 };

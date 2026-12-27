@@ -13,11 +13,23 @@ Se paga con **chenchenes** (nombre propuesto), las monedas del juego. El saldo, 
 
 Una pintura sirve en todas las armas y todos los carros. Los bots no usan lo que se vende.
 
+## El pase
+Treinta días, un premio fijo cada uno, y diez más que son libres para todo el mundo. La primera temporada se llama Carnaval (nombre propuesto) y cuesta 500 chenchenes. **También está apagado:** sin fecha de inicio en la cuenta NiniDev20, el botón ni sale.
+
+1. **Se ve entero antes de pagar.** Las cuarenta casillas están a la vista y cada premio se prueba en 3D.
+2. **No entrar no castiga.** Lo de cada día se acumula, y quien lo compra tarde recibe también lo de los días que ya pasaron. Al terminar, su dueño todavía recoge lo suyo.
+3. **Los días los cuenta la cuenta**, no el reloj del aparato.
+4. **Se devuelve** en 7 días si no se ha recogido un premio pagado, y se avisa antes de recoger el primero.
+5. **No se renueva solo**, no se venden niveles para adelantarlo y ningún premio cambia la pelea.
+
+Trae siete pinturas, ocho mudas, ocho espráis, cuatro bailes, cuatro efectos, cuatro bocinas y 250 chenchenes entre las dos filas: menos de lo que cuesta, para que no se pague solo el siguiente. Una casilla se llama por lo que es (`espray-8` es el espray 8 de `galas.ts`), así que esos números no se cambian nunca. Una temporada nueva agrega lo suyo al final de cada lista.
+
 ## Las piezas
+- `src/interfaz/Pase.svelte` es la pantalla del pase y `src/nucleo/pase.ts` lee lo que manda la cuenta. El calendario que vale es el de ninidev20.dev; el de aquí es para la vitrina y las pruebas.
 - `src/red/nini.ts` habla con la cuenta. Solo busca cuenta donde el juego está publicado, en `/pumzaka`; en un archivo suelto o en un servidor propio no hay tienda.
 - `src/interfaz/Tienda.svelte` son las pantallas y `src/nucleo/tienda.ts` dice qué pintura es cada cosa.
 - `src/arte/llega.ts` recibe el arte definitivo después de arrancar y reemplaza al relleno: así el dibujo no está en el código abierto ni frena la primera carga. Lo empaca `herramientas/empacar.ts`.
-- `bun pruebas/cuenta-falsa.ts` abre el juego en `localhost:8126/pumzaka/` con una cuenta y un cobro de mentira.
+- `bun pruebas/cuenta-falsa.ts` abre el juego en `localhost:8126/pumzaka/` con una cuenta y un cobro de mentira. `localhost:8126/dia?n=7` pone el pase en el día 7.
 
 ## Qué se puede falsificar
 Todo lo que corre en el navegador se puede cambiar: alguien puede ponerse cualquier pintura en su propia pantalla. No puede inventarse monedas ni compras, porque esas se cuentan en la cuenta y no aquí. **Nada que dé monedas puede salir de lo que diga el juego.**
@@ -26,7 +38,8 @@ En las partidas en línea nadie más ve lo comprado todavía: el servidor propio
 
 ## Por decidir antes de abrir
 - Que quien cobre confirme que acepta monedas y pase en un juego que también juegan menores.
-- El nombre de la moneda, los paquetes y los precios.
+- El nombre de la moneda, los paquetes y los precios, también el del pase.
+- Cuándo empieza la primera temporada.
 - La licencia del arte.
 - Términos y reglas para menores, con alguien que sepa de leyes.
 
