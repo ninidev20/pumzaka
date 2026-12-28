@@ -262,7 +262,7 @@ export class Juego {
 		// El mouse se pide aquí porque el navegador solo lo presta justo después de un clic.
 		// En la fila no, porque la espera puede ser larga y hay que poder cancelar.
 		if (!como.liga) this.controles.atrapar();
-		const l: Linea = new Linea(enchufar(this.hayServidor), { nombre: this.ajustes.nombre.trim(), aspecto: this.ajustes.aspecto, gala: $state.snapshot(this.ajustes.gala), armas: $state.snapshot(this.ajustes.armas) as TipoArma[], modo: this.ajustes.modo, sesion: this.perfil.sesion, ...como }, (mapa) => this.mundoDe(mapa), {
+		const l: Linea = new Linea(enchufar(this.hayServidor), { nombre: this.ajustes.nombre.trim(), aspecto: this.ajustes.aspecto, gala: $state.snapshot(this.ajustes.gala), armas: $state.snapshot(this.ajustes.armas) as TipoArma[], modo: this.ajustes.modo, azar: this.ajustes.azar, sesion: this.perfil.sesion, ...como }, (mapa) => this.mundoDe(mapa), {
 			empieza: () => {
 				if (this.linea !== l) return;
 				this.p = l.p; this.yo = l.yo; this.bots = [];
@@ -287,6 +287,8 @@ export class Juego {
 				if (e === 'cerrada' && por === 'acabo' && this.pantalla === 'fin') { this.linea = null; this.red = null; this.verFrases = false; return; }
 				// Se cayó o se está actualizando: la partida sigue aquí mismo, contra bots.
 				if (e === 'cerrada' && ['red', 'no-existe', 'reinicio'].includes(por ?? 'red') && !l.liga && l.p && !l.p.fin && (this.pantalla === 'jugando' || this.pantalla === 'pausa')) { this.seguirSolo(l, por === 'reinicio'); return; }
+				// Quería jugar con quien fuera y no hubo cómo entrar: juega igual, contra bots.
+				if (e === 'cerrada' && ['red', 'lleno'].includes(por ?? 'red') && this.pantalla === 'entrando' && !como.sala && !como.crear && !como.liga) { this.linea = null; this.jugar(true); this.avisar('Ahora mismo no hay juego en línea. Vas contra bots mientras tanto', false); return; }
 				if (e === 'cerrada') { this.nota = por === 'castigo' ? `Te fuiste de una partida de liga. Puedes buscar otra en ${falta(minutos ?? 1)}.` : POR_QUE[por ?? 'red'] ?? POR_QUE.red; if (por === 'no-existe' || por === 'llena') this.invitado = ''; this.salir(); }
 			},
 			frase: (id, n) => { if (this.callados.includes(id) || !FRASES[n]) return; const j = l.gente.find((q) => q.id === id), k = this.k0++; if (!j) return; this.dichos = [...this.dichos.slice(-3), { k, de: id === l.yo?.id ? 'Tú' : j.nombre, que: FRASES[n] }]; setTimeout(() => (this.dichos = this.dichos.filter((d) => d.k !== k)), 5000); },
@@ -443,7 +445,7 @@ export class Juego {
 		if (yo) {
 			if (!this.estreno) this.ayudar(yo, dt);
 			e = c.leer(dt, yo.arma, yo.armas.length);
-			if (this.aparato === 'tactil' && !this.estreno && this.ajustes.solo && this.hud.objetivo && yo.vivo && !guardado(this.p, yo) && yo.armas[yo.arma] !== 'bazuca' && (yo.armas[yo.arma] !== 'sniper' || yo.mira > 0.96)) e.disparar = true;
+			if (this.aparato === 'tactil' && !this.estreno && this.ajustes.solo && this.hud.objetivo && yo.vivo && !guardado(this.p, yo) && yo.armas[yo.arma] !== 'bazuca' && (yo.armas[yo.arma] !== 'sniper' || yo.mira > 0.96)) e.disparar ||= ARMAS[yo.armas[yo.arma]].seguido || !yo.teniaGatillo; // Las de un tiro por apretón necesitan que se suelte el gatillo.
 			this.alVolante(yo, e, dt);
 			if (this.estreno) this.esperarte(yo, e);
 			if (this.hud.lugar && this.pantalla === 'jugando') { if (e.disparar && !this.gatillo) this.verOtro(); this.gatillo = e.disparar; if (e.usar && !this.red?.privada && !this.deLiga) { this.otra(); return; } }
