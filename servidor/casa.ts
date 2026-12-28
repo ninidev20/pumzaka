@@ -57,8 +57,14 @@ export class Visita {
 			}
 			if (m.liga !== undefined) { if (esCola(m.liga)) this.casa.formar(this, m.liga, m); else this.no('mal'); return; }
 			let s: Sala | null;
+			const fija = this.casa.fija;
 			const modo: Modo = esModo(m.modo) ? m.modo : 'todos';
-			if (m.crear) { s = this.casa.abrir(true, modo); if (!s) { this.no('lleno'); return; } }
+			if (fija) {
+				// Aquí vive una sola sala y la puerta ya escogió: lo que diga el saludo no la cambia.
+				s = this.casa.salas.get(fija) ?? null;
+				if (!s) { this.no(m.ficha ? 'reinicio' : 'no-existe'); return; }
+				if (!s.cabe) { this.no('llena'); return; }
+			} else if (m.crear) { s = this.casa.abrir(true, modo); if (!s) { this.no('lleno'); return; } }
 			else if (typeof m.sala === 'string' && m.sala) {
 				s = this.casa.salas.get(m.sala.toUpperCase()) ?? null;
 				if (!s) { this.no('no-existe'); return; }
@@ -87,7 +93,10 @@ export class Casa {
 	readonly salas = new Map<string, Sala>();
 	readonly fichas = new Map<string, Sala>();
 	readonly visitas = new Map<Persona, Visita>();
-	private mundos = new Map<string, Caminos>();
+	/** Los mapas no cambian: los comparten todas las casas de un mismo proceso. */
+	private static mundos = new Map<string, Caminos>();
+	/** Si la casa es de una sola sala, su código. */
+	fija = '';
 	private tics = 0;
 	constructor(private topes: Topes = { salas: 40 }, private azar: () => number = () => crypto.getRandomValues(new Uint32Array(1))[0], private anota: (que: string, datos: object) => void = () => {}, readonly registro: Registro | null = null) {}
 
@@ -130,14 +139,14 @@ export class Casa {
 	}
 
 	visita(mandar: Mandar, cerrar: () => void) { return new Visita(this, mandar, cerrar); }
-	private caminos = (mapa: string) => { let c = this.mundos.get(mapa); if (!c) this.mundos.set(mapa, (c = new Caminos(new Mundo(MAPAS[mapa]())))); return c; };
+	private caminos = (mapa: string) => { let c = Casa.mundos.get(mapa); if (!c) Casa.mundos.set(mapa, (c = new Caminos(new Mundo(MAPAS[mapa]())))); return c; };
 	/** Deja listos los caminos de todos los mapas, para que abrir una sala no trabe a las demás. */
 	calentar() { for (const id of Object.keys(MAPAS)) { const c = this.caminos(id); if (c.mundo.datos.lugares.carros) void c.carros; } }
-	abrir(privada: boolean, modo: Modo = 'todos', mapa?: string, liga: ColaDe | null = null): Sala | null {
+	abrir(privada: boolean, modo: Modo = 'todos', mapa?: string, liga: ColaDe | null = null, codigo = ''): Sala | null {
 		if (this.salas.size >= this.topes.salas) return null;
-		let c = '';
+		let c = codigo;
 		const l = mapasDe(modo);
-		do { c = ''; for (let i = 0; i < 5; i++) c += LETRAS[this.azar() % LETRAS.length]; } while (this.salas.has(c));
+		if (!c) do { c = ''; for (let i = 0; i < 5; i++) c += LETRAS[this.azar() % LETRAS.length]; } while (this.salas.has(c));
 		const s = new Sala(c, privada, modo, mapa ?? l[this.azar() % l.length], this.caminos, l, this.azar() & 0x7fffffff, this.anota, (c, r) => { try { return this.registro?.premiar(c, r) ?? null; } catch { return null; } }, liga, (a) => { try { return this.registro?.sumarLiga?.(a) ?? new Map(); } catch (e) { this.anota('falla', { que: 'liga', por: String(e) }); return new Map(); } });
 		this.salas.set(c, s);
 		return s;

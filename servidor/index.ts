@@ -7,6 +7,7 @@ import { horarioDe } from '../src/nucleo/ligas';
 import { Api } from './api';
 import { Casa, type Visita } from './casa';
 import { Cuentas } from './cuentas';
+import { Reloj } from './reloj';
 
 const PUERTO = Number(process.env.PUERTO ?? 8787), POR_IP = Number(process.env.POR_IP ?? 12), PERMITE = (process.env.ORIGENES ?? '').split(',').filter(Boolean), REPORTES = process.env.REPORTES ?? '';
 /** Solo si hay un proxy propio delante, para saber de qué dirección viene cada quien. */
@@ -22,8 +23,9 @@ const comprimida = pagina ? Bun.gzipSync(new TextEncoder().encode(pagina), { lev
 const CABEZAS = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'SAMEORIGIN' };
 
 interface Datos { ip: string; v: Visita | null }
+const reloj = new Reloj(TICS);
 const porIp = new Map<string, number>();
-const medida = { tics: 0, ms: 0, peor: 0, tarde: 0 };
+const medida = { tics: 0, ms: 0, peor: 0 };
 
 const servidor = Bun.serve<Datos>({
 	port: PUERTO,
@@ -36,7 +38,7 @@ const servidor = Bun.serve<Datos>({
 			if ((porIp.get(ip) ?? 0) >= POR_IP) return new Response('Demasiadas conexiones', { status: 429 });
 			return s.upgrade(req, { data: { ip, v: null } }) ? undefined : new Response('Aquí se entra por WebSocket', { status: 426 });
 		}
-		if (u.pathname === '/salud') { const m = { ...medida }; return Response.json({ bien: true, ...casa.resumen(), msPorTic: m.tics ? Math.round((m.ms / m.tics) * 1000) / 1000 : 0, peorTic: Math.round(m.peor * 10) / 10, tarde: m.tarde }); }
+		if (u.pathname === '/salud') { const m = medida; return Response.json({ bien: true, ...casa.resumen(), msPorTic: m.tics ? Math.round((m.ms / m.tics) * 1000) / 1000 : 0, peorTic: Math.round(m.peor * 10) / 10, tarde: reloj.tarde }); }
 		if (u.pathname === '/' && comprimida) return (req.headers.get('accept-encoding') ?? '').includes('gzip') ? new Response(comprimida, { headers: { ...CABEZAS, 'content-encoding': 'gzip', vary: 'accept-encoding' } }) : new Response(pagina, { headers: CABEZAS });
 		return new Response('No hay nada aquí', { status: 404 });
 	},
@@ -48,14 +50,9 @@ const servidor = Bun.serve<Datos>({
 	}
 });
 
-let antes = performance.now(), debe = 0;
+reloj.empezar(performance.now());
 setInterval(() => {
-	const t = performance.now();
-	debe += ((t - antes) / 1000) * TICS;
-	antes = t;
-	// Si la máquina se trabó, se perdona lo atrasado: es mejor un salto que una avalancha.
-	if (debe > 15) { medida.tarde += Math.floor(debe - 1); debe = 1; }
-	while (debe >= 1) { debe--; const a = performance.now(); casa.tic(); const d = performance.now() - a; medida.tics++; medida.ms += d; medida.peor = Math.max(medida.peor, d); }
+	for (let n = reloj.debe(performance.now()); n > 0; n--) { const a = performance.now(); casa.tic(); const d = performance.now() - a; medida.tics++; medida.ms += d; medida.peor = Math.max(medida.peor, d); }
 }, 1000 / TICS / 2);
 console.log(`Pumzaka escucha en el puerto ${servidor.port}${pagina ? ' y entrega la página' : ''}`);
 /** Al apagar o actualizar: se guarda lo ganado, la gente sigue contra bots en su aparato y se cierra la base entera. */

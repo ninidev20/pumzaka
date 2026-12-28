@@ -6,7 +6,7 @@
 		['sensibilidad', 'Rapidez de la mirada', 0.1, 4, 0.05], ['apuntando', 'Rapidez al apuntar', 0.2, 1.5, 0.05], ['tactil', 'Rapidez con el dedo', 0.2, 3, 0.05],
 		['campo', 'Campo de visión', 70, 120, 1], ['volumen', 'Efectos', 0, 1, 0.05], ['musica', 'Música', 0, 1, 0.05]
 	] as const;
-	const cambios = [['invertir', 'Invertir arriba y abajo'], ['solo', 'En el celular, disparar solo al apuntar a alguien'], ['calma', 'Menos sacudidas y destellos'], ['verNumeros', 'Ver el daño de cada tiro']] as const;
+	const cambios = [['invertir', 'Invertir arriba y abajo'], ['solo', 'En el celular, disparar solo al apuntar y quitar el botón'], ['calma', 'Menos sacudidas y destellos'], ['verNumeros', 'Ver el daño de cada tiro']] as const;
 	const listas = [['calidad', 'Calidad', [['auto', 'Sola'], ['alta', 'Alta'], ['media', 'Media'], ['baja', 'Baja']]], ['enemigo', 'Color de los enemigos', [['rojo', 'Rojo'], ['amarillo', 'Amarillo'], ['celeste', 'Celeste']]]] as const;
 	const habla = document.documentElement.lang;
 	/** Cambiar de idioma vuelve a abrir la página, por eso solo se puede desde el menú. */

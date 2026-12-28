@@ -51,7 +51,7 @@
 			<p>El carro que manejas se pinta con lo tuyo. Pitas con {j.aparato === 'teclado' ? 'la T' : 'el botón Pito'}.</p>
 		{:else if j.armario === 'espray'}
 			<div class="cuatro" role="radiogroup" aria-label="Espray">{#each ESPRAIS as n, i}{#if sale('espray', i)}<button class="cromo" role="radio" aria-checked={a.gala[G.espray] === i} onclick={() => pon(G.espray, i)}>{#key j.arte}<Muestra dibujo={() => esprayDe(i)} ancho={32} alto={32} />{/key}<span>{n}</span>{@render cierre(pide('espray', i))}</button>{/if}{/each}</div>
-			<p>En la partida, párate frente a una pared y {j.aparato === 'teclado' ? 'toca la X' : 'toca Pintar'}.</p>
+			<p>En la partida, párate frente a una pared y {j.aparato === 'teclado' ? 'toca la X' : j.aparato === 'tactil' && j.ajustes.solo ? 'toca Más y Pintar' : 'toca Pintar'}.</p>
 		{:else}
 			<div class="dos" role="radiogroup" aria-label={j.armario === 'baile' ? 'Baile' : 'Efecto al tumbar a alguien'}>{#each lista as n, k}{#if sale(tipoDe(cual), k)}<button role="radio" aria-checked={a.gala[cual] === k} onclick={() => pon(cual, k)}>{n}{@render cierre(pide(tipoDe(cual), k))}</button>{/if}{/each}</div>
 			<p>{j.armario === 'baile' ? 'Sale al bailar y cuando celebras una baja.' : 'Sale cuando tumbas a alguien.'}</p>

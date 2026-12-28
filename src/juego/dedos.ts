@@ -3,14 +3,16 @@
 // Donde no hay toques se usa el puntero, con el mismo camino.
 import type { Controles } from './controles';
 
-export type Boton = 'disparar' | 'saltar' | 'agachar' | 'apuntar' | 'recargar' | 'bailar' | 'lanzar' | 'usar' | 'pausa' | 'habla' | 'pinta' | 'otro' | 'nueva' | `arma${number}` | `sale${number}`;
-interface Dedo { que: 'palanca' | 'mira' | Boton; x: number; y: number; t: number }
+export type Boton = 'disparar' | 'saltar' | 'agachar' | 'apuntar' | 'recargar' | 'bailar' | 'lanzar' | 'usar' | 'pausa' | 'habla' | 'pinta' | 'mas' | 'otro' | 'nueva' | `arma${number}` | `sale${number}`;
+interface Dedo { que: 'palanca' | 'mira' | Boton; x: number; y: number; t: number; /** Dónde se puso. */ x0?: number; y0?: number }
 export interface Palanca { x: number; y: number; dx: number; dy: number }
 /** Radio de la palanca y lo que se perdona en el centro. */
 export const RADIO = 54;
 const QUIETO = 0.14;
 /** Botones que se dejan apretados y con los que además se puede mirar arrastrando. */
 const SOSTIENE = ['disparar', 'saltar', 'agachar'];
+/** Botones que quedan donde va el pulgar de mirar: cuentan al levantar el dedo, y si se arrastra, se mira. */
+const DESLIZA = /^(arma\d|lanzar|apuntar|recargar)$/, CORRE = 12;
 
 export class Dedos {
 	private dedos = new Map<number, Dedo>();
@@ -41,7 +43,8 @@ export class Dedos {
 		this.c.usa('tactil');
 		const b = (document.elementFromPoint(x, y) as Element | null)?.closest<HTMLElement>('[data-b]')?.dataset.b as Boton | undefined;
 		if (b) {
-			this.dedos.set(id, { que: b, x, y, t: performance.now() });
+			this.dedos.set(id, { que: b, x, y, t: performance.now(), x0: x, y0: y });
+			if (DESLIZA.test(b)) return;
 			if (SOSTIENE.includes(b)) { (this.c.dedo as Record<string, unknown>)[b] = true; if (b === 'saltar') this.c.tocar('salta'); else if (b === 'disparar') this.c.tocar('dispara'); }
 			else this.avisa.toca(b);
 			return;
@@ -58,6 +61,10 @@ export class Dedos {
 	private mueve(id: number, x: number, y: number) {
 		const d = this.dedos.get(id);
 		if (!d) { this.pone(id, x, y); return; }
+		if (DESLIZA.test(d.que)) {
+			if (Math.hypot(x - d.x0!, y - d.y0!) < CORRE) return;
+			d.que = 'mira';
+		}
 		if (d.que === 'palanca') this.empuja(x, y);
 		else if (d.que === 'mira' || SOSTIENE.includes(d.que)) {
 			const t = performance.now(), dt = Math.max(4, t - d.t);
@@ -82,6 +89,7 @@ export class Dedos {
 		if (!d) return;
 		if (d.que === 'palanca') { this.palanca = null; this.c.dedo.mx = this.c.dedo.mz = 0; this.avisa.palanca(null); }
 		else if (SOSTIENE.includes(d.que) && ![...this.dedos.values()].some((q) => q.que === d.que)) (this.c.dedo as Record<string, unknown>)[d.que] = false;
+		else if (!robado && DESLIZA.test(d.que)) this.avisa.toca(d.que as Boton);
 		if (robado) this.avisa.robado(++this.cuenta.quitados);
 	}
 	soltar() { for (const id of [...this.dedos.keys()]) this.suelta(id, false); }

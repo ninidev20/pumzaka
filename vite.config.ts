@@ -6,15 +6,17 @@ import { defineConfig, type Plugin } from 'vite';
 
 /** Mete el estilo y el código dentro de la página: un solo viaje a la red y ya se puede jugar.
  *  La luz de los mapas que no son el del menú va después del código: el juego arranca sin esperarla. */
-function enUnaPagina(): Plugin {
+function enUnaPagina(enLinea = ''): Plugin {
 	return {
 		name: 'pumzaka:en-una-pagina',
 		apply: 'build',
 		enforce: 'post',
+		applyToEnvironment: (e) => e.name === 'client',
 		generateBundle(_o, b) {
 			const pagina = b['index.html'];
 			if (pagina?.type !== 'asset') return;
 			let h = String(pagina.source);
+			if (enLinea) h = h.replace('<meta name="pumzaka:servidor" content="">', `<meta name="pumzaka:servidor" content="${enLinea}">`);
 			const primera = readFileSync('src/arte/luz-patio.webp').toString('base64'), luces: string[] = [];
 			for (const [n, a] of Object.entries(b)) {
 				const t = n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -51,5 +53,5 @@ function bajoLaRuta(): Plugin {
 // `bun run build` deja dist/ para el servidor propio. `bun run build:cf` arma lo que va en ninidev20.dev/pumzaka.
 export default defineConfig(({ mode }) => {
 	const nube = mode === 'cloudflare';
-	return { base: nube ? `/${RUTA}/` : './', plugins: [svelte(), enUnaPagina(), ...(nube ? [cloudflare(), bajoLaRuta()] : [])], build: { target: 'es2022', modulePreload: false, assetsInlineLimit: 100000, chunkSizeWarningLimit: 900 } };
+	return { base: nube ? `/${RUTA}/` : './', plugins: [svelte(), enUnaPagina(nube ? `/${RUTA}/partida` : ''), ...(nube ? [cloudflare(), bajoLaRuta()] : [])], build: { target: 'es2022', modulePreload: false, assetsInlineLimit: 100000, chunkSizeWarningLimit: 900 } };
 });
