@@ -1,9 +1,15 @@
 // El WebSocket de verdad, con la forma que pide Linea.
 import { casaDe } from './cuenta';
-import type { Conectar } from './linea';
+import type { Conectar, Rumbo } from './linea';
 
-export const enchufar = (url: string): Conectar => (o) => {
-	const s = new WebSocket(url);
+/** La dirección lleva el rumbo: en Cloudflare la puerta escoge la sala antes de abrir. El servidor propio no lo mira. */
+export function conRumbo(url: string, r: Rumbo) {
+	const q = new URLSearchParams();
+	if (r.sala) q.set('sala', r.sala); else { q.set('modo', r.modo ?? 'todos'); if (r.crear) q.set('crear', '1'); else if (r.azar) q.set('azar', '1'); }
+	return `${url}?${q}`;
+}
+export const enchufar = (url: string): Conectar => (o, r) => {
+	const s = new WebSocket(conRumbo(url, r));
 	s.binaryType = 'arraybuffer';
 	s.onopen = () => o.abre();
 	s.onmessage = (m) => o.llega(m.data as string | ArrayBuffer);
@@ -19,6 +25,6 @@ export function cuentas(): string {
 export function servidor(): string {
 	const m = document.querySelector('meta[name="pumzaka:servidor"]')?.getAttribute('content') ?? '', propio = new URLSearchParams(location.search).get('servidor') ?? '';
 	if (/^ws:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/partida$/.test(propio)) return propio;
-	if (m === 'aqui') return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/partida`;
+	if (m === 'aqui' || m.startsWith('/')) return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${m === 'aqui' ? '/partida' : m}`;
 	return m.startsWith('wss://') ? m : ((import.meta as { env?: Record<string, string> }).env?.VITE_SERVIDOR ?? '');
 }

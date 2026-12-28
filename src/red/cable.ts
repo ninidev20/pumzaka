@@ -294,7 +294,7 @@ export interface Cambio { antes: Rango; ahora: Rango; /** No contó para ti. */ 
 // ── Avisos en JSON ────────────────────────────────────────────────────────────────────────────────
 export interface Quien { id: number; nombre: string; bot: boolean; aspecto: number; gala?: Gala; equipo: number; zombi?: boolean }
 export type DelNavegador =
-	| { que: 'hola'; v: number; nombre: string; aspecto: number; gala?: Gala; armas?: TipoArma[]; modo?: Modo; sala?: string; crear?: boolean; ficha?: string; /** Sesión de tu cuenta, si tienes. */ sesion?: string; /** Busca partida de liga en esta cola. */ liga?: ColaDe }
+	| { que: 'hola'; v: number; nombre: string; aspecto: number; gala?: Gala; armas?: TipoArma[]; modo?: Modo; /** Le sirve cualquier modo donde ya haya gente. */ azar?: boolean; sala?: string; crear?: boolean; ficha?: string; /** Sesión de tu cuenta, si tienes. */ sesion?: string; /** Busca partida de liga en esta cola. */ liga?: ColaDe }
 	| { que: 'frase'; n: number }
 	| { que: 'espray' }
 	| { que: 'nace'; n: number }
