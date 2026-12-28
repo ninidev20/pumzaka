@@ -15,7 +15,9 @@ import { CADA, cadaDe, Escribe, escribirEntradas, Lee, leerFoto, redondear, rest
 
 export interface Enchufe { enviar(d: string | Uint8Array<ArrayBuffer>): void; cerrar(): void }
 export interface Oidos { abre(): void; llega(d: string | ArrayBuffer | Uint8Array): void; cierra(): void }
-export type Conectar = (o: Oidos) => Enchufe;
+/** A dónde va, para quien tenga que escoger la sala antes de abrir el socket. */
+export interface Rumbo { modo?: Modo; azar?: boolean; sala?: string; crear?: boolean }
+export type Conectar = (o: Oidos, r: Rumbo) => Enchufe;
 export interface Avisos {
 	/** Empezó una partida (la primera o la siguiente). */
 	empieza(): void;
@@ -73,7 +75,7 @@ export class Linea {
 	private w = new Escribe(600);
 	private intento = 0;
 
-	constructor(private conectar: Conectar, private saludo: { nombre: string; aspecto: number; gala?: Gala; armas?: TipoArma[]; modo?: Modo; sala?: string; crear?: boolean; sesion?: string; liga?: ColaDe }, private mundoDe: (mapa: string) => Mundo, private avisos: Avisos, private luego: (f: () => void, ms: number) => void = (f, ms) => void setTimeout(f, ms)) {
+	constructor(private conectar: Conectar, private saludo: { nombre: string; aspecto: number; gala?: Gala; armas?: TipoArma[]; modo?: Modo; azar?: boolean; sala?: string; crear?: boolean; sesion?: string; liga?: ColaDe }, private mundoDe: (mapa: string) => Mundo, private avisos: Avisos, private luego: (f: () => void, ms: number) => void = (f, ms) => void setTimeout(f, ms)) {
 		this.marcar();
 	}
 	private marcar() {
@@ -81,7 +83,7 @@ export class Linea {
 			abre: () => this.decir({ que: 'hola', v: VERSION, ...this.saludo, ...(this.ficha ? { ficha: this.ficha } : {}) }),
 			llega: (d) => { if (this.enchufe === e || !this.enchufe) this.oir(d); },
 			cierra: () => { if (this.enchufe === e) this.cayo(); }
-		}));
+		}, this.saludo));
 	}
 	private cayo() {
 		if (this.estado === 'cerrada') return;

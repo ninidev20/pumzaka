@@ -18,6 +18,7 @@ jobs:
       - run: bun run check
       - run: bun test pruebas
       - run: bun run build
+      - run: bun run nube 20 5
       - uses: actions/upload-artifact@v4
         with: { name: dist, path: dist }
   navegador:
