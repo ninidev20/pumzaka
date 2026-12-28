@@ -61,7 +61,7 @@
 			<ul class="claro">
 				<li>Un solo pago, en la página de {m.cobra}. Aquí nunca vemos tu tarjeta.</li>
 				<li>Solo sirven para la tienda de Pumzaka: no vencen, no se cambian por dinero y no se pasan a otra cuenta.</li>
-				<li>Si no las usas, te devolvemos el dinero en los primeros 14 días: escribe a hola@ninidev20.dev.</li>
+				<li>La compra es final, salvo cuando la ley exija devolver el dinero. Si algo falla, escribe a hola@ninidev20.dev.</li>
 				<li>Las paga una persona adulta. Si eres menor de edad, pídeselo a quien te cuida.</li>
 			</ul>
 		{:else if paso === 'confirmar'}

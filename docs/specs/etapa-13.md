@@ -9,7 +9,7 @@ Se paga con **chenchenes** (nombre propuesto), las monedas del juego. El saldo, 
 2. **Entrar.** Comprar pide la cuenta NiniDev20. Entras y vuelves a la tienda.
 3. **Monedas.** Paquetes a precio fijo, en la página de quien cobra. Aquí nunca pasa una tarjeta. Las monedas las abona un aviso firmado, no la página a la que regresas.
 4. **Confirmar.** Una pantalla aparte dice cuánto es en monedas y en dólares, cuánto te queda y cómo se devuelve.
-5. **Mis compras.** Siete días para devolver una pintura con un botón y recuperar tus monedas. Las monedas sin usar se devuelven en dinero, por correo, en 14 días.
+5. **Mis compras.** Siete días para devolver una pintura con un botón y recuperar tus monedas. Comprar monedas es una compra final, salvo cuando la ley exija devolver el dinero; si algo falla, se escribe a hola@ninidev20.dev.
 
 Una pintura sirve en todas las armas y todos los carros. Los bots no usan lo que se vende.
 
