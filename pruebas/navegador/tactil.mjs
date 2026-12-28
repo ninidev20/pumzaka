@@ -214,6 +214,30 @@ for (const [nombre, w, h, ruta] of [['parado', 360, 780, '/'], ['acostado', 780,
 	const est = () => J(() => { const j = window.pumzaka, y = j.yoP(), d = j.controles.dedo; return { x: y.x, z: y.z, giro: j.controles.giro, alza: j.controles.alza, balas: y.balas[y.arma], arma: y.arma, mx: d.mx, mz: d.mz, disparar: d.disparar, saltar: d.saltar, vivo: y.vivo, fps: j.medida.fps, sc: [scrollX, scrollY] }; });
 	const H = oy ? h - oy : h;
 
+	// Disparando solo no hay botones de disparar, apuntar ni recargar: el lado derecho queda para mirar.
+	const sobran = () => f.locator('.zona .dispara, .zona .apunta, .zona .recarga').count();
+	prueba('si dispara solo, los botones que sobran no están', await sobran() === 0);
+	await sueltos(f, w, 'disparando solo'); await foto(`libre-${w}`);
+	const tapado = await J(() => { let n = 0, t = 0; for (let x = innerWidth * 0.5; x < innerWidth - 14; x += 6) for (let y = innerHeight * 0.3; y < innerHeight - 12; y += 6) { t++; if (document.elementFromPoint(x, y)?.closest('[data-b]')) n++; } return n / t; });
+	prueba('queda sitio para el pulgar', tapado < 0.2, `los botones tapan ${(tapado * 100).toFixed(0)} %`);
+	{
+		const z0 = await est(), [ax, ay] = await caja('.zona .armas button:nth-child(2)');
+		await pon(21, ax, ay); await arrastra(21, ax, ay, ax - 80, ay - 10); await quita(21); await p.waitForTimeout(120);
+		const z1 = await est(); prueba('arrastrar sobre un arma mira y no la cambia', Math.abs(z1.giro - z0.giro) > 0.3 && z1.arma === z0.arma);
+	}
+	for (const [i, arma] of [[0, 'metralleta'], [1, 'pistola'], [2, 'escopeta']]) {
+		// Alguien parado delante de la cruz: tiene que seguir disparando mientras esté ahí.
+		const n = await J(() => window.pumzaka.yoP().tiros);
+		await f.evaluate(([i, arma]) => { const j = window.pumzaka; clearInterval(window.__blanco); window.__blanco = setInterval(() => { const y = j.yoP(), q = j.p.jugadores[1]; y.armas[i] = arma; if (y.arma !== i) { y.arma = i; y.saca = 0; y.balas[i] = 6; } y.vivo = true; Object.assign(j.controles, { alza: 0 }); Object.assign(q, { vivo: true, vida: 100, protegido: 0, x: y.x - Math.sin(j.controles.giro) * 1.6, z: y.z - Math.cos(j.controles.giro) * 1.6, y: y.y, vx: 0, vz: 0 }); }, 8); }, [i, arma]);
+		prueba(`${arma} dispara sola más de una vez`, await f.waitForFunction((n) => window.pumzaka.yoP().tiros >= n + 3, n, { timeout: 12000 }).then(() => true, () => false), `${await J(() => window.pumzaka.yoP().tiros) - n} tiros`);
+	}
+	await f.evaluate(() => { clearInterval(window.__blanco); const y = window.pumzaka.yoP(); y.armas[0] = 'sniper'; y.arma = 0; }); await p.waitForTimeout(250);
+	prueba('el sniper sí trae su mira', await f.locator('.zona .apunta').count() === 1 && await f.locator('.zona .dispara').count() === 0); await sueltos(f, w, 'con el sniper');
+	await f.evaluate(() => { window.pumzaka.yoP().armas[0] = 'bazuca'; }); await p.waitForTimeout(250);
+	prueba('la bazuca sí trae su botón', await f.locator('.zona .dispara').count() === 1); await foto(`libre-bazuca-${w}`);
+	await f.evaluate(() => { const j = window.pumzaka, y = j.yoP(); Object.assign(y, { armas: ['metralleta', 'sniper', 'bazuca'], balas: [32, 5, 3], arma: 0, recarga: 0 }); j.ajustes.solo = false; }); await p.waitForTimeout(250);
+	prueba('si disparas tú, vuelven los botones', await sobran() === 3); await sueltos(f, w, 'disparando tú');
+
 	// Un dedo: caminar.
 	const a0 = await est();
 	await pon(1, w * 0.2, H * 0.75);
