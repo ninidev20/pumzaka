@@ -25,7 +25,7 @@ bun run hornear   # vuelve a calcular la luz del mapa: hazlo si cambias el mapa 
 
 ## Montarlo
 
-- Con partidas en línea, sin cuentas ni ligas, en ninidev20.dev sobre Cloudflare: [docs/PUBLICAR.md](docs/PUBLICAR.md).
+- Con partidas en línea, con la cuenta NiniDev20 y sin ligas, en ninidev20.dev sobre Cloudflare: [docs/PUBLICAR.md](docs/PUBLICAR.md).
 - Con cuentas y ligas, en un servidor propio: [docs/servidor.md](docs/servidor.md), para instalar, actualizar, copias de seguridad, avisos y mudanza.
 
 ## Por dónde anda

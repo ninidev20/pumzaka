@@ -649,5 +649,12 @@
 	"Se rompió tu trampa": "Your trap broke",
 	"* nivel #": "* level #",
 	"Aguanta oleadas, compra armas y pon torretas y barricadas.": "Survive the waves, buy guns and set up turrets and barricades.",
-	"Arrancas con pistola. Con tus puntos compras armas y pones barricadas, torretas y trampas. Al acabar cada oleada escoges una mejora.": "You start with a pistol. Spend your points on guns, barricades, turrets and traps. After each wave you pick an upgrade."
+	"Arrancas con pistola. Con tus puntos compras armas y pones barricadas, torretas y trampas. Al acabar cada oleada escoges una mejora.": "You start with a pistol. Spend your points on guns, barricades, turrets and traps. After each wave you pick an upgrade.",
+	"Iniciar sesión": "Sign in",
+	"Mi cuenta": "My account",
+	"Mi cuenta: *": "My account: *",
+	"Tu cuenta": "Your account",
+	"Tu avance está guardado en tu cuenta NiniDev#.": "Your progress is saved to your NiniDev# account.",
+	"Guardando tu avance en tu cuenta NiniDev#.": "Saving your progress to your NiniDev# account.",
+	"Tu avance se guarda en este navegador. Entra con tu cuenta NiniDev# y te sigue a todos lados.": "Your progress is saved in this browser. Sign in with your NiniDev# account and it follows you everywhere."
 }

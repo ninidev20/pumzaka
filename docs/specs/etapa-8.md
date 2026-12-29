@@ -14,6 +14,14 @@
 - Las llaves quedan amarradas al dominio de la página. **Cambiar de dominio después deja a todos afuera**, así que hay que escogerlo antes de abrir.
 - Quien pierde su única llave y no tiene otro aparato adentro pierde la cuenta. Por eso se pide agregar una segunda. Entrar con Google o Discord taparía ese hueco y está por decidirse.
 
+## En ninidev20.dev: la cuenta NiniDev20
+Allá no corre este servidor, así que lo ganado se guarda en la cuenta NiniDev20, la misma de todos los juegos (desde el 29 de diciembre de 2026). Pedido: que el juego tenga un botón para iniciar sesión.
+- «Iniciar sesión» en el menú lleva a `/cuenta?volver=pumzaka` y al entrar se vuelve aquí. Se juega igual sin entrar.
+- Se guardan el nivel, los retos y lo que llevas puesto (`src/juego/libreta.ts`, por `/cuenta/api/partida`). Cada navegador anota solo lo suyo y el total es la suma: juntar dos veces no duplica, y jugar sin red en dos aparatos no pierde nada.
+- Al cerrar sesión lo ganado sigue en el navegador. Si entra otra persona en el mismo aparato, no se lleva lo de la anterior.
+- Lo cuenta el navegador, así que se puede falsear. Solo abre cosas que no cambian la pelea; la tienda y el pase no se fían de esto.
+- Amigos, ligas y borrar datos desde el juego siguen siendo del servidor propio. En ninidev20.dev se borra desde la página de la cuenta.
+
 ## A quién se le cree
 | Qué | Quién lo cuenta |
 |---|---|

@@ -5,6 +5,7 @@
 	import type { Juego } from '../juego/juego.svelte';
 	import { PREMIOS, retosDe } from '../nucleo/progreso';
 	import type { Amigo } from '../red/cuenta';
+	import { ENTRAR } from '../red/nini';
 	let { j, cierra, abre = 'nivel' }: { j: Juego; cierra: () => void; abre?: 'nivel' | 'cuenta' } = $props();
 	const p = $derived(j.perfil), f = $derived(p.cuenta), n = $derived(p.nivel), retos = $derived(retosDe(p.progreso.dia)), sigue = $derived(PREMIOS.slice(n.nivel - 1, n.nivel + 2));
 	let hoja = $state<'nivel' | 'amigos' | 'cuenta'>(untrack(() => abre)), codigo = $state(''), otro = $state(''), dado = $state(''), seguro = $state(false), listo = $state(''), abierto = $state('');
@@ -41,8 +42,8 @@
 				<h3>Retos de hoy</h3>
 				<ul class="retos">{#each retos as r, i}<li class={{ hecho: p.progreso.retos[i] >= r.meta }}><span>{r.texto}</span><b>{p.progreso.retos[i] >= r.meta ? 'Hecho' : `${p.progreso.retos[i]} de ${r.meta}`}</b><div class="barra"><i style:width="{Math.min(1, p.progreso.retos[i] / r.meta) * 100}%"></i></div></li>{/each}</ul>
 				{#if sigue.length}<h3>Lo que viene</h3><ol class="premios">{#each sigue as c, i}<li><b>{n.nivel + 1 + i}</b><span>{nombreDe(c)}</span></li>{/each}</ol>{/if}
-				{#if !p.hayCuentas || !f}<p>{p.hayCuentas ? 'Esto vive solo en este navegador. Con una cuenta te sigue a todos lados.' : 'Esto se guarda en este navegador.'}</p>{/if}
-				{#if !p.hayCuentas && p.suelto.xp}{#if seguro}<div class="dos"><button class="peligro" onclick={() => { p.borrarSuelto(); seguro = false; }}>Sí, empezar de cero</button><button onclick={() => (seguro = false)}>No</button></div>{:else}<button class="calla" onclick={() => (seguro = true)}>Borrar mi progreso</button>{/if}{/if}
+				{#if p.hayNini}<h3>Tu cuenta</h3>{#if p.nini}<p>{p.guardado ? 'Tu avance está guardado en tu cuenta NiniDev20.' : 'Guardando tu avance en tu cuenta NiniDev20.'}</p><a class="boton otro" href={ENTRAR}>Mi cuenta</a>{:else}<p>Tu avance se guarda en este navegador. Entra con tu cuenta NiniDev20 y te sigue a todos lados.</p><a class="boton" href={ENTRAR}>Iniciar sesión</a>{/if}{:else if !p.hayCuentas || !f}<p>{p.hayCuentas ? 'Esto vive solo en este navegador. Con una cuenta te sigue a todos lados.' : 'Esto se guarda en este navegador.'}</p>{/if}
+				{#if !p.hayCuentas && !p.nini && p.suelto.xp}{#if seguro}<div class="dos"><button class="peligro" onclick={() => { p.borrarSuelto(); seguro = false; }}>Sí, empezar de cero</button><button onclick={() => (seguro = false)}>No</button></div>{:else}<button class="calla" onclick={() => (seguro = true)}>Borrar mi progreso</button>{/if}{/if}
 			{:else if hoja === 'amigos'}
 				{#if !f}<p>Para tener amigos aquí hace falta una cuenta.</p><button class="boton" onclick={() => va('cuenta')}>Ver cómo</button>
 				{:else}
