@@ -62,7 +62,7 @@
 	{/if}
 	{#key viva?.k}{#if viva}<div class={['toque', { cabeza: viva.cabeza, mata: viva.mata }]}><i></i><i></i><i></i><i></i></div>{/if}{/key}
 	{#each j.numeros as n (n.k)}<div class={['numero', { cabeza: n.cabeza }]} style:left="{n.x}%" style:top="{n.y}%">{n.n}</div>{/each}
-	{#key j.cartel?.k}{#if j.cartel}<div class={['cartel', { horda: h.horda }]}>{#if j.cartel.titulo}<b>{j.cartel.titulo}</b>{/if}<span>{j.cartel.sub}</span></div>{/if}{/key}
+	{#key j.cartel?.k}{#if j.cartel}<div class={['cartel', { horda: h.horda, cede: h.cartas.length || j.poniendo }]}>{#if j.cartel.titulo}<b>{j.cartel.titulo}</b>{/if}<span>{j.cartel.sub}</span></div>{/if}{/key}
 
 	{#if h.compra && !tacto}<div class={['oferta', { no: h.compra.no }]}><b>{h.compra.nombre}</b><span>{#if h.compra.no}{h.compra.no}{:else}<kbd>{j.aparato === 'control' ? 'X' : 'F'}</kbd> comprar por {h.compra.precio}{/if}</span>{#if h.compra.que}<small>{h.compra.que}</small>{/if}</div>{/if}
 	{#if h.cambia && !tacto}<div class="oferta"><b>{h.cambia}</b><span><kbd>{j.aparato === 'control' ? 'X' : 'F'}</kbd> cambiar por tu {ARMAS[h.armas[h.arma]].nombre.toLowerCase()}</span></div>{:else if h.sube && !tacto}<div class="oferta"><b>{h.sube}</b><span><kbd>{j.aparato === 'control' ? 'X' : 'F'}</kbd> súbete</span></div>{/if}
@@ -216,7 +216,7 @@
 	.tabla.ancha { width: min(780px, calc(100% - 24px)); }
 	@keyframes entra { from { transform: translateX(20px); opacity: 0; } }
 	.tacto .vida { bottom: auto; top: var(--arriba); } .tacto .vida strong { font-size: 25px; -webkit-text-stroke-width: 6px; } .tacto .vida div { width: min(96px, 16vw); height: 14px; }
-	.tacto .armas { display: none; } .tacto .cartel { top: 24%; }
+	.tacto .armas { display: none; } .tacto .cartel { top: 24%; } .tacto .cartel.cede { visibility: hidden; }
 	.tacto .feed { font-size: 14px; } .tacto .cartel.horda { top: 31%; } .tacto .caido { top: 31%; gap: 6px; }
 	@media (max-aspect-ratio: 1/1) {
 		.feed { top: calc(var(--arriba) + 46px); }
