@@ -477,11 +477,11 @@ if (toca('tienda')) {
 		await p.goto(URLJ + '#prueba'); await p.waitForSelector('#tienda'); await foto('tienda-menu'); await cabe('el menú');
 		await p.click('#tienda'); await p.waitForSelector('.pintas em'); await p.waitForTimeout(500); await foto('tienda-vitrina'); await cabe('la vitrina');
 		prueba('te la pruebas sin cuenta', await p.evaluate(() => window.pumzaka.prueba.gala[0] === 10 && window.pumzaka.ajustes.gala[0] < 10));
-		prueba('al lado de las monedas dice cuánto es en dólares', /\$2\.50/.test(await pie()), await pie());
+		prueba('al lado de las monedas dice cuánto es en dólares', /\$2\.99/.test(await pie()), await pie());
 		await p.click('.tienda >> text=En el carro'); await p.waitForTimeout(500); await foto('tienda-carro'); await cabe('el carro');
 		await p.click('#entrar'); prueba('entras a tu cuenta y vuelves a la tienda', await espera(() => document.querySelector('#saldo')?.textContent === '0'));
 		await p.click('.pintas button:nth-child(3)'); await p.click('#comprar'); await foto('tienda-confirmar'); await cabe('confirmar');
-		prueba('antes de comprar se dice qué es, cuánto y cómo se devuelve', /Volcán/.test(await texto()) && /\$2\.50/.test(await texto()) && /te faltan 250/.test(await texto()) && /devuelves/.test(await texto()), await texto());
+		prueba('antes de comprar se dice qué es, cuánto y cómo se devuelve', /Volcán/.test(await texto()) && /\$2\.99/.test(await texto()) && /te faltan 250/.test(await texto()) && /devuelves/.test(await texto()), await texto());
 		await p.click('.tienda footer >> text=Más ninarios'); await foto('tienda-monedas'); await cabe('las monedas'); prueba('están los cinco paquetes', await p.locator('.bolsas button').count() === 5);
 		if (w === 320) { await p.click('.bolsas button:nth-child(2)'); await p.waitForURL(/\/pago/); await p.click('text=Cancelar'); prueba('si no pagas no llega nada', await espera(() => document.querySelector('#saldo')?.textContent === '0')); await p.click('#monedas'); }
 		await p.click('.bolsas button:nth-child(2)'); await p.waitForURL(/\/pago/); await p.click('text=Hacer como');
