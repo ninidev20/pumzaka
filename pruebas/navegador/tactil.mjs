@@ -202,11 +202,11 @@ async function ultimo(p, f, foto, w, tactil) {
 
 /** El armario: cada hoja se abre, cabe en la pantalla, no corta palabras y cambia lo que llevas. */
 async function armario(p, f, foto, w) {
-	await f.evaluate(() => { const j = window.pumzaka; if (j.pantalla !== 'menu') j.salir(); j.perfil.suelto = { ...j.perfil.suelto, xp: 700 }; });
+	await f.evaluate(() => { const j = window.pumzaka; if (j.pantalla !== 'menu') j.salir(); j.perfil.libreta = { ...j.perfil.libreta, mio: { ...j.perfil.suelto, xp: 700 } }; });
 	await p.waitForTimeout(300); await foto(`menu-${w}`);
 	await f.click('.ropa'); await f.click('.hojas button:text-is("Armas")'); await f.click('.pintas button:nth-child(5)'); await p.waitForTimeout(300); await foto(`cerrado-${w}`);
 	prueba('lo cerrado dice en qué nivel se abre', /Se abre en el nivel \d+/.test(await f.locator('.armario footer').innerText()));
-	await f.evaluate(() => { const j = window.pumzaka; j.armario = ''; j.perfil.suelto = { ...j.perfil.suelto, xp: 60000 }; }); await p.waitForTimeout(100);
+	await f.evaluate(() => { const j = window.pumzaka; j.armario = ''; j.perfil.libreta = { ...j.perfil.libreta, mio: { ...j.perfil.suelto, xp: 60000 } }; }); await p.waitForTimeout(100);
 	const juntos = await f.evaluate(() => { const l = [...document.querySelectorAll('.quien button, .mando button:not([role=radio])')].map((q) => [q.textContent.trim(), q.getBoundingClientRect()]); return l.flatMap(([n, a], i) => l.slice(i + 1).filter(([, b]) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > -3 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > -3).map(([o]) => `${n} con ${o}`)); });
 	prueba('los botones del menú no se tocan', juntos.length === 0, juntos.join(', '));
 	await f.click('.ropa'); await p.waitForTimeout(500);
@@ -397,7 +397,7 @@ if (toca('cuentas')) {
 		return { p, foto, hoja, cuenta, cabe };
 	};
 	const a = await abre(320, 568, true);
-	await a.p.evaluate(() => { const j = window.pumzaka; j.ajustes.nombre = 'Yuyito'; j.perfil.suelto = { ...j.perfil.suelto, xp: 2345, partidas: 9, retos: [1, 0, 0], dia: j.perfil.progreso.dia }; });
+	await a.p.evaluate(() => { const j = window.pumzaka; j.ajustes.nombre = 'Yuyito'; j.perfil.libreta = { ...j.perfil.libreta, mio: { ...j.perfil.suelto, xp: 2345, partidas: 9, retos: [1, 0, 0], dia: j.perfil.progreso.dia } }; });
 	await a.p.click('.tuyo'); await a.p.waitForTimeout(200); await a.foto('perfil-nivel'); await a.cabe('el nivel');
 	await a.hoja('Amigos'); await a.cabe('amigos sin cuenta'); await a.hoja('Cuenta'); await a.foto('perfil-sin-cuenta'); await a.cabe('crear cuenta');
 	await a.p.click('text=Crear cuenta');
