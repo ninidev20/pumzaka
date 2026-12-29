@@ -104,4 +104,5 @@
 	.alerta { color: #ffb3a8; } .malo { color: #ffb3a8; }
 	footer { display: grid; grid-template-columns: minmax(0, 1fr) 112px; gap: 10px; align-items: center; } footer span { font-size: 15px; } footer .boton { font-size: 18px; padding: 12px 4px 10px; }
 	.dentro .boton { font-size: 17px; padding: 13px 8px 11px; }
+	a.boton { display: grid; place-items: center; text-align: center; text-decoration: none; }
 </style>
