@@ -16,6 +16,8 @@
 	const vuela = $derived(h.carro?.clase === 'heli' || h.carro?.clase === 'avion');
 </script>
 
+{#snippet viendo()}{#if h.viendo}<div class="viendo"><span>Viendo a <b>{h.viendo}</b></span>{#if !tacto}<span><kbd>{j.aparato === 'control' ? 'Gatillo' : 'Clic'}</kbd> ver a otro</span>{#if h.grupo && !j.red?.privada}<span><kbd>{j.aparato === 'control' ? 'X' : 'F'}</kbd> otra partida</span>{/if}{/if}</div>{/if}{/snippet}
+
 {#snippet tomando()}
 	{#if z}<div class="toma"><b>{z.de === 'nos' && z.va >= 1 ? `${z.nombre}: cuidándolo` : z.va < 0 && z.de === 'ellos' ? `Quitándoles ${z.nombre}` : `Tomando ${z.nombre}`}</b><div class={{ mia: z.va > 0 }}><i style:transform="scaleX({Math.abs(z.va)})"></i></div></div>{/if}
 {/snippet}
@@ -64,12 +66,13 @@
 	{#if h.cambia && !tacto}<div class="oferta"><b>{h.cambia}</b><span><kbd>{j.aparato === 'control' ? 'X' : 'F'}</kbd> cambiar por tu {ARMAS[h.armas[h.arma]].nombre.toLowerCase()}</span></div>{:else if h.sube && !tacto}<div class="oferta"><b>{h.sube}</b><span><kbd>{j.aparato === 'control' ? 'X' : 'F'}</kbd> súbete</span></div>{/if}
 	{#if h.carro?.libre}<div class="oferta"><b>Nadie maneja</b><span>{#if tacto}Toca saltar{:else}<kbd>{j.aparato === 'control' ? 'A' : 'Espacio'}</kbd>{/if} y pásate al timón</span></div>{/if}
 	{#if h.muerto && h.horda}
-		<div class="caido"><b>Quedaste fuera</b><span>Vuelves cuando tu equipo acabe la oleada</span></div>
+		<div class={['caido fuera', { tapado: j.verTabla }]}><b>Quedaste fuera</b><span>Vuelves cuando tu equipo acabe la oleada</span></div>
+		{@render viendo()}
 	{:else if h.tumbado}
 		<div class="caido"><b>Te tumbaron</b><span>{h.sola ? 'Aguanta: te levantas solo esta vez' : `Pide ayuda: te quedan ${h.tumbado} s`}</span><div class="alza"><i style:transform="scaleX({h.ayuda})"></i></div></div>
 	{:else if h.muerto && h.grupo}
 		<div class={["caido fuera", { tapado: j.verTabla }]}><b>{h.lugar ? `Quedaste de ${h.lugar}.º` : 'Quedaste fuera'}</b><span>{#if h.verdugo}<Arma n={h.con} alto={16} /> {h.verdugo}{:else}{h.con === 'aguacero' ? 'Te agarró el aguacero' : h.con === 'agua' ? 'Al agua, pato' : 'Esa fue tuya'}{/if}</span></div>
-		{#if h.viendo}<div class="viendo"><span>Viendo a <b>{h.viendo}</b></span>{#if !tacto}<span><kbd>{j.aparato === 'control' ? 'Gatillo' : 'Clic'}</kbd> ver a otro</span>{#if !j.red?.privada}<span><kbd>{j.aparato === 'control' ? 'X' : 'F'}</kbd> otra partida</span>{/if}{/if}</div>{/if}
+		{@render viendo()}
 	{:else if h.muerto}
 		<div class="caido"><b>{h.verdugo ? `Te eliminó ${h.verdugo}` : h.con === 'agua' ? 'Al agua, pato' : 'Esa fue tuya'}</b><span>{#if h.verdugo && h.con !== 'agua'}<Arma n={h.con} alto={16} />{/if} Vuelves en {h.vuelve.toFixed(1)}</span>
 			{#if h.zonas.length && !tacto}<div class={['sitio', { oculto: j.verTabla }]}><Salidas {j} /></div>{/if}
@@ -78,7 +81,7 @@
 		<div class="caido baila"><b>{h.celebra ? 'Celebrando' : 'Bailando'}</b><span>Muévete para seguir</span></div>
 	{/if}
 
-	<div class={['vida', { baja: h.vida < 35, ido: h.muerto && h.grupo }]}><strong>{h.vida}</strong><section>{#if h.grupo}<div class="escudo" aria-label="Escudo"><i style:transform="scaleX({h.escudo / 100})"></i></div>{/if}<div><i style:transform="scaleX({h.vida / h.vidaMax})"></i></div></section></div>
+	<div class={['vida', { baja: h.vida < 35, ido: h.muerto && (h.grupo || h.horda) }]}><strong>{h.vida}</strong><section>{#if h.grupo}<div class="escudo" aria-label="Escudo"><i style:transform="scaleX({h.escudo / 100})"></i></div>{/if}<div><i style:transform="scaleX({h.vida / h.vidaMax})"></i></div></section></div>
 	{#if h.horda}<div class="puntos"><strong>{h.puntos}</strong> puntos</div>{/if}
 	{#if h.carro}
 		<div class={['tablero', { alado: j.mapita, abajo: h.zonas.length, mal: h.carro.vida < 0.35, solo: h.carro.maneja || h.carro.artilla }]}>
@@ -87,7 +90,7 @@
 			{#if h.carro.maneja && h.carro.clase === 'pickup'}<div class="chapa turbo"><span>Turbo</span><div><i style:transform="scaleX({h.carro.turbo})"></i></div></div>{/if}
 		</div>
 	{/if}
-	{#if !(h.muerto && h.grupo) && (!h.carro || (!h.carro.maneja && !h.carro.artilla))}<div class="armas">
+	{#if !(h.muerto && (h.grupo || h.horda)) && (!h.carro || (!h.carro.maneja && !h.carro.artilla))}<div class="armas">
 		<div class={['balas', { pocas: h.balas <= h.cargador * 0.2 }]}>{#if h.granadas && !tacto}<span class="bombas"><kbd>G</kbd> <Arma n="granada" alto={18} /> {h.granadas}</span>{/if}<strong>{h.balas}</strong><span>/ {h.cargador}</span></div>
 		<ol>{#each h.armas as a, i (a)}<li class={{ puesta: i === h.arma }}>{#if !tacto}<small>{i + 1}</small>{/if}<Arma n={a} alto={15} />{#if i === h.arma && !tacto}<span>{ARMAS[a].nombre}{h.mejorada ? ' doble' : ''}</span>{/if}</li>{/each}</ol>
 	</div>{/if}

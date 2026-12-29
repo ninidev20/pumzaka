@@ -7,7 +7,7 @@
 	import Arma from './Arma.svelte';
 	import Salidas from './Salidas.svelte';
 	let { j }: { j: Juego } = $props();
-	const h = $derived(j.hud), carro = $derived(j.hud.carro), fuera = $derived(j.hud.muerto && j.hud.grupo > 0);
+	const h = $derived(j.hud), carro = $derived(j.hud.carro), fuera = $derived(j.hud.muerto && (j.hud.grupo > 0 || j.hud.horda));
 	let zona: HTMLDivElement, palanca = $state.raw<Palanca | null>(null), apunta = $state(false), mas = $state(false);
 	const libre = $derived(j.ajustes.solo && !carro), arma = $derived(h.armas[h.arma]);
 	function toca(b: Boton) {
@@ -37,7 +37,7 @@
 	{:else}<div class="palanca quieta"><i></i></div>{/if}
 
 	{#if h.muerto && h.zonas.length}<!-- Caído solo se escoge dónde volver. -->
-	{:else if fuera}{#if h.viendo}<div class="ver"><button data-b="otro">Ver a otro</button>{#if !j.red?.privada}<button class="si" data-b="nueva">Otra partida</button>{/if}</div>{/if}
+	{:else if fuera}{#if h.viendo}<div class="ver"><button data-b="otro">Ver a otro</button>{#if h.grupo && !j.red?.privada}<button class="si" data-b="nueva">Otra partida</button>{/if}</div>{/if}
 	{:else if carro?.maneja || carro?.artilla}
 		{#if carro.artilla}<button class="dispara" aria-label="Disparar" data-b="disparar"><Arma n={carro.clase === 'heli' ? 'feria' : carro.clase === 'avion' ? 'pelota' : 'canon'} alto={24} /></button>
 		{:else}<button class="dispara turbo" aria-label="Turbo" data-b="disparar"><b>Turbo</b></button>{/if}

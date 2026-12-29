@@ -28,7 +28,7 @@ async function sueltos(f, w, donde) {
 
 /** Zombis: la horda, comprar en un puesto, quedar tumbado y el jefe. */
 async function zombis(p, f, foto, w, tactil) {
-	await f.evaluate(() => { const j = window.pumzaka; clearInterval(window.__inmortal); if (j.pantalla !== 'menu') j.salir(); j.ajustes.mapa = 'casco'; j.ajustes.modo = 'zombis'; j.ajustes.compas = 1; });
+	await f.evaluate(() => { const j = window.pumzaka; clearInterval(window.__inmortal); if (j.pantalla !== 'menu') j.salir(); j.ajustes.mapa = 'casco'; j.ajustes.modo = 'zombis'; j.ajustes.compas = 2; });
 	await p.waitForTimeout(300);
 	await f.click('#modos'); await p.waitForTimeout(400); await foto(`zombis-escoger-${w}`);
 	await f.evaluate(() => {
@@ -55,6 +55,17 @@ async function zombis(p, f, foto, w, tactil) {
 	await f.evaluate(() => { const j = window.pumzaka, y = j.yo, z = j.p.jugadores.find((q) => q.zombi === 4); Object.assign(y, { x: 1.8, y: 0, z: 18 }); Object.assign(z, { x: 2, y: 0, z: 12.8, golpea: 0 }); j.controles.giro = 0; j.controles.alza = 0; });
 	await p.waitForTimeout(350); await foto(`zombis-jefe-${w}`);
 	await f.evaluate(() => window.__planta('tumbado')); await p.waitForTimeout(500); await foto(`zombis-tumbado-${w}`);
+	// Fuera, pero tus compañeros siguen: se les ve, se pasa de uno a otro y la cámara se queda donde la dejas.
+	await f.evaluate(() => { const j = window.pumzaka; clearInterval(window.__p); const y = j.yo; y.derribo = 0.01; y.seguros = 0; y.ayuda = 0; y.vida = 1; window.__p = setInterval(() => { for (const q of j.p.jugadores) if (!q.zombi && q !== y) { q.vida = 100; q.derribo = 0; q.protegido = 1; } }, 8); });
+	prueba('fuera, ves a tu compañero', await f.waitForFunction(() => window.pumzaka.hud.viendo, null, { timeout: 15000 }).then(() => true, () => false)); await p.waitForTimeout(300); await foto(`zombis-viendo-${w}`);
+	if (tactil) await sueltos(f, w, 'viendo al compañero');
+	const giro = () => f.evaluate(() => window.pumzaka.controles.giro), g0 = await giro();
+	if (tactil) await f.evaluate(() => { const z = document.querySelector('.zona'), d = (t, x) => z.dispatchEvent(new TouchEvent(t, { bubbles: true, cancelable: true, changedTouches: [new Touch({ identifier: 77, target: z, clientX: x, clientY: innerHeight * 0.4 })] })); d('touchstart', innerWidth * 0.8); for (let i = 1; i <= 8; i++) d('touchmove', innerWidth * (0.8 - i * 0.03)); d('touchend', innerWidth * 0.56); });
+	else await f.evaluate(() => { window.pumzaka.controles.giro += 0.8; });
+	await p.waitForTimeout(250); const g1 = await giro(); await p.waitForTimeout(900); const g2 = await giro();
+	prueba('mueves la cámara y se queda donde la dejaste', Math.abs(g1 - g0) > 0.15 && Math.abs(g2 - g1) < 0.001, `${g0.toFixed(2)} ${g1.toFixed(2)} ${g2.toFixed(2)}`);
+	const antes = await f.evaluate(() => window.pumzaka.hud.viendo); if (tactil) await f.tap('[data-b=otro]'); else { await p.mouse.move(w / 2, 300); await p.mouse.down(); await p.waitForTimeout(150); await p.mouse.up(); }
+	prueba('pasas al otro compañero', await f.waitForFunction((a) => window.pumzaka.hud.viendo && window.pumzaka.hud.viendo !== a, antes, { timeout: 5000 }).then(() => true, () => false));
 	await f.evaluate(() => { const j = window.pumzaka; clearInterval(window.__p); for (const q of j.p.jugadores) if (!q.zombi) { q.seguros = 0; q.derribo = 0.01; q.ayuda = 0; q.vida = 1; } });
 	await f.waitForFunction(() => window.pumzaka.pantalla === 'fin', null, { timeout: 20000 });
 	await p.waitForTimeout(2200); await foto(`zombis-fin-${w}`);
@@ -232,7 +243,9 @@ for (const [nombre, w, h, ruta] of [['parado', 360, 780, '/'], ['acostado', 780,
 		await f.evaluate(([i, arma]) => { const j = window.pumzaka; clearInterval(window.__blanco); window.__blanco = setInterval(() => { const y = j.yoP(), q = j.p.jugadores[1]; y.armas[i] = arma; if (y.arma !== i) { y.arma = i; y.saca = 0; y.balas[i] = 6; } y.vivo = true; Object.assign(j.controles, { alza: 0 }); Object.assign(q, { vivo: true, vida: 100, protegido: 0, x: y.x - Math.sin(j.controles.giro) * 1.6, z: y.z - Math.cos(j.controles.giro) * 1.6, y: y.y, vx: 0, vz: 0 }); }, 8); }, [i, arma]);
 		prueba(`${arma} dispara sola más de una vez`, await f.waitForFunction((n) => window.pumzaka.yoP().tiros >= n + 3, n, { timeout: 12000 }).then(() => true, () => false), `${await J(() => window.pumzaka.yoP().tiros) - n} tiros`);
 	}
-	await f.evaluate(() => { clearInterval(window.__blanco); window.__blanco = 0; const y = window.pumzaka.yoP(); y.armas[0] = 'sniper'; y.arma = 0; }); await p.waitForTimeout(250);
+	await f.evaluate(() => { clearInterval(window.__blanco); window.__blanco = 0; const y = window.pumzaka.yoP(); y.armas[0] = 'sniper'; y.arma = 0; y.vivo = true; });
+	// Se espera a que salga, no un rato fijo: con cuatro cuadros por segundo 250 ms no alcanzan ni para uno.
+	await f.waitForSelector('.zona .apunta', { timeout: 6000 }).catch(() => {});
 	prueba('el sniper sí trae su mira', await f.locator('.zona .apunta').count() === 1 && await f.locator('.zona .dispara').count() === 0); await sueltos(f, w, 'con el sniper');
 	await f.evaluate(() => { window.pumzaka.yoP().armas[0] = 'bazuca'; }); await p.waitForTimeout(250);
 	prueba('la bazuca sí trae su botón', await f.locator('.zona .dispara').count() === 1); await foto(`libre-bazuca-${w}`);
