@@ -53,7 +53,7 @@
 		</div>{/if}
 		{#if j.nota}<p class="nota" role="status">{j.nota}</p>{/if}
 		<div class="fila">
-			{#if j.hayServidor}<button id="jugar" class="boton jugar" disabled={j.pantalla === 'cargando'} onclick={() => j.entrarEnLinea(j.invitado ? { sala: j.invitado } : {})}>{j.invitado ? 'Entrar' : 'Jugar'}</button>
+			{#if j.hayServidor}<button id="jugar" class="boton jugar" disabled={j.pantalla === 'cargando'} onclick={() => j.entrarEnLinea(j.invitado ? { sala: j.invitado } : j.paraAmigos ? { crear: true } : {})}>{j.invitado ? 'Entrar' : j.paraAmigos ? 'Jugar con amigos' : 'Jugar'}</button>
 			{:else}<button id="jugar" class="boton jugar" disabled={j.pantalla === 'cargando'} onclick={() => j.jugar()}>Jugar</button>{/if}
 			<button class="boton otro" onclick={() => (abierto = true)}>Ajustes</button>
 		</div>

@@ -1,4 +1,5 @@
 // Une todo: el reloj, la partida, los controles, el sonido y lo que muestra la interfaz.
+import { conAmigos, miSala } from './amigos';
 import { empezoPartida } from './latido';
 import { Bot, COMPANERO, NIVELES } from '../nucleo/bot';
 import { Caminos } from '../nucleo/caminos';
@@ -102,6 +103,10 @@ export class Juego {
 	readonly hayServidor = servidor();
 	/** La partida de quien te pasó el enlace. */
 	invitado = $state((/^#sala=([A-Za-z0-9]{5})$/.exec(location.hash)?.[1] ?? '').toUpperCase());
+	/** Llegó desde su lista de amigos: el botón de jugar abre una partida para invitar. */
+	paraAmigos = $state(conAmigos());
+	/** En la liga no se invita; en las demás, los bots le dejan el puesto a quien llegue. */
+	private paraEntrar(l: Linea) { if (this.linea === l && !l.liga && l.sala) miSala({ codigo: l.sala, gente: l.gente.filter((q) => !q.bot && !q.zombi).length, caben: l.p.reglas.plazas }); }
 	/** Un aviso corto en el menú. */
 	nota = $state('');
 	dichos = $state<{ k: number; de: string; que: string }[]>([]);
@@ -282,6 +287,7 @@ export class Juego {
 				this.ponerMapa(l.p.mundo.datos.id);
 				this.esc.limpiar(); this.esc.vitrina = null;
 				Object.assign(this.red!, { sala: l.sala, privada: l.privada });
+				this.paraAmigos = false; this.paraEntrar(l);
 				if (l.privada) history.replaceState(null, '', '#sala=' + l.sala);
 				this.deLiga = l.liga;
 				this.controles.soloDedos = l.liga === 'dedos';
@@ -306,7 +312,7 @@ export class Juego {
 			frase: (id, n) => { if (this.callados.includes(id) || !FRASES[n]) return; const j = l.gente.find((q) => q.id === id), k = this.k0++; if (!j) return; this.dichos = [...this.dichos.slice(-3), { k, de: id === l.yo?.id ? 'Tú' : j.nombre, que: FRASES[n] }]; setTimeout(() => (this.dichos = this.dichos.filter((d) => d.k !== k)), 5000); },
 			espray: (id, n, p) => { if (this.linea !== l || this.callados.includes(id)) return; this.esc.pegar(id, n, p); sonar('espray', 0.5, p); },
 			gano: (g, p) => this.perfil.gano(g, p),
-			gente: () => { if (this.linea === l && this.pantalla !== 'fin') this.p = l.p; },
+			gente: () => { this.paraEntrar(l); if (this.linea === l && this.pantalla !== 'fin') this.p = l.p; },
 			corrige: (x, y, z) => { if (l.yo) { const v = this.esc.vista(l.yo); v.ax += x; v.ay += y; v.az += z; } }
 		});
 		this.linea = l;
@@ -409,7 +415,7 @@ export class Juego {
 	}
 
 	/** Primera vez en este navegador y sin enlace a ninguna parte: en vez del menú, ya estás jugando. */
-	private readonly nueva = (() => { try { return localStorage.getItem('pumzaka.ajustes') === null && (!location.hash || location.hash === '#prueba-nueva') && !new URLSearchParams(location.search).has('compra'); } catch { return false; } })();
+	private readonly nueva = (() => { try { return !this.paraAmigos && localStorage.getItem('pumzaka.ajustes') === null && (!location.hash || location.hash === '#prueba-nueva') && !new URLSearchParams(location.search).has('compra'); } catch { return false; } })();
 	estreno = $state(false);
 	private estrenar() { this.estreno = true; this.jugar(true); this.giroEstreno = this.controles.giro; this.cuaderno = null; }
 	/** Mientras no se toque nada, nadie te hace daño y el reloj espera. */

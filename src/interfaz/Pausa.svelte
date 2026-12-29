@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { hayAmigos, invitarAmigos } from '../juego/amigos';
 	import type { Juego } from '../juego/juego.svelte';
 	import { NOMBRE_MAPA } from '../nucleo/mapas';
 	import { MODOS, type Modo } from '../nucleo/reglas';
@@ -18,7 +19,7 @@
 		<p class="cual"><b>{MODOS[j.hud.modo as Modo].nombre}</b> <span>{NOMBRE_MAPA[j.mapa]}</span></p>
 		{#if j.deLiga}<p>Partida de liga · {j.red?.ping ?? 0} ms</p>{:else if j.red}<p>Sala {j.red.sala}{j.red.privada ? ', solo con enlace' : ''} · {j.red.ping} ms</p>{/if}
 		{#if seguro}<p class="alerta" role="alert">Si te vas, pierdes esta partida, dejas a tu equipo con uno menos y esperas para buscar otra.</p>{:else}<Tabla filas={j.filas} {j} />{/if}
-		<div class="fila"><button class="boton" onclick={() => j.seguir()}>Seguir</button>{#if j.red && !j.deLiga}<button class="boton otro" onclick={invitar}>{copiado ? 'Enlace copiado' : 'Invitar'}</button>{/if}<button class="boton otro" onclick={() => (abierto = true)}>Ajustes</button><button class="boton otro" onclick={() => (j.deLiga && !seguro ? (seguro = true) : j.salir())}>{seguro ? 'Irme y perder' : 'Salir'}</button></div>
+		<div class="fila"><button class="boton" onclick={() => j.seguir()}>Seguir</button>{#if j.red && !j.deLiga}{#if hayAmigos()}<button class="boton otro" onclick={() => invitarAmigos(invitar)}>Invitar amigos</button>{/if}<button class="boton otro" onclick={invitar}>{copiado ? 'Enlace copiado' : hayAmigos() ? 'Copiar enlace' : 'Invitar'}</button>{/if}<button class="boton otro" onclick={() => (abierto = true)}>Ajustes</button><button class="boton otro" onclick={() => (j.deLiga && !seguro ? (seguro = true) : j.salir())}>{seguro ? 'Irme y perder' : 'Salir'}</button></div>
 		{#if j.medida.tiro}<p>Del clic en Jugar al primer tiro: {(j.medida.tiro / 1000).toFixed(1)} s</p>{/if}
 	</div>
 </section>
