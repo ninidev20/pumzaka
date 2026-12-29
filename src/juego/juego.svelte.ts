@@ -10,7 +10,7 @@ import { dentro, enTierra, segura } from '../nucleo/zonas';
 import { AFUERA } from '../nucleo/vuelo';
 import { MODOS, zombisDe } from '../nucleo/reglas';
 import { Sorteo } from './sorteo';
-import { altoOjos, apertura, armaDe, avanzar, contraCuerpo, crearPartida, enemigos, enMira, meter, rumbo, tabla, TODOS, type Entrada, type Jugador, type Partida } from '../nucleo/partida';
+import { altoOjos, apertura, armaDe, avanzar, contraCuerpo, crearPartida, enemigos, enMira, meter, recargaDe, rumbo, tabla, TODOS, type Entrada, type Jugador, type Partida } from '../nucleo/partida';
 import { giroCorto, hacia, mezclar, topar } from '../motor/mates';
 import { ADORNOS } from '../motor/adornos';
 import { Pintor, type Camara } from '../motor/pintor';
@@ -29,7 +29,9 @@ import { dondePintar, ESPRAY, G, GENTE, TIPOS, type Gala } from '../nucleo/galas
 import { Cuaderno, vestible } from '../nucleo/progreso';
 import { Manada } from '../nucleo/manada';
 import { cambio } from '../nucleo/ultimo';
-import { gente, noCompra, puestoCerca, VENTAS, type Venta } from '../nucleo/zombis';
+import { CARTAS, carta, mano } from '../nucleo/cartas';
+import { ARREGLA, CLASES_OBRA, noPone, OBRAS } from '../nucleo/obras';
+import { gente, nivelDe, noCompra, precioDe, puestoCerca, TALLER, temaDe, TEMAS, VENTAS, type Venta } from '../nucleo/zombis';
 import luzCasco from '../arte/luz-casco.webp';
 import luzChatarra from '../arte/luz-chatarra.webp';
 import luzIsla from '../arte/luz-isla.webp';
@@ -58,7 +60,9 @@ export class Juego {
 	hud = $state({
 		vida: 100, balas: 0, cargador: 1, arma: 0, armas: [] as TipoArma[], recarga: 0, bajas: 0, puesto: 1, meta: 25, queda: 0, mejor: 0,
 		cruz: 8, mira: 0, lupa: false, objetivo: '', muerto: false, vuelve: 0, verdugo: '', con: '', baile: false, celebra: false, protegido: false, agachado: false, granadas: 0, equipos: false, nuestros: 0, ellos: 0, lema: '', cuenta: 'bajas', carga: '', modo: 'todos',
-		horda: false, puntos: 0, vidaMax: 100, tumbado: 0, ayuda: 0, sola: false, mejorada: false, jefe: 0, compra: null as { nombre: string; precio: number; que: string; no: string } | null,
+		horda: false, puntos: 0, vidaMax: 100, tumbado: 0, ayuda: 0, sola: false, mejorada: 0, jefe: 0, compra: null as { nombre: string; precio: number; que: string; no: string } | null,
+		/** Zombis: segundos de descanso, lo que viene, las tres mejoras para escoger, lo que se puede poner y qué conviene comprar. */
+		descanso: 0, viene: '', cartas: [] as { n: number; nombre: string; que: string; va: number }[], obras: [] as { nombre: string; que: string; precio: number; no: string }[], guia: null as { nombre: string; que: string; falta: number; lejos: number; giro: number } | null,
 		/** El carro en el que vas, y el que tienes a la mano. */
 		carro: null as VolanteHud | null, sube: '',
 		/** Las cinco zonas, en cuál estás parado (-1 en ninguna) y dónde pediste salir: -1 sola, 0 la base, 1 en adelante una zona. */
@@ -101,6 +105,8 @@ export class Juego {
 	nota = $state('');
 	dichos = $state<{ k: number; de: string; que: string }[]>([]);
 	verFrases = $state(false);
+	/** El menú de barricadas, torretas y trampas está abierto. */
+	poniendo = $state(false);
 	callados = $state<number[]>([]);
 	reportados = $state<number[]>([]);
 	private linea: Linea | null = null;
@@ -143,7 +149,8 @@ export class Juego {
 			pausa: () => (this.pantalla === 'jugando' ? this.pausar() : this.pantalla === 'pausa' ? this.seguir() : undefined),
 			espray: () => this.pintar(),
 			frases: () => { if (this.red && this.pantalla === 'jugando') this.verFrases = !this.verFrases; },
-			numero: (n) => { if (this.hud.muerto && this.hud.zonas.length && !this.verFrases) { if (n <= this.hud.zonas.length + 1) this.salirEn(n - 1); return true; } if (!this.verFrases) return false; if (n < FRASES.length) this.decir(n); this.verFrases = false; return true; },
+			pone: () => { if (this.hud.horda) this.abrirObras(); else this.controles.tocar('baila'); },
+			numero: (n) => { if (!this.verFrases && this.hud.horda && !this.hud.muerto && n < 3) { if (this.hud.cartas.length) { this.escogerCarta(n); return true; } if (this.poniendo) { this.ponerObra(n); return true; } } if (this.hud.muerto && this.hud.zonas.length && !this.verFrases) { if (n <= this.hud.zonas.length + 1) this.salirEn(n - 1); return true; } if (!this.verFrases) return false; if (n < FRASES.length) this.decir(n); this.verFrases = false; return true; },
 			tabla: (v) => { this.verTabla = v; if (v) this.hacerTabla(); },
 			aparato: (a) => (this.aparato = a)
 		});
@@ -235,7 +242,7 @@ export class Juego {
 		const yo = this.yo!;
 		this.feed = []; this.golpes = []; this.numeros = []; this.heridas = []; this.cartel = null; this.origenes = [];
 		this.avisos = []; this.marcas = []; this.pistas = true;
-		Object.assign(this.hud, { equipos: this.p.reglas.equipos, lema: this.p.reglas.lema, cuenta: this.p.reglas.cuenta, modo: this.p.reglas.id, horda: !!this.p.horda, compra: null, tumbado: 0, jefe: 0, carro: null, sube: '', zonas: [], enZona: -1, pide: -1, fija: 0, sigue: false, cae: false, grupo: this.p.reglas.grupo ?? 0, cierra: false, mojado: false, lugar: 0, cambia: '', viendo: '' });
+		Object.assign(this.hud, { equipos: this.p.reglas.equipos, lema: this.p.reglas.lema, cuenta: this.p.reglas.cuenta, modo: this.p.reglas.id, horda: !!this.p.horda, cartas: [], obras: [], guia: null, descanso: 0, compra: null, tumbado: 0, jefe: 0, carro: null, sube: '', zonas: [], enZona: -1, pide: -1, fija: 0, sigue: false, cae: false, grupo: this.p.reglas.grupo ?? 0, cierra: false, mojado: false, lugar: 0, cambia: '', viendo: '' });
 		this.mapita = null; this.viendo = 0; this.fuera = 0; this.esc.lluvia = 0;
 		this.afuera = 0; this.quietaMira = 0;
 		this.serie = 0; this.verdugo = 0; this.pinto = -9999; this.verTabla = false; this.tercera = 0;
@@ -603,7 +610,7 @@ export class Juego {
 				if (!yo) break;
 				// Contra la horda solo se anuncia lo importante.
 				const z = p.jugadores.find((j) => j.id === e.a)?.zombi ?? 0;
-				if (z && z < 4) { if (e.de === yo.id) sonar(e.cabeza ? 'baja' : 'golpe', 0.45); break; }
+				if (z && z !== 4) { if (e.de === yo.id) sonar(e.cabeza ? 'baja' : 'golpe', 0.45); break; }
 				this.echar('feed', { k: this.k0++, de: n(e.de), a: n(e.a), arma: e.arma, cabeza: e.cabeza, mio: e.de === yo.id, mia: e.a === yo.id }, 4, 5200);
 				if (e.de === yo.id && e.a !== yo.id) {
 					sonar('baja', 0.6);
@@ -629,14 +636,21 @@ export class Juego {
 			}
 			case 'oleada': {
 				if (!yo) break;
-				const jefe = e.empieza && e.n % 5 === 0;
-				this.cartel = { k: this.k0++, titulo: e.empieza ? `Oleada ${e.n}` : 'Un respiro', sub: jefe ? 'Llegó Don Lunes' : e.empieza ? (e.n === 1 ? 'Ahí vienen' : '') : 'Compra algo: ya vienen más' };
+				const tema = e.empieza ? temaDe(e.n) : '';
+				if (!e.empieza) this.poniendo = false;
+				this.cartel = { k: this.k0++, titulo: e.empieza ? (tema ? TEMAS[tema].nombre : `Oleada ${e.n}`) : 'Un respiro', sub: tema ? TEMAS[tema].que : e.empieza ? 'Ahí vienen' : `Pasaste la oleada ${e.n}` };
 				const k = this.cartel.k;
 				setTimeout(() => { if (this.cartel?.k === k) this.cartel = null; }, 2600);
 				sonar(e.empieza ? 'oleada' : 'racha', 0.5);
 				break;
 			}
 			case 'zarpa': case 'ruge': case 'pisoton': sonar(e.tipo, 0.9 * lejano, en(e.id)); break;
+			case 'obra': {
+				const mia = e.id === yo?.id;
+				if (e.que === 'pone') sonar('puerta', 0.6, e, 0.8); else if (e.que === 'pega') sonar('chapa', 0.5 * lejano, e, e.clase === 'barricada' ? 0.6 : 1); else if (e.que === 'tira') sonar(e.clase === 'torreta' ? 'pistola' : 'cerrojo', (e.clase === 'torreta' ? 0.35 : 0.8) * lejano, e, e.clase === 'torreta' ? 1.35 : 1.5);
+				else { sonar('choca', 0.7 * lejano, e); if (mia) this.avisar(`Se rompió tu ${OBRAS[e.clase].nombre.toLowerCase()}`, false); }
+				break;
+			}
 			case 'compra': sonar('compra', e.id === yo?.id ? 0.6 : 0.3, en(e.id)); break;
 			case 'tumba': case 'levanta': {
 				if (!yo) break;
@@ -680,7 +694,7 @@ export class Juego {
 				else if (e.id === yo?.id) sonar(e.que === 'sube' ? 'puerta' : 'puerta', 0.4, undefined, e.que === 'sube' ? 1 : 1.2);
 				break;
 			}
-			case 'recarga': if (e.id === yo?.id) { const d = armaDe(yo).recarga * 1000; sonar('saleCargador', 0.4); setTimeout(() => this.yo?.recarga && sonar('entraCargador', 0.45), d * 0.64); setTimeout(() => this.yo?.recarga && sonar('sacar', 0.35), d * 0.85); } break;
+			case 'recarga': if (e.id === yo?.id) { const d = recargaDe(yo) * 1000; sonar('saleCargador', 0.4); setTimeout(() => this.yo?.recarga && sonar('entraCargador', 0.45), d * 0.64); setTimeout(() => this.yo?.recarga && sonar('sacar', 0.35), d * 0.85); } break;
 			case 'saca': if (e.id === yo?.id) sonar('sacar', 0.35); break;
 			case 'vacio': if (e.id === yo?.id) sonar('vacio', 0.35); break;
 			case 'salto': case 'barrida': case 'trampolin': sonar(e.tipo, e.id === yo?.id ? 0.24 : 0.5 * lejano, en(e.id)); break;
@@ -869,7 +883,7 @@ export class Juego {
 			// Interfaz.
 			const alto = this.lienzo.clientHeight, dentro = armaDe(yo);
 			h.vida = Math.ceil(yo.vida); h.balas = yo.balas[yo.arma]; h.cargador = dentro.cargador; h.arma = yo.arma; if (h.armas.length !== yo.armas.length || h.armas.some((q, i) => q !== yo.armas[i])) h.armas = [...yo.armas];
-			h.recarga = yo.recarga > 0 ? 1 - yo.recarga / dentro.recarga : 0; h.bajas = yo.bajas; h.meta = this.p.reglas.meta; if (!this.p.ultimo) h.queda = Math.ceil(this.p.queda);
+			h.recarga = yo.recarga > 0 ? 1 - yo.recarga / recargaDe(yo) : 0; h.bajas = yo.bajas; h.meta = this.p.reglas.meta; if (!this.p.ultimo) h.queda = Math.ceil(this.p.queda);
 			h.cruz = Math.round((Math.tan(apertura(yo)) / Math.tan(c.fov / 2)) * alto * 0.5 * 10) / 10; h.mira = Math.round(z * 20) / 20; h.lupa = yo.vivo && yo.armas[yo.arma] === 'sniper' && z > 0.82;
 			h.muerto = !yo.vivo; h.vuelve = Math.max(0, Math.ceil(yo.vuelve * 10) / 10); h.baile = yo.baile > 0; h.celebra = yo.celebra; h.protegido = yo.protegido > 0; h.agachado = yo.alto < 1.5;
 			h.granadas = yo.granadas; h.carga = this.p.cosas.length ? (cargaDe(this.p, yo)?.clase ?? '') : '';
@@ -916,15 +930,39 @@ export class Juego {
 		if (s && this.cuadro % 14 === 0) sonar('fijada', 0.35, undefined, 0.7);
 		h.sigue = s;
 	}
+	abrirObras() { if (this.hud.horda && this.pantalla === 'jugando' && !this.hud.muerto && !this.hud.tumbado) this.poniendo = !this.poniendo; }
+	escogerCarta(n: number) { if (this.hud.cartas[n]) { this.controles.pedir(20 + n); this.escogida = this.yo?.escoge ?? 0; this.hud.cartas = []; } }
+	ponerObra(n: number) { const o = this.hud.obras[n]; if (!o) return; if (o.no) { sonar('vacio', 0.35); return; } this.controles.pedir(10 + n); }
+	/** La oleada por la que ya escogió: en línea la respuesta tarda un momento y no hay que volver a preguntar. */
+	private escogida = 0;
+	/** Lo que más le conviene comprar ahora, y por dónde queda. */
+	private guiar(yo: Jugador) {
+		const orden: Venta[] = [...(yo.armas.some((a) => a === 'metralleta' || a === 'rifle') ? [] : (['metralleta', 'rifle', 'escopeta'] as Venta[])), 'taller', 'botiquin', ...(yo.granadas ? [] : (['granadas'] as Venta[]))], l = (this.p.mundo.datos.lugares.puestos ?? []).map((s) => ({ s, v: s.vende as Venta }));
+		const no = (v: Venta) => { const q = noCompra(yo, v); return q && q !== 'Te faltan puntos'; }, sirve = orden.filter((v) => !no(v)), v = sirve.find((q) => yo.puntos >= precioDe(yo, q)) ?? sirve.reduce<Venta | undefined>((m, q) => (!m || precioDe(yo, q) < precioDe(yo, m) ? q : m), undefined), q = l.find((o) => o.v === v);
+		if (!v || !q) return null;
+		const g = giroCorto(this.cam.giro - Math.atan2(-(q.s.x - yo.x), -(q.s.z - yo.z)));
+		return { nombre: VENTAS[v].nombre, que: v === 'taller' ? TALLER[nivelDe(yo) + 1].que : VENTAS[v].que, falta: Math.max(0, precioDe(yo, v) - yo.puntos), lejos: Math.round(Math.hypot(q.s.x - yo.x, q.s.z - yo.z)), giro: Math.round((g * 180) / Math.PI / 5) * 5 };
+	}
 	/** Lo propio de los zombis: puntos, puesto de compra, tumbado y la vida del jefe. */
 	private verHorda(yo: Jugador) {
 		const h = this.hud, s = yo.vivo && yo.derribo <= 0 ? puestoCerca(this.p, yo) : null;
-		h.puntos = yo.puntos; h.vidaMax = yo.vidaMax; h.tumbado = yo.vivo ? Math.ceil(yo.derribo) : 0; h.ayuda = Math.round(yo.ayuda * 50) / 50; h.mejorada = !!(yo.mejoras & (1 << yo.arma));
+		h.puntos = yo.puntos; h.vidaMax = yo.vidaMax; h.tumbado = yo.vivo ? Math.ceil(yo.derribo) : 0; h.ayuda = Math.round(yo.ayuda * 50) / 50; h.mejorada = nivelDe(yo);
 		h.sola = yo.seguros > 0 && !gente(this.p).some((j) => j !== yo && j.vivo && j.derribo <= 0);
-		const no = s ? noCompra(yo, s.vende) : '', v = s && VENTAS[s.vende];
-		if (!v) { if (h.compra) h.compra = null; } else if (h.compra?.nombre !== v.nombre || h.compra.no !== no) h.compra = { ...v, no };
+		const no = s ? noCompra(yo, s.vende) : '', v = s && { ...VENTAS[s.vende], precio: precioDe(yo, s.vende), que: s.vende === 'taller' ? (TALLER[nivelDe(yo) + 1]?.que ?? '') : VENTAS[s.vende].que };
+		if (!v) { if (h.compra) h.compra = null; } else if (h.compra?.nombre !== v.nombre || h.compra.no !== no || h.compra.precio !== v.precio) h.compra = { ...v, no };
 		const b = this.p.jugadores.find((j) => j.zombi === 4 && j.vivo);
 		h.jefe = b ? Math.max(0.01, Math.round((b.vida / b.vidaMax) * 100) / 100) : 0;
+		const paz = this.p.horda!.descanso, o = this.p.horda!.oleada, tema = temaDe(o + 1);
+		h.descanso = paz > 0 && paz < 1e6 ? Math.ceil(paz) : 0; h.viene = h.descanso && tema ? TEMAS[tema].nombre : '';
+		if (!yo.vivo || yo.derribo > 0) this.poniendo = false;
+		this.esc.poniendo = this.poniendo;
+		if (yo.escoge !== this.escogida) this.escogida = 0;
+		const l = yo.vivo && yo.escoge && h.descanso && !this.escogida ? mano(this.p, yo) : [];
+		if (l.length !== h.cartas.length || l.some((n, i) => n !== h.cartas[i].n)) h.cartas = l.map((n) => ({ n, nombre: CARTAS[n].nombre, que: CARTAS[n].que, va: carta(yo, n) }));
+		if (this.cuadro % 6) return;
+		if (this.poniendo) { const l = CLASES_OBRA.map((c) => ({ nombre: OBRAS[c].nombre, que: OBRAS[c].que, precio: OBRAS[c].precio, no: noPone(this.p, yo, c) })); if (l.length !== h.obras.length || l.some((q, i) => q.no !== h.obras[i].no)) h.obras = l; }
+		const g = h.descanso && !h.cartas.length && !this.poniendo && yo.vivo ? this.guiar(yo) : null;
+		if (JSON.stringify(g) !== JSON.stringify(h.guia)) h.guia = g;
 	}
 	/** Nombres de tu equipo y flechas hacia banderas y bola. */
 	private marcar(yo: Jugador) {
@@ -941,7 +979,11 @@ export class Juego {
 			l.push({ k, x: Math.round(q[0] * 10) / 10, y: Math.round(q[1] * 10) / 10, lejos, borde, ...m });
 		};
 		for (const j of this.p.jugadores) if (j !== yo && j !== visto && j.vivo && j.equipo === yo.equipo) { const v = this.esc.vista(j); if (this.p.zonas.length && Math.hypot(v.x - yo.x, v.z - yo.z) > 55) continue; pon('j' + j.id, v.x, v.y + j.alto + 0.35, v.z, j.derribo > 0 ? { tipo: 'auxilio', mio: true, texto: j.ayuda > 0.02 ? 'Levantándose' : `Levanta a ${j.nombre}` } : { tipo: 'aliado', mio: true, texto: j.nombre }, j.derribo > 0); }
-		if (this.p.horda) (this.p.mundo.datos.lugares.puestos ?? []).forEach((s, i) => { const v = VENTAS[s.vende as Venta]; if (Math.hypot(s.x - yo.x, s.z - yo.z) < (this.p.puntos[1] ? 13 : 40)) pon('v' + i, s.x, s.y + 2.5, s.z, { tipo: 'puesto', mio: yo.puntos >= v.precio, texto: `${v.nombre} · ${v.precio}` }, false); });
+		if (this.p.horda) {
+			// En el descanso se ve de lejos lo que te alcanza; peleando, solo lo que queda cerca.
+			(this.p.mundo.datos.lugares.puestos ?? []).forEach((s, i) => { const v = s.vende as Venta, d = Math.hypot(s.x - yo.x, s.z - yo.z), da = !noCompra(yo, v), n = precioDe(yo, v); if (d > 2 && d < (this.p.puntos[1] ? (da ? 20 : 9) : da ? 90 : 14)) pon('v' + i, s.x, s.y + 2.5, s.z, { tipo: 'puesto', mio: da, texto: `${VENTAS[v].nombre} · ${n}` }, false); });
+			for (const o of this.p.obras) if (o.vida < 0.6 && Math.hypot(o.x - yo.x, o.z - yo.z) < 26) pon('o' + o.id, o.x, o.y + 1.7, o.z, { tipo: 'auxilio', mio: true, texto: Math.hypot(o.x - yo.x, o.z - yo.z) < ARREGLA.cerca ? 'Arreglándola' : 'Arréglala de cerca' }, false);
+		}
 		this.p.zonas.forEach((q, i) => { if (i === this.hud.enZona) return; pon('z' + i, q.x, q.y + 6, q.z, { tipo: 'zona', mio: q.dueno === yo.equipo, libre: q.dueno < 0, texto: q.nombre }, false); });
 		this.p.cosas.forEach((q, i) => {
 			const mio = q.equipo === yo.equipo, d = q.lleva ? this.p.jugadores.find((j) => j.id === q.lleva) : undefined, y = q.y + (q.clase === 'bola' ? 1.1 : 2.7);

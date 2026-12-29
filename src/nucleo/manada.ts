@@ -2,6 +2,7 @@
 // persona más cercana, y así veinte cuestan casi lo mismo que uno.
 import type { Caminos } from './caminos';
 import { QUIETO, type Entrada, type Jugador, type Partida } from './partida';
+import { estorbo } from './obras';
 import { enPie, gente, ZOMBIS } from './zombis';
 
 interface Memoria { x: number; z: number; atasco: number; lejos: number; nodo: number; sigue: number; brinca: number }
@@ -37,6 +38,8 @@ export class Manada {
 				if (n.y - j.y > 0.6 && l < 1.9 && j.suelo) q.brinca = 0.25;
 			}
 		}
+		// Una barricada o una torreta en el camino: a manotazos con ella.
+		const tabla = p.obras.length && (wx || wz) ? estorbo(p, j, wx, wz) : undefined;
 		// Que no caminen unos dentro de otros.
 		for (const k of z) {
 			if (k === j || Math.abs(k.y - j.y) > 1.5) continue;
@@ -45,6 +48,7 @@ export class Manada {
 		}
 		// Atascado: brinca, y si lleva mucho rato perdido se mete por otra puerta.
 		if (Math.hypot(j.x - q.x, j.z - q.z) > 0.7) { q.x = j.x; q.z = j.z; q.atasco = 0; } else if (h > t.alcance && j.golpea <= 0) q.atasco += 1 / 60;
+		if (tabla) q.atasco = 0;
 		if (q.atasco > 0.8 && p.t % 45 === j.id % 45) q.brinca = 0.25;
 		if (q.atasco > 7 && d > 6) { j.y = -99; q.atasco = 0; }
 		if (q.brinca > 0) { q.brinca -= 1 / 60; e.saltar = true; }
@@ -53,12 +57,12 @@ export class Manada {
 		const l = Math.hypot(wx, wz);
 		if (l > 1) { wx /= l; wz /= l; }
 		// Voltea sin girar de golpe.
-		const meta = h < 4 ? Math.atan2(-dx, -dz) : l > 0.1 ? Math.atan2(-wx, -wz) : j.giro, dg = Math.atan2(Math.sin(meta - j.giro), Math.cos(meta - j.giro));
+		const meta = tabla ? Math.atan2(-(tabla.x - j.x), -(tabla.z - j.z)) : h < 4 ? Math.atan2(-dx, -dz) : l > 0.1 ? Math.atan2(-wx, -wz) : j.giro, dg = Math.atan2(Math.sin(meta - j.giro), Math.cos(meta - j.giro));
 		e.giro = j.giro + Math.max(-0.13, Math.min(0.13, dg * 0.2));
 		const s = Math.sin(e.giro), k = Math.cos(e.giro);
 		e.mx = wx * k - wz * s;
 		e.mz = -wx * s - wz * k;
-		e.disparar = h < t.alcance && Math.abs(o.y - j.y) < 1.4 * t.talla;
+		e.disparar = !!tabla || (h < t.alcance && Math.abs(o.y - j.y) < 1.4 * t.talla);
 		e.lanzar = j.zombi === 4 && h < 6.5 && Math.abs(o.y - j.y) < 1;
 		return e;
 	}

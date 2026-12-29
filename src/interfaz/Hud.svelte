@@ -3,6 +3,7 @@
 	import { ARMAS } from '../nucleo/datos';
 	import type { Juego } from '../juego/juego.svelte';
 	import Arma from './Arma.svelte';
+	import Bandeja from './Bandeja.svelte';
 	import Mapita from './Mapita.svelte';
 	import Salidas from './Salidas.svelte';
 	import Tabla from './Tabla.svelte';
@@ -28,11 +29,12 @@
 	{#each j.heridas as q (q.k)}<div class="herida" style:transform="rotate({q.giro}rad)"><i></i></div>{/each}
 
 	<div class="arriba">
-		<div class="marcador">{#if h.horda}<b>{h.nuestros ? `Oleada ${h.nuestros}` : 'Prepárate'}</b>{#if h.ellos}<span><strong>{h.ellos}</strong> quedan</span>{:else if h.nuestros}<span>Respira</span>{/if}{:else if h.grupo}<span><strong>{h.vivos}</strong> {h.grupo > 1 ? 'parejas' : 'en pie'}</span><span class="meta">{h.bajas} {h.bajas === 1 ? 'baja' : 'bajas'}</span>{:else if h.equipos}<span class="nos" aria-label="Nosotros">{h.nuestros}</span><span class="meta">a {h.meta}</span><span class="ellos" aria-label="Ellos">{h.ellos}</span>{:else}<b class={{ gana: h.puesto === 1 }}>{h.puesto}.º</b><span><strong>{h.bajas}</strong> / {h.meta}</span>{/if}{#if !h.horda}<time class={{ poco: h.grupo ? h.cierra : h.queda <= 30 }}>{#if h.grupo}<Arma n="aguacero" alto={13} />{/if}{reloj}</time>{/if}</div>
+		<div class="marcador">{#if h.horda}<b>{h.nuestros ? `Oleada ${h.nuestros}` : 'Prepárate'}</b>{#if h.ellos}<span><strong>{h.ellos}</strong> quedan</span>{:else if h.descanso}<span>Vienen en <strong>{h.descanso}</strong></span>{/if}{:else if h.grupo}<span><strong>{h.vivos}</strong> {h.grupo > 1 ? 'parejas' : 'en pie'}</span><span class="meta">{h.bajas} {h.bajas === 1 ? 'baja' : 'bajas'}</span>{:else if h.equipos}<span class="nos" aria-label="Nosotros">{h.nuestros}</span><span class="meta">a {h.meta}</span><span class="ellos" aria-label="Ellos">{h.ellos}</span>{:else}<b class={{ gana: h.puesto === 1 }}>{h.puesto}.º</b><span><strong>{h.bajas}</strong> / {h.meta}</span>{/if}{#if !h.horda}<time class={{ poco: h.grupo ? h.cierra : h.queda <= 30 }}>{#if h.grupo}<Arma n="aguacero" alto={13} />{/if}{reloj}</time>{/if}</div>
 		{#if h.zonas.length}<div class="zonas" aria-label="Zonas">{#each h.zonas as z, i (i)}<div class={[z.de, { aqui: i === h.enZona }]}><i style:transform="scaleX({Math.abs(z.va)})" class={{ mia: z.va > 0 }}></i><span>{z.nombre}</span></div>{/each}</div>{/if}
 		{#if h.jefe}<div class="jefe"><span>Don Lunes</span><div><i style:transform="scaleX({h.jefe})"></i></div></div>{/if}
 	</div>
 	{#if j.mapita}<div class={['mapa', { baja: h.zonas.length }]}><Mapita {j} /></div>{/if}
+	{#if h.horda && !tacto && !h.muerto && !j.verTabla}<Bandeja {j} />{/if}
 	{#if h.mojado}<div class="mojado"></div>{/if}
 	{#if j.pistas && j.pantalla === 'jugando' && !j.estreno && !h.muerto && !h.carro && !(h.horda && h.nuestros) && !(h.grupo && (h.mojado || j.avisos.length))}<div class={['lema', { horda: h.horda, baja: h.zonas.length }]}><b>{MODOS[h.modo as Modo].nombre}</b> <span>{h.lema}</span></div>{/if}
 	{#each j.marcas as m (m.k)}<div class={['marca', m.tipo, { mio: m.mio, borde: m.borde, libre: m.libre }]} style:left="{m.x}%" style:top="{m.y}%">{#if m.tipo === 'aliado'}{m.texto}{:else}<i></i><span>{m.texto} <small>{m.lejos} m</small></span>{/if}</div>{/each}
@@ -92,7 +94,7 @@
 	{/if}
 	{#if !(h.muerto && (h.grupo || h.horda)) && (!h.carro || (!h.carro.maneja && !h.carro.artilla))}<div class="armas">
 		<div class={['balas', { pocas: h.balas <= h.cargador * 0.2 }]}>{#if h.granadas && !tacto}<span class="bombas"><kbd>G</kbd> <Arma n="granada" alto={18} /> {h.granadas}</span>{/if}<strong>{h.balas}</strong><span>/ {h.cargador}</span></div>
-		<ol>{#each h.armas as a, i (a)}<li class={{ puesta: i === h.arma }}>{#if !tacto}<small>{i + 1}</small>{/if}<Arma n={a} alto={15} />{#if i === h.arma && !tacto}<span>{ARMAS[a].nombre}{h.mejorada ? ' doble' : ''}</span>{/if}</li>{/each}</ol>
+		<ol>{#each h.armas as a, i (a)}<li class={{ puesta: i === h.arma }}>{#if !tacto}<small>{i + 1}</small>{/if}<Arma n={a} alto={15} />{#if i === h.arma && !tacto}<span>{ARMAS[a].nombre}{h.mejorada ? ` nivel ${h.mejorada}` : ''}</span>{/if}</li>{/each}</ol>
 	</div>{/if}
 	{#if j.pistas && !tacto && !h.muerto}
 		<div class={['pistas', { horda: h.horda }]}>{#if h.carro}{#if h.carro.maneja && vuela}{#if j.aparato === 'control'}<span>Va hacia donde miras</span>{#if h.carro.clase === 'heli'}<span>A sube, B baja</span>{/if}<span>Gatillo derecho dispara</span><span>X se tira</span>{:else}<span>Va hacia donde miras</span>{#if h.carro.clase === 'heli'}<span><kbd>Espacio</kbd> sube</span><span><kbd>C</kbd> baja</span>{:else}<span><kbd>W</kbd> más motor</span><span><kbd>S</kbd> menos</span>{/if}<span><kbd>Clic</kbd> dispara</span><span><kbd>F</kbd> se tira</span>{/if}{:else if h.carro.maneja}{#if j.aparato === 'control'}<span>{h.carro.tanque ? 'Gatillo derecho dispara' : 'Gatillo derecho mete turbo'}</span><span>A frena de mano</span><span>X se baja</span>{:else}<span><kbd>WASD</kbd> maneja</span>{#if h.carro.tanque}<span><kbd>Clic</kbd> dispara el cañón</span>{:else}<span><kbd>Mayús</kbd> turbo</span><span><kbd>Espacio</kbd> freno de mano</span>{/if}<span><kbd>T</kbd> pita</span><span><kbd>F</kbd> se baja</span>{/if}{:else}<span><kbd>{j.aparato === 'control' ? 'X' : 'F'}</kbd> se baja</span>{/if}{:else if j.aparato === 'control'}<span>Gatillo derecho dispara</span><span>Gatillo izquierdo apunta</span><span>B se barre</span><span>Y cambia de arma</span><span>LB tira granada</span>{:else}<span><kbd>WASD</kbd> corre</span><span><kbd>Mayús</kbd> se barre</span><span><kbd>Clic der.</kbd> apunta</span><span><kbd>1 2 3</kbd> cambia de arma</span><span><kbd>G</kbd> tira granada</span><span><kbd>T</kbd> baila</span><span><kbd>X</kbd> pinta la pared</span>{#if j.red}<span><kbd>V</kbd> dice algo</span>{/if}{/if}</div>

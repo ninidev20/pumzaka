@@ -5,6 +5,7 @@
 	import { Dedos, type Boton, type Palanca } from '../juego/dedos';
 	import type { Juego } from '../juego/juego.svelte';
 	import Arma from './Arma.svelte';
+	import Bandeja from './Bandeja.svelte';
 	import Salidas from './Salidas.svelte';
 	let { j }: { j: Juego } = $props();
 	const h = $derived(j.hud), carro = $derived(j.hud.carro), fuera = $derived(j.hud.muerto && (j.hud.grupo > 0 || j.hud.horda));
@@ -21,6 +22,9 @@
 		else if (b === 'otro') j.verOtro();
 		else if (b === 'nueva') j.otra();
 		else if (b === 'habla') j.verFrases = !j.verFrases;
+		else if (b === 'pone') j.abrirObras();
+		else if (b.startsWith('carta')) j.escogerCarta(+b.slice(5));
+		else if (b.startsWith('obra')) j.ponerObra(+b.slice(4));
 		else if (b.startsWith('sale')) j.salirEn(+b.slice(4) - 1);
 		else if (b.startsWith('arma')) { if (libre && +b.slice(4) === h.arma) d.recargar = true; else d.arma = +b.slice(4); }
 	}
@@ -54,6 +58,7 @@
 	{/if}
 	{#if carro}<button class="sube baja" aria-label="Bajarte" data-b="usar">{carro.alto > 2 ? 'Tirarte' : 'Bajarte'}</button>{:else if h.cambia}<button class="sube si" data-b="usar">Tomar {h.cambia.toLowerCase()}</button>{:else if h.sube}<button class="sube si" data-b="usar">{h.sube}</button>{/if}
 	{#if h.muerto && h.zonas.length && !j.verTabla}<div class="salidas"><Salidas {j} /></div>{/if}
+	{#if h.horda && !h.muerto && !j.verTabla}<Bandeja {j} />{#if !h.tumbado && !h.cartas.length}<button class={['pone', { si: j.poniendo }]} data-b="pone">{j.poniendo ? 'Cerrar' : 'Poner'}</button>{/if}{/if}
 	<button class="pausa" aria-label="Pausa" data-b="pausa">II</button>
 	{#if libre && !mas && !h.muerto}<button class="baila" data-b="mas">Más</button>{/if}
 	{#if !carro && !h.muerto && (!libre || mas)}<button class="baila pinta" aria-label="Pintar" data-b="pinta">Pintar</button>{/if}
@@ -66,7 +71,7 @@
 <style>
 	.zona { position: fixed; inset: 0; touch-action: none; }
 	button { position: absolute; border-radius: 50%; border: 2.5px solid #fff4dec0; background: #1a162270; color: var(--crema); display: grid; place-items: center; padding: 0; touch-action: none; }
-	button:active { background: #fff4de66; }
+	.zona > button:active { background: #fff4de66; }
 	svg { width: 52%; height: 52%; }
 	.palanca { position: absolute; width: 108px; height: 108px; margin: -54px; border-radius: 50%; border: 2.5px solid #fff4de90; background: #1a162240; pointer-events: none; }
 	.palanca i { position: absolute; left: 30px; top: 30px; width: 43px; height: 43px; border-radius: 50%; background: #fff4ded0; }
@@ -92,6 +97,7 @@
 	.zona .baja { left: calc(var(--orilla) + 52px); right: auto; bottom: auto; top: calc(var(--arriba) + 44px + var(--baja, 0px)); transform: none; height: 44px; min-width: 92px; padding: 0 12px; border-radius: 10px; }
 	.habla { right: var(--orillad); top: 27%; width: auto; padding: 0 12px; height: 44px; border-radius: 10px; font-size: 15px; font-weight: 700; }
 	.baila { left: calc(var(--orilla) + 52px); top: calc(var(--arriba) + 44px + var(--baja, 0px)); width: auto; padding: 0 12px; height: 44px; border-radius: 10px; font-size: 15px; font-weight: 700; }
+	.pone { left: var(--orilla); top: calc(var(--arriba) + 128px); width: auto; min-width: 76px; padding: 0 14px; height: 44px; border-radius: 10px; font-size: 16px; font-weight: 700; background: var(--amarillo); color: var(--tinta); border-color: var(--tinta); } .pone.si { background: #3a3148; color: var(--crema); }
 	.pinta { left: calc(var(--orilla) + 126px); }
 	@media (max-aspect-ratio: 1/1) { .recarga { right: calc(var(--orillad) + 148px); width: 50px; height: 50px; } .bomba { right: calc(var(--orillad) + 148px); width: 46px; height: 46px; } .recarga small { font-size: 11px; } .quieta { left: var(--orilla); margin: 0; } .quieta { width: 98px; height: 98px; } .quieta i { left: 25px; top: 25px; } }
 	/* Dispara solo: todo pegado a la esquina, y el resto del lado derecho para mirar. */

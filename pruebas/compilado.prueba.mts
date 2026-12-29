@@ -65,6 +65,16 @@ assert.match(m.texto(), /comprar por/);
 m.tecla('KeyF'); await m.pasar(0.1, quieto); m.tecla('KeyF', false); await m.pasar(0.2, quieto);
 assert.ok(z0.armas.includes('rifle') && z0.puntos < 5000, 'F compra el rifle');
 paso('zombis: sale la oleada y se compra en el puesto');
+// Acaba la oleada: se escoge una de tres con el teclado y se pone algo en el campo.
+const nadie = () => { sano(); for (const q of p.jugadores) if (q.zombi) q.vivo = false; }, tecla = async (k: string) => { m.tecla(k); await m.pasar(0.1, nadie); m.tecla(k, false); await m.pasar(0.2, nadie); };
+p.horda.porSalir = 0; z0.puntos = 5000; await m.pasar(0.4, nadie);
+assert.match(m.texto(), /Escoge una mejora/); assert.equal(j.hud.cartas.length, 3); assert.equal(z0.escoge, 1);
+await tecla('Digit2'); assert.equal(z0.escoge, 0); assert.ok(z0.cartas > 0); assert.equal(z0.arma, 1, 'el 2 escogió la mejora y no cambió de arma');
+assert.match(m.texto(), /Te alcanza para/);
+const s = p.mundo.datos.aparecer[0]; Object.assign(z0, { x: s.x, y: s.y, z: s.z }); await tecla('KeyB'); assert.match(m.texto(), /Barricada/);
+for (let i = 0; i < 12 && j.hud.obras[1].no; i++) { j.controles.giro += 0.6; await m.pasar(0.2, nadie); }
+const n0 = z0.puntos; await tecla('Digit2'); assert.equal(p.obras.filter((o: { de: number }) => o.de === z0.id)[0]?.clase, 'torreta'); assert.equal(z0.puntos, n0 - 900); await tecla('KeyB'); assert.ok(!j.poniendo);
+paso('zombis: escoges una mejora y pones una torreta');
 p.horda.oleada = 4; p.horda.porSalir = 0; p.horda.descanso = 0.1;
 for (const q of p.jugadores) if (q.zombi) q.vivo = false;
 let jefe = false;
