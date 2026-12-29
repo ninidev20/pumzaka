@@ -32,6 +32,11 @@ j.perfil.monedero = null; j.verTienda = false; j.armario = ''; await m.pasar(0.1
 for (const modo of ['todos', 'equipos', 'bandera', 'bola', 'swat', 'choques', 'territorios', 'ultimo', 'duos', 'zombis']) {
 	j.ajustes.modo = modo; j.jugar(); donde = modo;
 	for (let i = 0; i < 10; i++) { await m.pasar(1.2); await mira(); if (i === 4 && j.yo) j.yo.vida = 1; }
+	if (modo === 'zombis') {
+		// Todo lo que solo sale en los descansos: las mejoras, lo que se pone y la guía.
+		const h = j.p.horda, y = j.yo, nada = () => { Object.assign(y, { vivo: true, vida: 90, derribo: 0, seguros: 1, protegido: 1 }); for (const q of j.p.jugadores) if (q.zombi) q.vivo = false; };
+		for (let o = 1; o < 8; o++) { h.oleada = o; h.porSalir = 0; h.descanso = 12; y.puntos = o * 900; y.escoge = o; await m.pasar(0.4, nada); donde = 'mejoras ' + o; await mira(); m.tecla('Digit1'); await m.pasar(0.3, nada); donde = 'guía ' + o; await mira(); m.tecla('KeyB'); await m.pasar(0.3, nada); donde = 'poner ' + o; await mira(); m.tecla('Digit' + (1 + (o % 3))); await m.pasar(0.3, nada); for (const q of j.p.obras) q.vida = 0.4; await m.pasar(0.2, nada); await mira(); h.descanso = 0.05; await m.pasar(0.4, nada); donde = 'oleada ' + (o + 1); await mira(); j.p.obras.forEach((q: any) => (q.vida = 0)); await m.pasar(0.2, nada); await mira(); }
+	}
 	j.pausar(); await m.pasar(0.2); await mira(); j.seguir(); if (modo !== 'zombis') { j.p.queda = 0.05; await m.pasar(0.6); await mira(); } j.salir(); await m.pasar(0.2);
 }
 console.log([...queda].map(([t, d]) => `${d}: ${t}`).join('\n'));

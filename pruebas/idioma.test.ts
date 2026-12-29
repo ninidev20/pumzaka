@@ -4,7 +4,9 @@ import { traductor } from '../src/idiomas/idioma';
 import { ARMAS } from '../src/nucleo/datos';
 import { retosDe } from '../src/nucleo/progreso';
 import { MODOS } from '../src/nucleo/reglas';
-import { VENTAS } from '../src/nucleo/zombis';
+import { CARTAS } from '../src/nucleo/cartas';
+import { OBRAS } from '../src/nucleo/obras';
+import { TALLER, TEMAS, VENTAS } from '../src/nucleo/zombis';
 import { FRASES, MOTIVOS } from '../src/red/cable';
 
 const decir = traductor(en);
@@ -18,7 +20,7 @@ test('números, nombres y frases metidas dentro de otras', () => {
 	for (const [a, b] of l) expect(decir(a)).toBe(b);
 });
 test('todo lo que sale de las reglas tiene su traducción', () => {
-	const iguales = new Set(['SWAT', 'Sniper', 'Rifle', 'Sancocho', 'bot']), l = [...Object.values(MODOS).flatMap((m) => [m.nombre, m.lema]), ...Object.values(ARMAS).map((a) => a.nombre), ...Object.values(VENTAS).flatMap((v) => [v.nombre, v.que]), ...FRASES, ...MOTIVOS, ...Array.from({ length: 200 }, (_, d) => retosDe(d)).flat().map((r) => r.texto)].filter((s) => s && !iguales.has(s));
+	const iguales = new Set(['SWAT', 'Sniper', 'Rifle', 'Sancocho', 'bot']), l = [...CARTAS.flatMap((c) => [c.nombre, c.que]), ...Object.values(OBRAS).flatMap((o) => [o.nombre, o.que]), ...Object.values(TEMAS).flatMap((t) => [t.nombre, t.que]).filter((t) => t !== 'Don Lunes'), ...TALLER.map((t) => t.que).filter(Boolean), ...Object.values(MODOS).flatMap((m) => [m.nombre, m.lema]), ...Object.values(ARMAS).map((a) => a.nombre), ...Object.values(VENTAS).flatMap((v) => [v.nombre, v.que]), ...FRASES, ...MOTIVOS, ...Array.from({ length: 200 }, (_, d) => retosDe(d)).flat().map((r) => r.texto)].filter((s) => s && !iguales.has(s));
 	expect([...new Set(l.filter((s) => decir(s) === s))]).toEqual([]);
 });
 test('cada entrada lleva los mismos números y nombres en los dos idiomas', () => { for (const [k, v] of Object.entries(en)) for (const c of '#*') expect([k, v.split(c).length]).toEqual([k, k.split(c).length]); });

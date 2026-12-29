@@ -178,6 +178,39 @@ export function puesto(): Forma {
 	for (const [x, c] of [[-0.34, 0xff5c8c], [-0.2, 0x7cc043], [-0.06, 0xffa53c]] as const) f.en(x, 0.93, 0.1, 0, 0, 0, () => f.torno([[0.045, 0], [0.048, 0.17], [0.02, 0.22], [0.018, 0.27], [0, 0.27]], c, 10));
 	return f;
 }
+/** Barricada de obra: tres tablas rayadas sobre patas en A y un par de sacos. */
+export function barricada(): Forma {
+	const f = new Forma(), N = 0xf08a24, M = 0x9a6a3c;
+	for (const s of [-1, 1]) { f.en(s * 0.98, 0.55, 0.14, -0.24, 0, 0, () => f.caja(0, 0, 0, 0.09, 1.2, 0.07, M, 0.012)); f.en(s * 0.98, 0.55, -0.14, 0.24, 0, 0, () => f.caja(0, 0, 0, 0.09, 1.2, 0.07, M, 0.012)); }
+	for (const [y, g] of [[0.32, 0.03], [0.66, -0.025], [1, 0.015]]) f.en(0, y, -0.02, 0, 0, g, () => { f.caja(0, 0, 0, 2.5, 0.25, 0.07, CREMA, 0.015); for (let k = -3; k <= 3; k += 2) f.en(k * 0.36, 0, 0, 0, 0, 0.5, () => f.caja(0, 0, 0, 0.2, 0.27, 0.085, N, 0.008)); });
+	for (const [x, z, y] of [[-0.42, 0.3, 0.1], [0.3, 0.32, 0.1], [-0.06, 0.3, 0.29]]) f.caja(x, y, z, 0.6, 0.2, 0.32, 0xcdb58a, 0.09);
+	for (const s of [-1, 1]) f.luce(0.9, () => f.bola(s * 1.05, 1.2, 0, 0.06, 0xffb52e, 1, 1, 8));
+	return f;
+}
+/** La torreta va en dos partes: el trípode se queda quieto y la cabeza voltea. */
+export function tripode(): Forma {
+	const f = new Forma();
+	for (let k = 0; k < 3; k++) f.en(0, 0, 0, 0, (k / 3) * Math.PI * 2, 0, () => { f.en(0, 0.38, -0.2, -0.5, 0, 0, () => f.caja(0, 0, 0, 0.07, 0.84, 0.07, OSC, 0.012)); f.caja(0, 0.03, -0.41, 0.14, 0.06, 0.14, 0xf08a24, 0.02); });
+	f.torno([[0.1, 0.6], [0.12, 0.64], [0.12, 0.8], [0.09, 0.84]], METAL, 12, true);
+	return f;
+}
+export function torreta(): Forma {
+	const f = new Forma(), N = 0xf08a24;
+	f.caja(0, 0.12, 0.06, 0.34, 0.3, 0.46, N, 0.05); f.caja(0, 0.12, -0.17, 0.28, 0.22, 0.06, OSC, 0.02); f.caja(0, 0.3, 0.1, 0.2, 0.09, 0.26, OSC, 0.02);
+	for (const s of [-1, 1]) { f.tubo(s * 0.075, 0.1, -0.62, -0.15, 0.034, METAL, 10); f.tubo(s * 0.075, 0.1, -0.66, -0.58, 0.045, OSC, 10); f.caja(s * 0.2, 0.1, 0.08, 0.08, 0.2, 0.26, 0x4f7a3a, 0.02); }
+	f.luce(1, () => { f.bola(0, 0.17, -0.2, 0.035, 0xff4a2a, 1, 0.6, 8); f.bola(0, 0.37, 0.1, 0.03, 0x7dff6a, 1, 1, 8); });
+	return f;
+}
+/** Trampa: una placa de metal con corriente. */
+export function trampa(): Forma {
+	const f = new Forma();
+	f.caja(0, 0.03, 0, 2, 0.06, 2, 0x4a4d58, 0.02); f.caja(0, 0.055, 0, 1.76, 0.03, 1.76, OSC, 0.01);
+	for (let k = -2; k <= 2; k++) f.luce(0.9, () => f.caja(k * 0.34, 0.085, 0, 0.07, 0.03, 1.6, 0x5fd8ff, 0.01));
+	for (const x of [-1, 1]) for (const z of [-1, 1]) f.caja(x * 0.92, 0.1, z * 0.92, 0.16, 0.14, 0.16, 0xffcf3a, 0.03);
+	return f;
+}
+/** Un hilo de luz que sube desde cada puesto: se ve por encima de las paredes. */
+export function hilo(): Forma { const f = new Forma(); f.luce(1, () => { f.tabla(0, 9, 0, 0.13, 13, 0.13, P(1)); f.tabla(0, 5.5, 0, 0.3, 6, 0.3, P(1)); }); return f; }
 /** Olla de sancocho y engranaje del taller, para flotar sobre su puesto. */
 export function olla(): Forma { const f = new Forma(); f.torno([[0, 0], [0.16, 0.005], [0.2, 0.05], [0.2, 0.2], [0.215, 0.21], [0.18, 0.215], [0, 0.2]], [METAL, METAL, METAL, METAL, METAL, 0xe8b04a, 0xe8b04a], 18); for (const s of [-1, 1]) f.caja(s * 0.23, 0.15, 0, 0.06, 0.03, 0.1, OSC, 0.01); f.bola(0.06, 0.215, 0.03, 0.045, 0xfff0b0, 0.6, 1, 8); f.bola(-0.07, 0.215, -0.04, 0.04, 0x6aa84a, 0.6, 1, 8); f.bola(-0.02, 0.215, 0.08, 0.035, 0xd8783a, 0.6, 1, 8); return f; }
 export function engranaje(): Forma { const f = new Forma(); f.tubo(0, 0.16, -0.04, 0.04, 0.13, 0xf2c94c, 18); f.tubo(0, 0.16, -0.05, 0.05, 0.055, OSC, 12); for (let k = 0; k < 8; k++) f.en(0, 0.16, 0, 0, 0, (k / 8) * Math.PI * 2, () => f.caja(0, 0.15, 0, 0.06, 0.06, 0.08, 0xf2c94c, 0.012)); return f; }

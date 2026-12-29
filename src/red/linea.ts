@@ -179,6 +179,7 @@ export class Linea {
 			if (hay) { hay.forEach((h, i) => { if (u.botin[i]) u.botin[i].hay = h; }); u.botin.length = u.fijos; u.botin.push(...sueltos); }
 		}
 		if (p.horda) p.horda.oleada = f.puntos[0];
+		if (p.horda && f.campo) { p.horda.descanso = f.campo.descanso; p.obras = f.campo.obras; }
 		for (const a of f.ajenos) { const j = p.jugadores.find((q) => q.id === a.id); if (j) { j.bajas = a.bajas; j.muertes = a.muertes; } }
 		for (const q of f.eventos) this.repartir(q);
 		if (!yo || !f.propio) return;

@@ -21,7 +21,7 @@ export class Cuaderno {
 			case 'baja': {
 				if (e.de !== this.id || e.a === this.id) break;
 				r.bajas++; if (e.cabeza) r.cabezas++; if (e.lejos >= 28) r.lejos++;
-				if (e.arma !== 'agua' && e.arma !== 'aguacero' && e.arma !== 'zarpa') r.con[e.arma] = (r.con[e.arma] ?? 0) + 1;
+				if (e.arma !== 'agua' && e.arma !== 'aguacero' && e.arma !== 'zarpa' && e.arma !== 'torreta' && e.arma !== 'trampa' && e.arma !== 'soplado') r.con[e.arma] = (r.con[e.arma] ?? 0) + 1;
 				if (p.jugadores.find((j) => j.id === e.a)?.zombi === 4) r.jefes++;
 				break;
 			}
