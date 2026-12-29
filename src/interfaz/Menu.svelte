@@ -8,6 +8,8 @@
 	import { MODOS } from '../nucleo/reglas';
 	import { GENTE } from '../nucleo/galas';
 	import { abierta } from '../nucleo/progreso';
+	import { tuya } from '../nucleo/tienda';
+	import Pase from './Pase.svelte';
 	import Armario from './Armario.svelte';
 	import Cuenta from './Cuenta.svelte';
 	import Tienda from './Tienda.svelte';
@@ -23,14 +25,14 @@
 	let gente = $state(''); onMount(async () => { gente = await cuantaGente(document.documentElement.lang); });
 	const a = $derived(j.ajustes);
 	const r = $derived(j.perfil.ligas?.[j.aparato === 'tactil' ? 'dedos' : 'mouse'].rango);
-	const n = $derived(j.perfil.nivel), mios = $derived(GENTE.filter((a) => abierta(n.nivel, 'gente', a)));
+	const n = $derived(j.perfil.nivel), mios = $derived(GENTE.filter((a) => abierta(n.nivel, 'gente', a) || tuya('gente', a, j.perfil.compradas)));
 	const cambia = (d: number) => { j.ajustes.aspecto = mios[(mios.indexOf(j.ajustes.aspecto) + d + mios.length) % mios.length]; j.aplicar(); };
 	const niveles = [['suave', 'Suave'], ['normal', 'Normal'], ['bravo', 'Bravo']] as const;
 </script>
 
-{#if j.verTienda}<Tienda {j} />{:else if j.armario}<Armario {j} />{:else}
+{#if j.verPase && j.perfil.pase}<Pase {j} />{:else if j.verTienda}<Tienda {j} />{:else if j.armario}<Armario {j} />{:else}
 <main class={{ nini: j.perfil.hayNini }}>
-	<div class="titulo"><Logo />{#if j.invitado}<p>Te invitaron a una partida</p>{:else if gente}<p class="hay" translate="no">{gente}</p>{/if}<div class="par"><button class="cual tuyo" aria-label="Tu nivel: {n.nivel}" onclick={() => (perfil = 'nivel')}><b>Nivel {n.nivel}</b><i><u style:width="{(n.lleva / n.pide) * 100}%"></u></i></button>{#if j.perfil.hayNini && !j.invitado}{#if j.perfil.nini}<a id="cuenta" class="cual tuyo" href={ENTRAR} aria-label="Mi cuenta: {j.perfil.nini.nombre}"><b class="mio" translate="no">{j.perfil.nini.nombre}</b></a>{:else}<a id="cuenta" class={['cual tuyo', { entra: j.perfil.nini === null || !j.perfil.conocida }]} href={ENTRAR}><b>{j.perfil.nini === undefined && j.perfil.conocida ? 'Mi cuenta' : 'Iniciar sesión'}</b></a>{/if}{/if}{#if j.hayServidor && j.perfil.hayCuentas && !j.invitado}<button id="ligas" class="cual tuyo" onclick={() => (ligas = true)}>{#if r && !r.falta}<Placa {r} lado={22} /><b>{nombreRango(r)}</b>{:else}<b>Ligas</b>{/if}</button>{/if}{#if (j.perfil.hayTienda || j.escaparate) && !j.invitado}<button id="tienda" class="cual tuyo" onclick={() => j.abrirTienda()}><b>Tienda</b></button>{/if}</div></div>
+	<div class="titulo"><Logo />{#if j.invitado}<p>Te invitaron a una partida</p>{:else if gente}<p class="hay" translate="no">{gente}</p>{/if}<div class="par"><button class="cual tuyo" aria-label="Tu nivel: {n.nivel}" onclick={() => (perfil = 'nivel')}><b>Nivel {n.nivel}</b><i><u style:width="{(n.lleva / n.pide) * 100}%"></u></i></button>{#if j.perfil.hayNini && !j.invitado}{#if j.perfil.nini}<a id="cuenta" class="cual tuyo" href={ENTRAR} aria-label="Mi cuenta: {j.perfil.nini.nombre}"><b class="mio" translate="no">{j.perfil.nini.nombre}</b></a>{:else}<a id="cuenta" class={['cual tuyo', { entra: j.perfil.nini === null || !j.perfil.conocida }]} href={ENTRAR}><b>{j.perfil.nini === undefined && j.perfil.conocida ? 'Mi cuenta' : 'Iniciar sesión'}</b></a>{/if}{/if}{#if j.hayServidor && j.perfil.hayCuentas && !j.invitado}<button id="ligas" class="cual tuyo" onclick={() => (ligas = true)}>{#if r && !r.falta}<Placa {r} lado={22} /><b>{nombreRango(r)}</b>{:else}<b>Ligas</b>{/if}</button>{/if}{#if (j.perfil.hayTienda || j.escaparate) && !j.invitado}<button id="tienda" class="cual tuyo" onclick={() => j.abrirTienda()}><b>Tienda</b></button>{/if}{#if j.perfil.pase && !j.invitado}<button id="pase" class="cual tuyo" onclick={() => (j.verPase = true)}><b>Pase</b>{#if j.perfil.pase.listos.length}<em aria-label="{j.perfil.pase.listos.length} premios por recoger">{j.perfil.pase.listos.length}</em>{/if}</button>{/if}</div></div>
 	{#if j.perfil.hayNini}<a id="mas" href={RECREO} aria-label="Más juegos en NiniDev20"><Nini /><b>Más juegos</b></a>{/if}
 	<div class="quien">
 		<button aria-label="Personaje anterior" onclick={() => cambia(-1)}>‹</button>
@@ -91,6 +93,7 @@
 	.que button:hover { filter: brightness(1.07); }
 	.par { display: flex; flex-wrap: wrap; gap: 0 8px; } @media (max-width: 400px) { .par i { display: none; } }
 	.tuyo { display: flex; align-items: center; gap: 10px; margin-top: 8px; transform: rotate(-1deg); } .tuyo i { width: 74px; height: 10px; border-radius: 5px; background: #57496b; overflow: hidden; } .tuyo u { display: block; height: 100%; background: var(--turquesa); }
+	.tuyo em { font-style: normal; font-size: 15px; line-height: 1; background: var(--turquesa); color: var(--tinta); border-radius: 6px; padding: 4px 7px; }
 	a.tuyo { text-decoration: none; } .entra { background: var(--turquesa); } .entra b { color: var(--tinta); } .entra:hover { background: #4fd4d4; } .mio { max-width: min(38vw, 190px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	/* La salida a la plataforma va arriba a la derecha, y en el teléfono el letrero le cede el sitio. */
 	#mas { position: absolute; top: calc(var(--arriba) + 14px); right: var(--orillad); display: flex; align-items: center; gap: 9px; min-height: 48px; padding: 5px 14px 5px 6px; border: 3px solid var(--tinta); border-radius: 27px; background: #0b0716; color: var(--crema); font-size: 17px; line-height: 1; text-decoration: none; white-space: nowrap; }

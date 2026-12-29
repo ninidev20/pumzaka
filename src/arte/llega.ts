@@ -12,7 +12,7 @@ export interface Dibujado { w: number; h: number; /** Colores en RGBA, como núm
 export interface Paquete {
 	pintas?: Record<number, Omit<Pinta, 'pinta'> & { i: Dibujado }>;
 	telas?: Dibujado[];
-	/** Los ocho espráis en una hoja de 4 × 2. */
+	/** Los espráis en una hoja de 4 × 4. */
 	esprais?: Dibujado;
 	gente?: { nombre: string; oficio: string; dice: string }[];
 	bailes?: Record<number, Grabado>;

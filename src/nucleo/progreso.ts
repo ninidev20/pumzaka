@@ -1,8 +1,8 @@
 // Niveles, premios y retos. Lo usan igual el navegador (para quien juega sin cuenta) y el servidor (para quien
 // tiene), así nadie ve un número y recibe otro. Nada de aquí toca la partida: solo la mira.
 import type { TipoArma } from './datos';
-import { pagada } from './tienda';
-import { BAILES, BOCINAS, DE_PAGA, EFECTOS, ESPRAIS, G, GENTE, PINTAS, TIPOS, type Gala } from './galas';
+import { tuya } from './tienda';
+import { DE_PAGA, G, GENTE, TIPOS, type Gala } from './galas';
 import { tabla, type Partida } from './partida';
 import type { Modo } from './reglas';
 
@@ -79,12 +79,14 @@ export const PREMIOS: Cosa[] = [
 /** En qué nivel se abre algo: 1 si viene de salida, 0 si no se gana jugando. */
 export function nivelPara(tipo: Tipo, n: number): number { if (DE_SALIDA.some((q) => q.tipo === tipo && q.n === n)) return 1; const i = PREMIOS.findIndex((q) => q.tipo === tipo && q.n === n); return i < 0 ? 0 : i + 2; }
 export const abierta = (nivel: number, tipo: Tipo, n: number) => { const q = nivelPara(tipo, n); return q > 0 && nivel >= q; };
-/** Cambia por lo de salida todo lo que ese nivel todavía no abre. */
+/** Cambia por lo de salida todo lo que ese nivel no abre y tampoco es de la cuenta. */
 export function vestible(nivel: number, aspecto: number, g: Gala, mias: readonly string[] = []): { aspecto: number; gala: Gala } {
-	return { aspecto: abierta(nivel, 'gente', aspecto) ? aspecto : aspecto % 4, gala: g.map((v, i) => { const t = tipoDe(i); return ((t === 'pinta' || t === 'carro') && v >= DE_PAGA ? pagada(v, mias) : abierta(nivel, t, v)) ? v : 0; }) };
+	const va = (t: Tipo, n: number) => abierta(nivel, t, n) || tuya(t, n, mias);
+	return { aspecto: va('gente', aspecto) ? aspecto : aspecto % 4, gala: g.map((v, i) => (va(tipoDe(i), v) ? v : 0)) };
 }
+const hasta = (tipo: Tipo, n: number) => Array.from({ length: n }, (_, i) => c(tipo, i));
 /** Todo lo que se gana jugando, para revisar que nada quede sin manera de ganarse. */
-export const TODO: Cosa[] = [...GENTE.map((n) => c('gente', n)), ...PINTAS.slice(0, DE_PAGA).map((_, n) => c('pinta', n)), ...BAILES.map((_, n) => c('baile', n)), ...EFECTOS.map((_, n) => c('efecto', n)), ...ESPRAIS.map((_, n) => c('espray', n)), ...PINTAS.slice(0, DE_PAGA).map((_, n) => c('carro', n)), ...BOCINAS.map((_, n) => c('bocina', n))];
+export const TODO: Cosa[] = [...GENTE.filter((n) => n < 16).map((n) => c('gente', n)), ...hasta('pinta', DE_PAGA), ...hasta('baile', 5), ...hasta('efecto', 5), ...hasta('espray', 8), ...hasta('carro', DE_PAGA), ...hasta('bocina', 5)];
 
 export interface Reto { texto: string; meta: number; xp: number; cuenta: (r: Resumen) => number }
 const RETOS: Reto[] = [

@@ -402,8 +402,8 @@ export class Escenario {
 		if (!this.muestra?.espray && this.muestra?.espray !== 0) this.pegados.delete(-1);
 		for (const [id, q] of this.pegados) {
 			// Sale con un golpe de tamaño. Recibe algo de sombra para que no parezca encendido.
-			const k = id < 0 ? 1 : Math.min(1, (q.t += 0.016) * 6), l = id < 0 ? 1 : 0.62 + 0.3 * (p.mundo.rayo(q.x + q.nx * 0.1, q.y + q.ny * 0.1, q.z + q.nz * 0.1, ...(this.pintor.sol as [number, number, number]), 40) ? 0 : 1), u = (q.n % 4) / 4, w = q.n >> 2 ? 0.5 : 0;
-			plano(this.esprais, q.x + q.nx * 0.015, q.y + q.ny * 0.015, q.z + q.nz * 0.015, q.nx, q.ny, q.nz, ESPRAY.medio * (1.25 - k * 0.25), q.gira, 0, l, l, l, k, [u, w, u + 0.25, w + 0.5]);
+			const k = id < 0 ? 1 : Math.min(1, (q.t += 0.016) * 6), l = id < 0 ? 1 : 0.62 + 0.3 * (p.mundo.rayo(q.x + q.nx * 0.1, q.y + q.ny * 0.1, q.z + q.nz * 0.1, ...(this.pintor.sol as [number, number, number]), 40) ? 0 : 1), u = (q.n % 4) / 4, w = (q.n >> 2) / 4;
+			plano(this.esprais, q.x + q.nx * 0.015, q.y + q.ny * 0.015, q.z + q.nz * 0.015, q.nx, q.ny, q.nz, ESPRAY.medio * (1.25 - k * 0.25), q.gira, 0, l, l, l, k, [u, w, u + 0.25, w + 0.25]);
 		}
 
 		const manos: Figura[] = [], m = this.manos;

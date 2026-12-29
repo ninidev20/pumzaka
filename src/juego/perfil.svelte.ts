@@ -3,6 +3,7 @@
 import { alDia, diaDe, nivelDe, progresoDe, sumar, type Ganancia, type Progreso, type Resumen } from '../nucleo/progreso';
 import { Fallo, Oficina, type Amigos, type Entrada, type Ficha, type Ligas } from '../red/cuenta';
 import { ponerArte } from '../arte/llega';
+import { hayPase } from '../nucleo/pase';
 import { hayNini, nini, Reparo, type Monedero } from '../red/nini';
 import type { Ajustes } from './ajustes';
 import { anotar, libretaDe, libretaNueva, nubeDe, total, unir, type Libreta, type Nube, type Puesto } from './libreta';
@@ -41,6 +42,7 @@ export class Perfil {
 	readonly compradas = $derived(this.monedero ? (this.monedero.cuenta?.cosas ?? []).map((c) => c.id) : this.sabidas);
 	/** La tienda sale si se vende algo o si ya tienes algo ahí. */
 	readonly hayTienda = $derived(!!this.monedero && (this.monedero.abierta || !!this.monedero.cuenta?.pagos.length || !!this.monedero.cuenta?.cosas.length));
+	readonly pase = $derived(hayPase(this.monedero?.pase) ? this.monedero!.pase! : null);
 	/** Lo que dejó la última partida. */
 	ganancia = $state.raw<Ganancia | null>(null);
 	/** Con sesión guardada pero sin respuesta todavía. */
@@ -214,6 +216,7 @@ export class Perfil {
 	/** La página donde se pagan las monedas. */
 	async pagarMonedas(paquete: string) { return (await this.conNini(() => nini.pagar(paquete)))?.url ?? ''; }
 	async canjear(cosa: string, precio: number) { const m = await this.conNini(() => nini.canjear(cosa, precio)); if (m) await this.ponMonedero(m); return !!m; }
+	async recoger() { const m = await this.conNini(() => nini.recoger()); if (m) await this.ponMonedero(m); return !!m; }
 	async devolver(cosa: string) { const m = await this.conNini(() => nini.devolver(cosa)); if (m) await this.ponMonedero(m); return !!m; }
 	/** Vuelve de pagar: el aviso de quien cobra puede tardar unos segundos. Dice cuántas monedas llegaron. */
 	async esperarMonedas(habia: number, veces = 14): Promise<number> {

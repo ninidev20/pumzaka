@@ -26,6 +26,7 @@ import { FRASES, type Cambio } from '../red/cable';
 import { cuentas, enchufar, servidor } from '../red/enchufe';
 import { Linea } from '../red/linea';
 import { dondePintar, ESPRAY, G, GENTE, TIPOS, type Gala } from '../nucleo/galas';
+import { enMuestra } from '../nucleo/pase';
 import { Cuaderno, vestible } from '../nucleo/progreso';
 import { Manada } from '../nucleo/manada';
 import { cambio } from '../nucleo/ultimo';
@@ -143,6 +144,7 @@ export class Juego {
 
 	constructor(private lienzo: HTMLCanvasElement) {
 		this.perfil = new Perfil(cuentas(), () => this.ajustes, (a) => { Object.assign(this.ajustes, a); this.abotonar(); this.aplicar(false); });
+		if (this.escaparate) this.perfil.monedero = enMuestra();
 		this.abotonar();
 		void this.perfil.buscarNini();
 		// Volver con «atrás» desde la página de la cuenta trae esta misma página dormida.
@@ -344,6 +346,7 @@ export class Juego {
 	armario = $state<'' | 'personaje' | 'armas' | 'baile' | 'efecto' | 'espray' | 'carro'>('');
 	verMueble = $state<ClaseCarro>('pickup');
 	verTienda = $state(false);
+	verPase = $state(false);
 	/** La página se armó para enseñar la vitrina, sin servidor y sin vender. */
 	readonly escaparate = (import.meta as { env?: Record<string, string> }).env?.VITE_ESCAPARATE === '1';
 	/** Por dónde abre la tienda y qué decir al abrir. */
@@ -356,12 +359,15 @@ export class Juego {
 		const u = new URL(location.href), pago = u.searchParams.has('monedas'), tienda = u.searchParams.has('tienda');
 		const trae = this.perfil.traerNini(() => { this.esc?.repintar(); this.arte++; });
 		if (!pago && !tienda) return;
-		u.searchParams.delete('monedas'); u.searchParams.delete('tienda'); u.searchParams.delete('customer_session_token'); u.searchParams.delete('checkout_id'); history.replaceState(null, '', u.pathname + u.search + u.hash);
-		this.nota = pago ? 'Revisando tu pago' : 'Abriendo la tienda';
+		// La cuenta siempre devuelve a la tienda; si se salió desde el pase, se vuelve ahí.
+		let pase = false; try { pase = !pago && sessionStorage.getItem('pumzaka.pase') === 'si'; sessionStorage.removeItem('pumzaka.pase'); } catch { /* sin memoria: a la tienda */ }
+		u.searchParams.delete('monedas'); u.searchParams.delete('tienda'); history.replaceState(null, '', u.pathname + u.search + u.hash);
+		this.nota = pago ? 'Revisando tu pago' : pase ? 'Abriendo el pase' : 'Abriendo la tienda';
 		let habia = 0; try { habia = Number(sessionStorage.getItem('pumzaka.pagos') ?? 0) || 0; sessionStorage.removeItem('pumzaka.pagos'); } catch { /* sin memoria: se cuenta desde cero */ }
 		await trae;
 		const n = pago ? await this.perfil.esperarMonedas(habia) : 0, m = this.perfil.monedero;
 		this.nota = '';
+		if (pase && this.perfil.pase && this.pantalla === 'menu') { this.verPase = true; return; }
 		if (!this.perfil.hayTienda || this.pantalla !== 'menu') return;
 		this.alAbrir = { paso: 'ver', dice: !pago ? '' : n ? `Llegaron ${n} ${m!.moneda[1]}` : 'Tu pago todavía no llega. Puede tardar unos minutos: si ya pagaste, no pagues otra vez.' };
 		this.abrirTienda();

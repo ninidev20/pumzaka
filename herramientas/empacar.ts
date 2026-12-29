@@ -1,12 +1,12 @@
 // Empaca el arte que no va en este repositorio, para guardarlo en la cuenta NiniDev20.
 // bun herramientas/empacar.ts <carpeta con el arte> <salida>
 // La carpeta es otra copia de Pumzaka con su `src/arte/pintas.ts` definitivo. Deja en la salida un archivo por fila de la
-// tabla `arte`: `libre`, que ve todo el mundo, y uno por cada pintura que se vende, que solo se le entrega a su dueño.
+// tabla `arte`: `libre`, que ve todo el mundo, y uno por cada pintura de la tienda o del pase, que solo se le entrega a su dueño.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { deflateRawSync } from 'node:zlib';
 import type { Dibujado, Paquete } from '../src/arte/llega';
-import { DE_PAGA } from '../src/nucleo/galas';
+import { BAILES, DE_PAGA, PINTAS } from '../src/nucleo/galas';
 import { VITRINA } from '../src/nucleo/tienda';
 import type { Lienzo } from '../src/motor/pixeles';
 
@@ -40,10 +40,10 @@ if (import.meta.main) {
 			telas: TELAS.map((t) => pon(t())),
 			esprais: pon(lamina()),
 			gente: PERSONAJES.map((p) => ({ ...p })),
-			bailes: animar.grabar ? Object.fromEntries([2, 3, 4].map((n) => [n, animar.grabar!(n)])) : undefined,
+			bailes: animar.grabar ? Object.fromEntries(BAILES.flatMap((_, n) => (n < 2 ? [] : [[n, animar.grabar!(n)]]))) : undefined,
 			en: Object.fromEntries(Object.entries(suyo).filter(([k]) => !Object.hasOwn(mio, k)))
 		})),
-		...Object.fromEntries(VITRINA.map((v) => [v.id, empacar((pon) => ({ pintas: { [v.pinta]: pinta(v.pinta, PINTADO[v.pinta].pinta(), pon) } }))]))
+		...Object.fromEntries([...VITRINA, ...PINTAS.flatMap((_, n) => (n < DE_PAGA + VITRINA.length ? [] : [{ id: `pinta-${n}`, pinta: n }]))].map((v) => [v.id, empacar((pon) => ({ pintas: { [v.pinta]: pinta(v.pinta, PINTADO[v.pinta].pinta(), pon) } }))]))
 	};
 	mkdirSync(a, { recursive: true });
 	for (const [id, t] of Object.entries(filas)) { writeFileSync(`${a}/${id}.txt`, t); console.log(id.padEnd(10), (t.length / 1024).toFixed(1) + ' KB'); }

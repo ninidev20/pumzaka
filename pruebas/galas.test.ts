@@ -17,7 +17,7 @@ describe('lo que se lleva puesto', () => {
 	test('lo que venga de afuera se convierte en algo que existe', () => {
 		expect(gala(undefined)).toEqual(SENCILLA);
 		expect(gala('hola')).toEqual(SENCILLA);
-		expect(gala([1, -1, 99, 1.5, '3', null, 2, 4, 7, 8, 8, 8])).toEqual([1, 0, 0, 0, 0, 0, 2, 4, 7, 8, 0]);
+		expect(gala([1, -1, 99, 1.5, '3', null, 2, 4, 7, 8, 9, 9])).toEqual([1, 0, 0, 0, 0, 0, 2, 4, 7, 8, 0]);
 		expect(SENCILLA.length).toBe(TIPOS.length + 5);
 		expect(TIPOS).toEqual(Object.keys(ARMAS) as typeof TIPOS);
 	});
@@ -26,10 +26,10 @@ describe('lo que se lleva puesto', () => {
 		for (let i = 0; i < 64; i++) { const g = galaDeBot(i); expect(gala(g)).toEqual(g); expect(galaDeBot(i)).toEqual(g); for (const t of TIPOS) usadas.add(pintaDe(g, t)); }
 		expect(usadas.size).toBe(DE_PAGA); expect(Math.max(...usadas)).toBeLessThan(DE_PAGA);
 	});
-	test('cada personaje tiene tres mudas con su misma cabeza', () => {
-		expect(PERSONAJES.length * 3).toBe(GENTE.length);
+	test('cada personaje tiene cinco mudas con su misma cabeza', () => {
+		expect(PERSONAJES.length * 5).toBe(GENTE.length);
 		PERSONAJES.forEach((_, i) => { for (const a of mudas(i)) { expect(esGente(a)).toBe(true); expect(ASPECTOS[a].cabeza).toBe(i); expect(TELAS[ASPECTOS[a].tela ?? 0]).toBeDefined(); } });
-		for (const a of [8, 9, 10, 11, 16, -1, 1.5, '0', null]) expect(esGente(a)).toBe(false);
+		for (const a of [8, 9, 10, 11, 24, -1, 1.5, '0', null]) expect(esGente(a)).toBe(false);
 	});
 	test('cada nombre tiene su dibujo, en potencias de dos y con pocos colores', () => {
 		expect(PINTADO.length).toBe(PINTAS.length);
@@ -39,7 +39,7 @@ describe('lo que se lleva puesto', () => {
 		const vistos = new Set<string>();
 		ESPRAIS.forEach((_, i) => { const e = espray(i); expect([e.w, e.h]).toEqual([32, 32]); vistos.add(String(e.d)); });
 		expect(vistos.size).toBe(ESPRAIS.length);
-		const l = lamina(); expect([l.w, l.h]).toEqual([128, 64]);
+		const l = lamina(); expect([l.w, l.h]).toEqual([128, 128]);
 		expect(BAILES.length).toBeGreaterThan(1); expect(EFECTOS.length).toBeGreaterThan(1);
 	});
 	test('la ropa no cambia ni un tiro: la misma partida sale igual vestida que sencilla', () => {

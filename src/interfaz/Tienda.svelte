@@ -17,7 +17,9 @@
 	const vende = $derived(!!m && (m.abierta || !!yo?.saldo));
 	const vale = $derived(precioDe(cual.id)), mia = $derived(mias.includes(cual.id)), falta = $derived(Math.max(0, vale - (yo?.saldo ?? 0)));
 	const carro = $derived(j.armario === 'carro'), monedas = $derived(m?.moneda[1] ?? '');
-	const nombreDe = (id: string) => { const a = articulo(id); return a ? nombreArticulo(a) : id; };
+	const nombreDe = (id: string) => { const a = articulo(id); return a ? nombreArticulo(a) : id === m?.pase?.id ? `Pase ${m.pase.nombre}` : id; };
+	/** Los premios del pase no son compras. */
+	const compras = $derived((yo?.cosas ?? []).filter((c) => c.precio));
 	const fecha = (n: number) => new Date(n).toLocaleDateString(document.documentElement.lang === 'en' ? 'en' : 'es-PA', { day: 'numeric', month: 'short', year: 'numeric' });
 	const prueba = (a: Articulo) => { cual = a; j.probar({ gala: SENCILLA.map((_, i) => (i < TIPOS.length || i === G.carro ? a.pinta : 0)) }); };
 	const mira = (q: 'armas' | 'carro') => { j.armario = q; prueba(cual); };
@@ -31,7 +33,7 @@
 		location.assign(url);
 	};
 	const compra = async () => { if (await p.canjear(cual.id, vale)) { va('ver'); prueba(cual); listo = 'Ya es tuya. Gracias por apoyar a Pumzaka'; } };
-	const devolver = async (id: string) => { const n = precioDe(id); if (await p.devolver(id)) { listo = `Te devolvimos ${n} ${monedas}`; j.aplicar(); prueba(cual); } devuelve = ''; };
+	const devolver = async (id: string) => { const n = compras.find((c) => c.id === id)?.precio ?? 0; if (await p.devolver(id)) { listo = `Te devolvimos ${n} ${monedas}`; j.aplicar(); prueba(cual); } devuelve = ''; };
 	untrack(() => { paso = j.alAbrir.paso; listo = j.alAbrir.dice; prueba(VITRINA[0]); });
 </script>
 
@@ -43,13 +45,13 @@
 	</div>{/if}</header>
 	<div class="dentro" {@attach (d) => { void paso; d.scrollTop = 0; }}>
 		{#if paso === 'compras' && yo}
-			{#if !yo.cosas.length && !yo.pagos.length}<p>Todavía no has comprado nada.</p>{/if}
-			<ul>{#each yo.cosas as c (c.id)}<li>
+			{#if !compras.length && !yo.pagos.length}<p>Todavía no has comprado nada.</p>{/if}
+			<ul>{#each compras as c (c.id)}<li>
 				<div><b>{nombreDe(c.id)}</b><span class="moneda">{c.precio}</span></div>
 				<small>{fecha(c.cuando)}</small>
 				{#if devuelve === c.id}<div class="dos"><button class="peligro" disabled={p.ocupado} onclick={() => devolver(c.id)}>Sí, devolver</button><button onclick={() => (devuelve = '')}>No</button></div>
 				{:else if c.devolverHasta}<button class="calla" onclick={() => (devuelve = c.id)}>Devolver, hasta el {fecha(c.devolverHasta)}</button>
-				{:else}<small>Ya pasaron los 7 días para devolverla</small>{/if}
+				{:else}<small>{articulo(c.id) || c.cuando + 7 * 864e5 < Date.now() ? 'Ya pasaron los 7 días para devolverla' : 'Ya recogiste premios: se queda contigo'}</small>{/if}
 			</li>{/each}
 			{#each yo.pagos as q (q.cuando)}<li>
 				<div><b>{q.monedas} {monedas}</b><span>{dolares(q.centavos)}</span></div>

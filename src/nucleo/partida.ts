@@ -171,10 +171,10 @@ export interface Partida {
 
 export function crearPartida(mundo: Mundo, reglas: Reglas, semilla: number): Partida {
 	const p: Partida = { t: 0, semilla, previa: false, azar: new Azar(semilla), mundo, reglas, jugadores: [], cohetes: [], caidos: [], eventos: [], queda: reglas.segundos, fin: false, sigue: 1, puntos: [0, 0], cosas: [], carros: [], zonas: [], horda: reglas.zombis ? hordaNueva() : null, obras: [], ultimo: null };
+	ponerCarros(p);
 	p.ultimo = ponerUltimo(p);
 	if (p.horda) llenarHorda(p);
 	ponerCosas(p);
-	ponerCarros(p);
 	ponerZonas(p);
 	return p;
 }
