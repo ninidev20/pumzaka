@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import type { Juego } from '../juego/juego.svelte';
 	import { cuantaGente } from '../juego/latido';
-	import { ENTRAR } from '../red/nini';
+	import { ENTRAR, RECREO } from '../red/nini';
 	import Ajustes from './Ajustes.svelte';
 	import { mapasDe, NOMBRE_MAPA } from '../nucleo/mapas';
 	import { MODOS } from '../nucleo/reglas';
@@ -16,6 +16,7 @@
 	import { nombreRango } from '../nucleo/ligas';
 	import Escoger from './Escoger.svelte';
 	import Logo from './Logo.svelte';
+	import Nini from './Nini.svelte';
 	import Dado from './Dado.svelte';
 	let { j }: { j: Juego } = $props();
 	let abierto = $state(false), escoge = $state(false), perfil = $state<'' | 'nivel' | 'cuenta'>(''), ligas = $state(false);
@@ -28,8 +29,9 @@
 </script>
 
 {#if j.verTienda}<Tienda {j} cuenta={() => (perfil = 'cuenta')} />{:else if j.armario}<Armario {j} />{:else}
-<main>
+<main class={{ nini: j.perfil.hayNini }}>
 	<div class="titulo"><Logo />{#if j.invitado}<p>Te invitaron a una partida</p>{:else if gente}<p class="hay" translate="no">{gente}</p>{/if}<div class="par"><button class="cual tuyo" aria-label="Tu nivel: {n.nivel}" onclick={() => (perfil = 'nivel')}><b>Nivel {n.nivel}</b><i><u style:width="{(n.lleva / n.pide) * 100}%"></u></i></button>{#if j.perfil.hayNini && !j.invitado}{#if j.perfil.nini}<a id="cuenta" class="cual tuyo" href={ENTRAR} aria-label="Mi cuenta: {j.perfil.nini.nombre}"><b class="mio" translate="no">{j.perfil.nini.nombre}</b></a>{:else}<a id="cuenta" class={['cual tuyo', { entra: j.perfil.nini === null || !j.perfil.conocida }]} href={ENTRAR}><b>{j.perfil.nini === undefined && j.perfil.conocida ? 'Mi cuenta' : 'Iniciar sesión'}</b></a>{/if}{/if}{#if j.hayServidor && j.perfil.hayCuentas && !j.invitado}<button id="ligas" class="cual tuyo" onclick={() => (ligas = true)}>{#if r && !r.falta}<Placa {r} lado={22} /><b>{nombreRango(r)}</b>{:else}<b>Ligas</b>{/if}</button>{/if}{#if (j.perfil.tienda || j.escaparate) && !j.invitado}<button id="tienda" class="cual tuyo" onclick={() => j.abrirTienda()}><b>Tienda</b></button>{/if}</div></div>
+	{#if j.perfil.hayNini}<a id="mas" href={RECREO} aria-label="Más juegos en NiniDev20"><Nini /><b>Más juegos</b></a>{/if}
 	<div class="quien">
 		<button aria-label="Personaje anterior" onclick={() => cambia(-1)}>‹</button>
 		<button class="baila" onclick={() => j.saludar()}>Bailar</button>
@@ -90,6 +92,10 @@
 	.par { display: flex; flex-wrap: wrap; gap: 0 8px; } @media (max-width: 400px) { .par i { display: none; } }
 	.tuyo { display: flex; align-items: center; gap: 10px; margin-top: 8px; transform: rotate(-1deg); } .tuyo i { width: 74px; height: 10px; border-radius: 5px; background: #57496b; overflow: hidden; } .tuyo u { display: block; height: 100%; background: var(--turquesa); }
 	a.tuyo { text-decoration: none; } .entra { background: var(--turquesa); } .entra b { color: var(--tinta); } .entra:hover { background: #4fd4d4; } .mio { max-width: min(38vw, 190px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	/* La salida a la plataforma va arriba a la derecha, y en el teléfono el letrero le cede el sitio. */
+	#mas { position: absolute; top: calc(var(--arriba) + 14px); right: var(--orillad); display: flex; align-items: center; gap: 9px; min-height: 48px; padding: 5px 14px 5px 6px; border: 3px solid var(--tinta); border-radius: 27px; background: #0b0716; color: var(--crema); font-size: 17px; line-height: 1; text-decoration: none; white-space: nowrap; }
+	#mas:hover { background: #2b1b52; }
+	@media (max-width: 759px) and (min-height: 431px) { .nini .titulo :global(h1) { font-size: clamp(36px, 12.4vw, 84px); } #mas { flex-direction: column; justify-content: center; gap: 3px; padding: 4px 7px 7px; border-radius: 14px; font-size: 14px; } }
 	.titulo p { margin: 16px 0 0 4px; font-size: 19px; font-weight: 700; width: fit-content; background: var(--tinta); padding: 3px 12px 4px; border-radius: 6px; transform: rotate(-3deg); }
 	.titulo .hay { margin-top: 10px; font-size: 15px; font-weight: 600; transform: none; }
 	.quien { grid-area: 3 / 1; display: flex; gap: 8px; align-items: center; justify-content: center; pointer-events: none; margin-bottom: 16px; }

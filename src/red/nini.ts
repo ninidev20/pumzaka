@@ -7,10 +7,12 @@ const JUEGO = 'pumzaka';
 export const hayNini = () => !!(import.meta as { env?: Record<string, string> }).env?.BASE_URL?.startsWith('/' + JUEGO) || document.querySelector('meta[name="pumzaka:nini"]')?.getAttribute('content') === 'si';
 /** A entrar en la cuenta, y de vuelta aquí. Con la sesión abierta, es la página de tu cuenta. */
 export const ENTRAR = `/cuenta?volver=${JUEGO}`;
+/** Los demás juegos de la plataforma. */
+export const RECREO = '/recreo/';
 
 async function pide<T>(que: string, d?: object): Promise<T> {
 	let r: Response;
-	try { r = await fetch('/cuenta/api/' + que, { ...(d ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ juego: JUEGO, ...d }) } : {}), signal: AbortSignal.timeout(12000) }); } catch { throw new Reparo(0, 'No hay conexión. Prueba en un momento.'); }
+	try { r = await fetch('/cuenta/api/' + que, { ...(d ? { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ juego: JUEGO, ...d }) } : {}), signal: AbortSignal.timeout(12000) }); } catch { throw new Reparo(0, 'No hay conexión. Prueba en un momento.'); }
 	const q = (await r.json().catch(() => null)) as (T & { error?: string }) | null;
 	if (!r.ok || !q) throw new Reparo(r.status, q?.error ?? 'Algo falló. Prueba en un momento.');
 	return q;
