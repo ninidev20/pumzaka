@@ -145,6 +145,9 @@ export class Juego {
 	constructor(private lienzo: HTMLCanvasElement) {
 		this.perfil = new Perfil(cuentas(), () => this.ajustes, (a) => { Object.assign(this.ajustes, a); this.abotonar(); this.aplicar(false); });
 		this.abotonar();
+		void this.perfil.buscarNini();
+		// Volver con «atrás» desde la página de la cuenta trae esta misma página dormida.
+		addEventListener('pageshow', (e) => { if ((e as PageTransitionEvent).persisted) void this.perfil.buscarNini(); });
 		this.controles = new Controles(lienzo, () => this.ajustes, {
 			suelta: () => { if (this.pantalla === 'jugando') this.pausar(); },
 			pausa: () => (this.pantalla === 'jugando' ? this.pausar() : this.pantalla === 'pausa' ? this.seguir() : undefined),
