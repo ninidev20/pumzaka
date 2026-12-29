@@ -5,13 +5,14 @@ import { CARROS, guardado, type Carro, type ClaseCarro } from '../nucleo/carros'
 import { ARMAS, CUERPO, type TipoArma } from '../nucleo/datos';
 import type { Clase, Ultimo } from '../nucleo/ultimo';
 import { cargaDe } from '../nucleo/objetivos';
-import { enemigos, type Jugador, type Partida } from '../nucleo/partida';
-import type { Venta } from '../nucleo/zombis';
+import { enemigos, recargaDe, type Jugador, type Partida } from '../nucleo/partida';
+import { precioDe, noCompra, type Venta } from '../nucleo/zombis';
+import { TORRETA, sitioObra } from '../nucleo/obras';
 import { huesosNuevos, posar, posarManos, type Manos } from '../motor/animar';
 import { HUESOS_CARRO, avion, heli, paraguas, pickup, PINTA_CARRO, posarCarro, tanque } from '../motor/carros';
 import { Chispas, plano, S } from '../motor/chispas';
 import { giroCorto, giroXYZ, hacia, mezclar, por, topar } from '../motor/mates';
-import { arma, bandera, bola, brazoPropio, cargador, cohete, engranaje, granada, olla, personaje, raspao, puesto, PINTA, PUNTOS } from '../motor/modelos';
+import { arma, bandera, bola, brazoPropio, cargador, cohete, barricada, engranaje, granada, hilo, olla, torreta, trampa, tripode, personaje, raspao, puesto, PINTA, PUNTOS } from '../motor/modelos';
 import { Quads, type Dibujo, type Camara, type Escena, type Figura, type Luz, type Malla, type Pintor } from '../motor/pintor';
 import { lamina, PINTADO, TELAS } from '../arte/pintas';
 import { ESPRAY, G, pintaDe, type Pegado } from '../nucleo/galas';
@@ -53,7 +54,7 @@ export class Escenario {
 	private vistas = new Map<number, Vista>();
 	private cuerpos: Malla[]; private armas: Record<string, Malla> = {}; private cargas: Record<string, Malla> = {}; private brazos: Malla[]; private cohete: Malla; private granada: Malla; private bandera: Malla; private bola: Malla; private puesto: Malla; private olla: Malla; private engranaje: Malla; private paraguas: Malla; private carros: Record<ClaseCarro, Malla>;
 	private rodados = new Map<number, VistaCarro>();
-	private pintas: Record<string, Float32Array> = {};
+	private pintas: Record<string, Float32Array> = {}; private dorado = paletaDe([0xffd23f]);
 	private manchas = new Quads(520); private quads = new Quads(1400); private destellos = new Quads(16);
 	private luces: (Luz & { t: number; dura: number })[] = [];
 	private cohetes = new Map<number, { x: number; y: number; z: number; estela: number }>();
@@ -110,11 +111,12 @@ export class Escenario {
 		this.puesto = pintor.malla(puesto());
 		this.olla = pintor.malla(olla());
 		this.engranaje = pintor.malla(engranaje());
+		this.hilo = pintor.malla(hilo());
 		this.carros = { pickup: pintor.malla(pickup()), tanque: pintor.malla(tanque()), heli: pintor.malla(heli()), avion: pintor.malla(avion()) };
 		this.paraguas = pintor.malla(paraguas());
 		pintor.lamina = lamina;
 	}
-	limpiar() { this.rodados.clear(); this.pegados.clear(); this.vistas.clear(); this.chispas.limpiar(); this.cohetes.clear(); this.luces = []; }
+	limpiar() { this.rodados.clear(); this.pegados.clear(); this.vistas.clear(); this.chispas.limpiar(); this.cohetes.clear(); this.golpeadas.clear(); this.luces = []; }
 
 	vista(j: { id: number; aspecto: number; x: number; y: number; z: number; giro: number; alza: number }): Vista {
 		let v = this.vistas.get(j.id);
@@ -182,6 +184,14 @@ export class Escenario {
 			case 'pisoton': { const v = this.vistas.get(e.id); if (v) { for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2; c.polvo(v.x + Math.cos(a) * (1.2 + (k % 3) * 1.4), v.y, v.z + Math.sin(a) * (1.2 + (k % 3) * 1.4), 3, 1.8); } this.sacude = Math.min(1.2, this.sacude + topar(1.3 - Math.hypot(v.x - cam.x, v.z - cam.z) / 14, 0, 1)); } break; }
 			case 'levanta': case 'compra': { const v = this.vistas.get(e.id); if (v) c.aparece(v.x, v.y, v.z, 0.4, 1, 0.5); break; }
 			case 'toma': { const b = p.ultimo?.botin.find((o) => o.id === e.n) ?? this.vistas.get(e.id), [r, g, z] = COLOR_BOTIN[e.que]; if (b) c.aparece(b.x, b.y - 0.6, b.z, r, g, z); break; }
+			case 'obra': {
+				if (e.que === 'pone') { c.polvo(e.x, e.y, e.z, 14, 1.8); c.aparece(e.x, e.y, e.z, 1, 0.7, 0.25); }
+				else if (e.que === 'pega') { this.golpeadas.set(e.n, 1); c.polvo(e.x, e.y + 0.6, e.z, 3, 0.8); }
+				else if (e.que === 'rompe') { this.golpeadas.delete(e.n); c.polvo(e.x, e.y + 0.4, e.z, 22, 2.4); c.choque(e.x, e.y + 0.7, e.z, 0, 1, 0, 'madera', true); }
+				else if (e.clase === 'trampa') { for (let k = 0; k < 3; k++) c.aparece(e.x, e.y - 0.2, e.z, 0.35, 0.9, 1.4); this.luz(e.x, e.y + 0.5, e.z, 2, 6, 10, 8, 0.18); }
+				else { const y = e.y + TORRETA.boca, dx = e.hx - e.x, dz = e.hz - e.z, l = Math.hypot(dx, dz) || 1, x = e.x + (dx / l) * 0.62, z = e.z + (dz / l) * 0.62; c.fogonazo(x, y, z, dx / l, 0, dz / l, 0.8); c.trazo(x, y, z, e.hx, e.hy, e.hz, false, undefined); this.luz(x, y, z, 4, 2.2, 0.8, 4, 0.04); }
+				break;
+			}
 			case 'recarga': break;
 			case 'cohete': if (e.que === 'feria' || e.que === 'pelota') { const l = Math.hypot(e.vx, e.vy, e.vz); c.fogonazo(e.x, e.y, e.z, e.vx / l, e.vy / l, e.vz / l, e.que === 'feria' ? 1.2 : 0.7); this.luz(e.x, e.y, e.z, 6, 3.6, 1.6, 6, 0.06); } else if (e.que === 'canon') {
 				const l = Math.hypot(e.vx, e.vy, e.vz), dx = e.vx / l, dy = e.vy / l, dz = e.vz / l, j = p.jugadores.find((q) => q.id === e.de), v = j && this.rodados.get(j.en);
@@ -318,7 +328,7 @@ export class Escenario {
 		m.t += dt;
 		m.mira = j.mira * j.mira * (3 - 2 * j.mira);
 		m.saca = topar(j.saca / a.saca, 0, 1);
-		m.recarga = j.recarga > 0 ? 1 - j.recarga / a.recarga : 0;
+		m.recarga = j.recarga > 0 ? 1 - j.recarga / recargaDe(j) : 0;
 		m.rezaX = hacia(m.rezaX, topar(mx * -0.35, -0.045, 0.045), 14, dt);
 		m.rezaY = hacia(m.rezaY, topar(my * 0.35, -0.035, 0.035), 14, dt);
 		m.atras = hacia(m.atras, 0, 15, dt);
@@ -354,10 +364,10 @@ export class Escenario {
 			const s = Math.sin(v.giro), q = Math.cos(v.giro), t = j.armas[j.arma], a = ARMAS[t];
 			posar({
 				x: muerto ? v.donde[0] : v.x, y: muerto ? v.donde[1] : v.y, z: muerto ? v.donde[2] : v.z, giro: muerto ? v.donde[3] : sentado ? this.rodado(mueble!).giro : v.giro, alza: v.alza, lado: mueble ? 0 : j.vx * q - j.vz * s, frente: mueble ? 0 : -j.vx * s - j.vz * q,
-				fase: v.fase * (j.zombi ? 1.25 / j.talla : 1), baja: v.baja * (1 - v.tumbado), zombi: j.zombi > 0, zarpa: v.zarpa, tumbado: v.tumbado, barre: v.barre, aire: v.aire * (1 - v.barre), arma: t, recarga: j.recarga > 0 ? 1 - j.recarga / a.recarga : 0, tiro: v.tiro, baile: j.vivo ? j.baile : 0, cualBaile: j.gala[G.baile], maneja: sentado ? topar(-this.rodado(mueble!).timon * 1.8, -1, 1) : undefined, caido: muerto ? v.caido : -1, caeA: v.caeA, t: this.t + j.id
+				fase: v.fase * (j.zombi ? 1.25 / j.talla : 1), baja: v.baja * (1 - v.tumbado), zombi: j.zombi > 0, zarpa: v.zarpa, tumbado: v.tumbado, barre: v.barre, aire: v.aire * (1 - v.barre), arma: t, recarga: j.recarga > 0 ? 1 - j.recarga / recargaDe(j) : 0, tiro: v.tiro, baile: j.vivo ? j.baile : 0, cualBaile: j.gala[G.baile], maneja: sentado ? topar(-this.rodado(mueble!).timon * 1.8, -1, 1) : undefined, caido: muerto ? v.caido : -1, caeA: v.caeA, t: this.t + j.id
 			}, v.huesos, v.arma);
 			if (j.zombi) { v.arma.fill(0); this.crecer(v.huesos, muerto ? v.donde[0] : v.x, muerto ? v.donde[1] : v.y, muerto ? v.donde[2] : v.z, j.talla, muerto ? 0 : -1.75 * (v.nace / NACE) ** 1.6 * j.talla); }
-			const lleva = p.cosas.length ? cargaDe(p, j) : undefined, borde = j === yo || !yo ? undefined : enemigos(yo, j) ? this.borde : this.aliado, luz = { sol: v.sol, cielo: v.cielo, golpe: Math.max(v.golpe * (j.zombi === 4 ? 0.22 : j.zombi ? 0.5 : 0.75), j.protegido > 0 ? 0.25 + Math.sin(this.t * 24) * 0.2 : 0), borde };
+			const lleva = p.cosas.length ? cargaDe(p, j) : undefined, borde = j === yo || !yo ? undefined : enemigos(yo, j) ? this.borde : this.aliado, luz = { sol: v.sol, cielo: v.cielo, golpe: Math.max(j.zombi === 5 && v.zarpa > 0 ? 0.35 + Math.sin(this.t * 40) * 0.35 : 0, v.golpe * (j.zombi === 4 ? 0.22 : j.zombi ? 0.5 : 0.75), j.protegido > 0 ? 0.25 + Math.sin(this.t * 24) * 0.2 : 0), borde };
 			const ves = this.vestir(t, pintaDe(j.gala, t));
 			f.push({ malla: this.cuerpos[ASPECTOS[j.aspecto % ASPECTOS.length].cabeza], huesos: v.huesos, paleta: v.paleta, dibujo: this.tela(j), ...luz });
 			if (lleva?.clase === 'bola' && !muerto) { const m = new Float32Array(16); if (v.arma[15]) { m.set(v.arma); m[13] += 0.06; f.push({ malla: this.bola, huesos: m, paleta: this.pintas.bazuca, sol: v.sol, cielo: v.cielo }); } }
@@ -365,7 +375,7 @@ export class Escenario {
 		}
 		if (p.carros.length) this.ponerCarros(p, f, mq, yo, cam, corre);
 		this.ponerCosas(p, f, mq, yo, cam);
-		if (p.horda) this.ponerPuestos(p, f, mq);
+		if (p.horda) { this.ponerPuestos(p, f, mq, yo); this.ponerObras(p, f, mq, yo); }
 		if (p.ultimo) this.ponerBotin(p.ultimo, f, mq, cam);
 		for (const c of p.cohetes) {
 			if (c.que === 'pelota') { this.chispas.pelota(c.x, c.y, c.z, c.id); continue; }
@@ -447,13 +457,31 @@ export class Escenario {
 			h[i + 13] += hundido;
 		}
 	}
-	private ponerPuestos(p: Partida, f: Figura[], mq: Quads) {
+	private hilo: Malla; private obrajes: Record<'barricada' | 'tripode' | 'torreta' | 'trampa', Malla> | null = null; private golpeadas = new Map<number, number>();
+	/** Con el menú de poner abierto se marca dónde quedaría. */
+	poniendo = false;
+	private ponerObras(p: Partida, f: Figura[], mq: Quads, yo?: Jugador) {
+		// Se moldean la primera vez que hacen falta: quien no juega zombis no las paga.
+		const m = (this.obrajes ??= { barricada: this.pintor.malla(barricada()), tripode: this.pintor.malla(tripode()), torreta: this.pintor.malla(torreta()), trampa: this.pintor.malla(trampa()) }), pal = this.pintas.bazuca;
+		for (const o of p.obras) {
+			const g = Math.max(0, (this.golpeadas.get(o.id) ?? 0) - 0.08), mal = 1 - o.vida, luz = { paleta: pal, sol: 0.8, cielo: 1, golpe: g * 0.6 };
+			if (g) this.golpeadas.set(o.id, g); else this.golpeadas.delete(o.id);
+			if (o.clase === 'barricada') f.push({ malla: m.barricada, huesos: giroXYZ(o.x, o.y - mal * 0.22, o.z, mal * 0.22 + Math.sin(this.t * 60) * g * 0.05, o.giro, mal * 0.1), ...luz });
+			else if (o.clase === 'torreta') f.push({ malla: m.tripode, huesos: giroXYZ(o.x, o.y, o.z, 0, o.giro, 0), ...luz }, { malla: m.torreta, huesos: giroXYZ(o.x, o.y + TORRETA.boca - 0.2, o.z, mal * -0.3, o.mira, mal * 0.12), ...luz });
+			else { f.push({ malla: m.trampa, huesos: giroXYZ(o.x, o.y, o.z, 0, o.giro, 0), ...luz }); if (o.enfria <= 0) plano(mq, o.x, o.y + 0.13, o.z, 0, 1, 0, 1.5, 0, S.brillo, 0.25, 0.8, 1.2, 0.35 + Math.sin(this.t * 9) * 0.12); }
+		}
+		if (this.poniendo && yo?.vivo) { const s = sitioObra(p, yo, 'trampa'), ok = !s.no; plano(mq, s.x, s.y + 0.03, s.z, 0, 1, 0, 1.15, 0, S.aro, ok ? 0.3 : 1.4, ok ? 1.3 : 0.25, ok ? 0.45 : 0.2, 0.9); }
+	}
+	private ponerPuestos(p: Partida, f: Figura[], mq: Quads, yo?: Jugador) {
 		for (const s of p.mundo.datos.lugares.puestos ?? []) {
 			const a = Math.atan2(s.x, s.z), v = s.vende as Venta, y = s.y + 1.62 + Math.sin(this.t * 2 + s.x) * 0.06, g = this.t * 1.1 + s.z;
 			f.push({ malla: this.puesto, huesos: giroXYZ(s.x, s.y, s.z, 0, a, 0), paleta: this.pintas.bazuca, sol: 0.8, cielo: 1 });
 			const m = v === 'granadas' ? this.granada : v === 'botiquin' ? this.olla : v === 'taller' ? this.engranaje : this.armas[v];
 			f.push({ malla: m, huesos: giroXYZ(s.x, y, s.z, 0, g, 0), paleta: this.pintas[v] ?? this.pintas.bazuca, sol: 1, cielo: 1, borde: [0.9, 0.75, 0.2] });
-			plano(mq, s.x, s.y + 0.02, s.z, 0, 1, 0, 1.5, 0, S.brillo, 1, 0.8, 0.25, 0.4 + Math.sin(this.t * 3) * 0.1);
+			// Lo que te alcanza se enciende y se ve desde el otro lado del mapa.
+			const da = !!yo?.vivo && !noCompra(yo, v) && yo.puntos >= precioDe(yo, v);
+			plano(mq, s.x, s.y + 0.02, s.z, 0, 1, 0, da ? 2.3 : 1.5, 0, S.brillo, 1, 0.8, 0.25, (da ? 0.75 : 0.35) + Math.sin(this.t * 3) * 0.1);
+			if (da) f.push({ malla: this.hilo, huesos: giroXYZ(s.x, s.y, s.z, 0, this.t * 0.6, 0), paleta: this.dorado, sol: 1, cielo: 1 });
 		}
 	}
 	private raspao: Malla | null = null;

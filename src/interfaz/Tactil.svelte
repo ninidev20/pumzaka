@@ -5,11 +5,14 @@
 	import { Dedos, type Boton, type Palanca } from '../juego/dedos';
 	import type { Juego } from '../juego/juego.svelte';
 	import Arma from './Arma.svelte';
+	import Bandeja from './Bandeja.svelte';
 	import Salidas from './Salidas.svelte';
 	let { j }: { j: Juego } = $props();
 	const h = $derived(j.hud), carro = $derived(j.hud.carro), fuera = $derived(j.hud.muerto && (j.hud.grupo > 0 || j.hud.horda));
 	let zona: HTMLDivElement, palanca = $state.raw<Palanca | null>(null), apunta = $state(false), mas = $state(false);
 	const libre = $derived(j.ajustes.solo && !carro), arma = $derived(h.armas[h.arma]);
+	// Mientras se escoge mejora o se pone algo, los botones de adorno le dejan el sitio a la bandeja.
+	const ocupa = $derived(h.horda && !h.muerto && (j.poniendo || h.cartas.length > 0));
 	function toca(b: Boton) {
 		const d = j.controles.dedo;
 		if (b === 'mas') { mas = true; return; }
@@ -21,6 +24,9 @@
 		else if (b === 'otro') j.verOtro();
 		else if (b === 'nueva') j.otra();
 		else if (b === 'habla') j.verFrases = !j.verFrases;
+		else if (b === 'pone') j.abrirObras();
+		else if (b.startsWith('carta')) j.escogerCarta(+b.slice(5));
+		else if (b.startsWith('obra')) j.ponerObra(+b.slice(4));
 		else if (b.startsWith('sale')) j.salirEn(+b.slice(4) - 1);
 		else if (b.startsWith('arma')) { if (libre && +b.slice(4) === h.arma) d.recargar = true; else d.arma = +b.slice(4); }
 	}
@@ -32,7 +38,7 @@
 
 {#snippet flecha(d: string)}<svg viewBox="0 0 24 24"><path {d} fill="none" stroke="currentColor" stroke-width="3" /></svg>{/snippet}
 
-<div class={['zona', { baja5: h.zonas.length, libre }]} role="application" aria-label="Controles táctiles" bind:this={zona}>
+<div class={['zona', { baja5: h.zonas.length, libre, ocupa }]} role="application" aria-label="Controles táctiles" bind:this={zona}>
 	{#if fuera}{:else if palanca}<div class="palanca" style:left="{palanca.x}px" style:top="{palanca.y}px"><i style:transform="translate({palanca.dx}px, {palanca.dy}px)"></i></div>
 	{:else}<div class="palanca quieta"><i></i></div>{/if}
 
@@ -54,19 +60,20 @@
 	{/if}
 	{#if carro}<button class="sube baja" aria-label="Bajarte" data-b="usar">{carro.alto > 2 ? 'Tirarte' : 'Bajarte'}</button>{:else if h.cambia}<button class="sube si" data-b="usar">Tomar {h.cambia.toLowerCase()}</button>{:else if h.sube}<button class="sube si" data-b="usar">{h.sube}</button>{/if}
 	{#if h.muerto && h.zonas.length && !j.verTabla}<div class="salidas"><Salidas {j} /></div>{/if}
+	{#if h.horda && !h.muerto && !j.verTabla}<Bandeja {j} />{#if !h.tumbado && !h.cartas.length}<button class={['pone', { si: j.poniendo }]} data-b="pone">{j.poniendo ? 'Cerrar' : 'Poner'}</button>{/if}{/if}
 	<button class="pausa" aria-label="Pausa" data-b="pausa">II</button>
-	{#if libre && !mas && !h.muerto}<button class="baila" data-b="mas">Más</button>{/if}
-	{#if !carro && !h.muerto && (!libre || mas)}<button class="baila pinta" aria-label="Pintar" data-b="pinta">Pintar</button>{/if}
+	{#if libre && !mas && !h.muerto && !ocupa}<button class="baila" data-b="mas">Más</button>{/if}
+	{#if !carro && !h.muerto && !ocupa && (!libre || mas)}<button class="baila pinta" aria-label="Pintar" data-b="pinta">Pintar</button>{/if}
 	{#if h.granadas && !carro && !(h.muerto && (h.zonas.length || fuera))}<button class="bomba" aria-label="Tirar granada" data-b="lanzar"><Arma n="granada" alto={20} /><small>{h.granadas}</small></button>{/if}
 	{#if h.compra}<button class={['compra', { no: h.compra.no }]} data-b="usar"><b>{h.compra.nombre}</b><small>{h.compra.no || `Comprar por ${h.compra.precio}`}</small></button>{/if}
-	{#if !carro && !h.muerto && (!libre || mas)}<button class="baila" aria-label="Bailar" data-b="bailar">Bailar</button>{/if}
-	{#if j.red && (!libre || mas || h.muerto)}<button class="habla" aria-label="Decir algo" data-b="habla">Decir</button>{/if}
+	{#if !carro && !h.muerto && !ocupa && (!libre || mas)}<button class="baila" aria-label="Bailar" data-b="bailar">Bailar</button>{/if}
+	{#if j.red && !ocupa && (!libre || mas || h.muerto)}<button class="habla" aria-label="Decir algo" data-b="habla">Decir</button>{/if}
 </div>
 
 <style>
 	.zona { position: fixed; inset: 0; touch-action: none; }
 	button { position: absolute; border-radius: 50%; border: 2.5px solid #fff4dec0; background: #1a162270; color: var(--crema); display: grid; place-items: center; padding: 0; touch-action: none; }
-	button:active { background: #fff4de66; }
+	.zona > button:active { background: #fff4de66; }
 	svg { width: 52%; height: 52%; }
 	.palanca { position: absolute; width: 108px; height: 108px; margin: -54px; border-radius: 50%; border: 2.5px solid #fff4de90; background: #1a162240; pointer-events: none; }
 	.palanca i { position: absolute; left: 30px; top: 30px; width: 43px; height: 43px; border-radius: 50%; background: #fff4ded0; }
@@ -92,8 +99,10 @@
 	.zona .baja { left: calc(var(--orilla) + 52px); right: auto; bottom: auto; top: calc(var(--arriba) + 44px + var(--baja, 0px)); transform: none; height: 44px; min-width: 92px; padding: 0 12px; border-radius: 10px; }
 	.habla { right: var(--orillad); top: 27%; width: auto; padding: 0 12px; height: 44px; border-radius: 10px; font-size: 15px; font-weight: 700; }
 	.baila { left: calc(var(--orilla) + 52px); top: calc(var(--arriba) + 44px + var(--baja, 0px)); width: auto; padding: 0 12px; height: 44px; border-radius: 10px; font-size: 15px; font-weight: 700; }
+	.pone { left: var(--orilla); top: calc(var(--arriba) + 128px); width: auto; min-width: 76px; padding: 0 14px; height: 44px; border-radius: 10px; font-size: 16px; font-weight: 700; background: var(--amarillo); color: var(--tinta); border-color: var(--tinta); } .pone.si { background: #3a3148; color: var(--crema); }
 	.pinta { left: calc(var(--orilla) + 126px); }
 	@media (max-aspect-ratio: 1/1) { .recarga { right: calc(var(--orillad) + 148px); width: 50px; height: 50px; } .bomba { right: calc(var(--orillad) + 148px); width: 46px; height: 46px; } .recarga small { font-size: 11px; } .quieta { left: var(--orilla); margin: 0; } .quieta { width: 98px; height: 98px; } .quieta i { left: 25px; top: 25px; } }
+	@media (max-height: 430px) { .ocupa:not(.libre) .armas { display: none; } }
 	/* Dispara solo: todo pegado a la esquina, y el resto del lado derecho para mirar. */
 	.libre .salta { right: var(--orillad); bottom: calc(var(--abajo) + 64px); }
 	.libre .barre { right: var(--orillad); bottom: var(--abajo); width: 56px; height: 56px; }

@@ -54,7 +54,7 @@ export const MODOS: Record<Modo, Reglas> = {
 	territorios: { id: 'territorios', nombre: 'Territorios', lema: 'Toma zonas y aguántalas. Cada una da un punto por segundo.', equipos: true, meta: 900, segundos: 780, cuenta: 'zonas', con: 'bazuca', carros: true, zonas: true, granadas: 2, reaparece: 4, plazas: 24 },
 	ultimo: { id: 'ultimo', nombre: 'Último en pie', lema: 'Cae, busca un arma y no te mojes. Queda uno.', equipos: false, meta: Infinity, segundos: 500, cuenta: 'vivos', armas: ['pistola'], carros: true, solo: ['pickup'], grupo: 1, granadas: 0, reaparece: 9999, plazas: 24 },
 	duos: { id: 'duos', nombre: 'Último en pie, en pareja', lema: 'Doce parejas y un aguacero. Cuiden el lomo.', equipos: false, meta: Infinity, segundos: 500, cuenta: 'vivos', armas: ['pistola'], carros: true, solo: ['pickup'], grupo: 2, granadas: 0, reaparece: 9999, plazas: 24 },
-	zombis: { id: 'zombis', nombre: 'Zombis', lema: 'Aguanta oleadas, junta puntos y compra mejores armas.', equipos: true, meta: Infinity, segundos: 5400, cuenta: 'oleadas', armas: ['pistola'], granadas: 2, reaparece: 9999, plazas: 4, zombis: true, horda: HORDAS.normal }
+	zombis: { id: 'zombis', nombre: 'Zombis', lema: 'Aguanta oleadas, compra armas y pon torretas y barricadas.', equipos: true, meta: Infinity, segundos: 5400, cuenta: 'oleadas', armas: ['pistola'], granadas: 2, reaparece: 9999, plazas: 4, zombis: true, horda: HORDAS.normal }
 };
 /** Zombis contra bots, según el nivel escogido. En línea siempre es el normal. */
 export const zombisDe = (nivel: keyof typeof HORDAS): Reglas => ({ ...MODOS.zombis, horda: HORDAS[nivel] });
