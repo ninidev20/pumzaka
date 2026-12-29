@@ -38,7 +38,7 @@ m.boton('Armas'); await m.pasar(0.1);
 assert.match(m.texto(), /Se abre en el nivel 31/);
 assert.equal(j.ajustes.gala[0], 0, 'lo cerrado se prueba pero no se lleva');
 m.boton('Quién');
-j.perfil.suelto = { ...j.perfil.suelto, xp: 60000 }; await m.pasar(0.1);
+j.perfil.libreta = { ...j.perfil.libreta, mio: { ...j.perfil.suelto, xp: 60000 } }; await m.pasar(0.1);
 assert.equal(j.armario, 'personaje');
 m.boton(PERSONAJES[3].nombre); await m.pasar(0.1);
 assert.equal(j.ajustes.aspecto % 4, 3);

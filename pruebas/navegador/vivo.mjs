@@ -35,10 +35,20 @@ for (const [n, w, h, tactil] of [['teléfono', 390, 844, true], ['computadora', 
 	const giro = () => J(() => window.pumzaka.controles.giro); await J(() => { window.pumzaka.controles.giro += 0.8; }); await p.waitForTimeout(300); const g = await giro(); await p.waitForTimeout(900);
 	prueba('la cámara se queda donde la dejas', Math.abs((await giro()) - g) < 0.001); await p.screenshot({ path: `fotos/vivo-viendo-${w}.png` });
 	await J(() => { clearInterval(window.__v); window.pumzaka.salir(); }); await p.waitForTimeout(500);
+	// Con la cuenta NiniDev20: el botón está, lleva a entrar y dice a dónde volver. Aquí no entra nadie.
+	if (await p.locator('#cuenta').count()) {
+		prueba('se puede iniciar sesión', await espera(() => window.pumzaka.perfil.nini === null) && /Iniciar sesión/.test(await p.locator('#cuenta').innerText())); await p.screenshot({ path: `fotos/vivo-menu-${w}.png` });
+		if (process.env.FOTOS_EN_REGISTRO) console.log(`FOTO vivo-menu-${w} ${(await p.screenshot({ type: 'jpeg', quality: 45, scale: 'css' })).toString('base64')}`);
+		const q = await x.newPage(); await q.goto(new URL(await p.locator('#cuenta').getAttribute('href'), URL_).href); await q.waitForTimeout(2500);
+		prueba('y lleva a tu cuenta', new URL(q.url()).pathname === '/cuenta' && new URL(q.url()).searchParams.get('volver') === 'pumzaka' && /Google/.test(await q.locator('body').innerText()), q.url()); await q.close();
+	} else prueba('se puede iniciar sesión', false, 'no hay botón');
 	// En línea, en una sala propia con enlace: no le cae encima a nadie que esté jugando.
 	await J(() => { const j = window.pumzaka; j.entrarEnLinea({ crear: true }); });
 	prueba('abre una sala en línea', await espera(() => window.pumzaka.red?.estado === 'jugando' && window.pumzaka.pantalla === 'jugando' && window.pumzaka.p.previa, 30000), JSON.stringify(await J(() => window.pumzaka.red)));
-	await J(() => window.pumzaka.salir()); prueba('sin errores', errores.length === 0, errores.join(' | '));
+	prueba('sin errores', errores.length === 0, errores.join(' | '));
+	// La salida a la plataforma, desde esa sala: avisa y lleva a los demás juegos.
+	await J(() => window.pumzaka.pausar()); await p.click('#nini', { timeout: 5000 }).catch(() => {}); prueba('en una sala, avisa antes de irte', await espera(() => /Te sales de la sala/.test(document.querySelector('.velo')?.textContent ?? ''), 5000));
+	await p.click('#irme', { timeout: 5000 }).catch(() => {}); prueba('y lleva a los demás juegos', await p.waitForURL('**/recreo/**', { timeout: 15000 }).then(() => true, () => false), p.url());
 	await x.close();
 }
 await b.close();

@@ -9,7 +9,21 @@ import { chromium } from 'playwright-core';
 
 mkdirSync('fotos', { recursive: true });
 const juego = readFileSync('dist/index.html'), marco = '<!doctype html><meta name="viewport" content="width=device-width"><style>body{margin:0;height:300vh}header{height:56px;background:#333}iframe{border:0;width:100%;height:calc(100vh - 56px);display:block}</style><header></header><iframe id="f" src="/juego#prueba" sandbox="allow-scripts allow-same-origin allow-popups allow-forms"></iframe>';
-const s = createServer((q, r) => { r.setHeader('content-type', 'text/html; charset=utf-8'); r.end(q.url.startsWith('/marco') ? marco : juego); }).listen(8123);
+// La cuenta NiniDev20 de mentira: quién entró va en una galleta, como en la de verdad.
+const guardadas = {}, conNini = String(juego).replace('<head>', '<head><meta name="pumzaka:nini" content="si">');
+async function nini(q, r) {
+	const quien = decodeURIComponent(/nini=([^;]+)/.exec(q.headers.cookie ?? '')?.[1] ?? ''), di = (x, n = 200) => { r.writeHead(n, { 'content-type': 'application/json' }); r.end(JSON.stringify(x)); };
+	if (q.url.startsWith('/cuenta?')) { r.setHeader('content-type', 'text/html; charset=utf-8'); return r.end(`<title>Cuenta</title><h1>Cuenta</h1><script>const entra = (n) => { document.cookie = 'nini=' + encodeURIComponent(n) + ';path=/'; location.replace('/nini#prueba'); }</script>`); }
+	if (q.url.startsWith('/cuenta/api/yo')) return di({ cuenta: quien ? { nombre: quien } : null });
+	if (!quien) return di({ error: 'Vuelve a entrar a tu cuenta.' }, 401);
+	const c = (guardadas[quien] ??= { datos: null, version: 0 });
+	if (q.method === 'GET') return di(c);
+	let t = ''; for await (const d of q) t += d; const d = JSON.parse(t);
+	if (d.juego !== 'pumzaka') return di({ error: 'No conocemos ese juego.' }, 404);
+	if (d.version !== c.version) return di({ error: 'Hay una partida más nueva en otro aparato.' }, 409);
+	c.datos = d.datos; di({ version: ++c.version });
+}
+const s = createServer((q, r) => { if (q.url.startsWith('/cuenta')) return void nini(q, r); if (q.url === '/brand/nini-480.webp') { r.setHeader('content-type', 'image/svg+xml'); return void r.end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" fill="#0b0716"/><ellipse cx="25" cy="25" rx="16" ry="12" fill="#fff"/><rect x="15" y="19" width="21" height="12" rx="6" fill="#5b2bd6"/></svg>'); } if (q.url.startsWith('/recreo/')) { r.setHeader('content-type', 'text/html'); return void r.end('<title>Recreo</title><h1>Recreo</h1>'); } if (q.url.startsWith('/nini')) { r.setHeader('content-type', 'text/html; charset=utf-8'); return void r.end(conNini); } r.setHeader('content-type', 'text/html; charset=utf-8'); r.end(q.url.startsWith('/marco') ? marco : juego); }).listen(8123);
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const UA = 'Mozilla/5.0 (Linux; Android 14; SM-G990E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36';
 let malas = 0;
@@ -189,11 +203,11 @@ async function ultimo(p, f, foto, w, tactil) {
 
 /** El armario: cada hoja se abre, cabe en la pantalla, no corta palabras y cambia lo que llevas. */
 async function armario(p, f, foto, w) {
-	await f.evaluate(() => { const j = window.pumzaka; if (j.pantalla !== 'menu') j.salir(); j.perfil.suelto = { ...j.perfil.suelto, xp: 700 }; });
+	await f.evaluate(() => { const j = window.pumzaka; if (j.pantalla !== 'menu') j.salir(); j.perfil.libreta = { ...j.perfil.libreta, mio: { ...j.perfil.suelto, xp: 700 } }; });
 	await p.waitForTimeout(300); await foto(`menu-${w}`);
 	await f.click('.ropa'); await f.click('.hojas button:text-is("Armas")'); await f.click('.pintas button:nth-child(5)'); await p.waitForTimeout(300); await foto(`cerrado-${w}`);
 	prueba('lo cerrado dice en qué nivel se abre', /Se abre en el nivel \d+/.test(await f.locator('.armario footer').innerText()));
-	await f.evaluate(() => { const j = window.pumzaka; j.armario = ''; j.perfil.suelto = { ...j.perfil.suelto, xp: 60000 }; }); await p.waitForTimeout(100);
+	await f.evaluate(() => { const j = window.pumzaka; j.armario = ''; j.perfil.libreta = { ...j.perfil.libreta, mio: { ...j.perfil.suelto, xp: 60000 } }; }); await p.waitForTimeout(100);
 	const juntos = await f.evaluate(() => { const l = [...document.querySelectorAll('.quien button, .mando button:not([role=radio])')].map((q) => [q.textContent.trim(), q.getBoundingClientRect()]); return l.flatMap(([n, a], i) => l.slice(i + 1).filter(([, b]) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > -3 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > -3).map(([o]) => `${n} con ${o}`)); });
 	prueba('los botones del menú no se tocan', juntos.length === 0, juntos.join(', '));
 	await f.click('.ropa'); await p.waitForTimeout(500);
@@ -384,7 +398,7 @@ if (toca('cuentas')) {
 		return { p, foto, hoja, cuenta, cabe };
 	};
 	const a = await abre(320, 568, true);
-	await a.p.evaluate(() => { const j = window.pumzaka; j.ajustes.nombre = 'Yuyito'; j.perfil.suelto = { ...j.perfil.suelto, xp: 2345, partidas: 9, retos: [1, 0, 0], dia: j.perfil.progreso.dia }; });
+	await a.p.evaluate(() => { const j = window.pumzaka; j.ajustes.nombre = 'Yuyito'; j.perfil.libreta = { ...j.perfil.libreta, mio: { ...j.perfil.suelto, xp: 2345, partidas: 9, retos: [1, 0, 0], dia: j.perfil.progreso.dia } }; });
 	await a.p.click('.tuyo'); await a.p.waitForTimeout(200); await a.foto('perfil-nivel'); await a.cabe('el nivel');
 	await a.hoja('Amigos'); await a.cabe('amigos sin cuenta'); await a.hoja('Cuenta'); await a.foto('perfil-sin-cuenta'); await a.cabe('crear cuenta');
 	await a.p.click('text=Crear cuenta');
@@ -524,6 +538,55 @@ if (toca('pase')) {
 	}
 	prueba('sin errores', errores.length === 0, errores.slice(0, 3).join(' | '));
 	casa.kill();
+}
+// La cuenta NiniDev20: entrar desde el menú, volver, y que lo ganado pase de un aparato a otro.
+if (toca('sesion')) {
+	console.log('\nsesión'); const errores = [];
+	const abre = async (w, h, tactil, locale = 'es-PA') => {
+		const c = await contexto({ locale, viewport: { width: w, height: h }, ...(tactil ? { deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: UA } : {}) }), p = await c.newPage(); p.on('pageerror', (e) => errores.push(e.message));
+		await p.goto('http://localhost:8123/nini#prueba'); await p.waitForFunction(() => window.pumzaka?.pantalla === 'menu' && window.pumzaka.perfil.nini === null);
+		return { c, p, w, espera: (f, a) => p.waitForFunction(f, a, { timeout: 8000 }).then(() => true, () => false), foto: async (n) => { if (process.env.FOTOS_EN_REGISTRO) console.log(`FOTO ${n}-${w} ${(await p.screenshot({ type: 'jpeg', quality: 45, scale: 'css' })).toString('base64')}`); } };
+	};
+	const cabe = async (q, n) => { const l = await q.p.evaluate(() => { const v = [...document.querySelectorAll('main button, main a, main input, .logo, .caja a, .caja p, .caja button')].map((e) => ({ e, r: e.getBoundingClientRect() })).filter((x) => x.r.width), m = []; for (const [i, a] of v.entries()) { const t = (a.e.textContent.trim() || a.e.id).slice(0, 18); if (a.r.left < -1 || a.r.right > innerWidth + 1 || a.r.top < -1) m.push(t + ' se sale'); if (!a.e.closest('.caja')) for (const o of v.slice(i + 1)) if (!o.e.closest('.caja') && !a.e.contains(o.e) && Math.min(a.r.right, o.r.right) - Math.max(a.r.left, o.r.left) > 6 && Math.min(a.r.bottom, o.r.bottom) - Math.max(a.r.top, o.r.top) > 6) m.push(`${t} con ${(o.e.textContent.trim() || o.e.id).slice(0, 18)}`); } return m; }); prueba(`todo cabe a ${q.w}: ${n}`, l.length === 0, l.join(', ')); };
+	const entra = async (q, quien) => { await q.p.click('#cuenta'); await q.p.waitForURL(/\/cuenta\?volver=pumzaka$/); await q.p.evaluate((n) => entra(n), quien); await q.p.waitForFunction(() => window.pumzaka?.perfil.nini); };
+	const xp = (q) => q.p.evaluate(() => window.pumzaka.perfil.progreso.xp);
+	for (const [w, h, tactil] of [[320, 568, true], [360, 780, true], [390, 844, true], [780, 360, true], [1280, 720, false]]) {
+		const q = await abre(w, h, tactil); await q.p.waitForTimeout(400); await q.foto('sesion-sin'); prueba(`el botón se ve a ${w}`, /Iniciar sesión/.test(await q.p.locator('#cuenta').innerText())); await cabe(q, 'sin entrar');
+		await q.p.click('.tuyo'); await q.p.waitForTimeout(150); await q.foto('sesion-nivel'); await cabe(q, 'tu nivel'); await q.p.click('.caja footer .boton');
+		await entra(q, 'Maximiliana del Carmen'); await q.p.waitForTimeout(400); await q.foto('sesion-con'); prueba('sale tu nombre', /Maximiliana/.test(await q.p.locator('#cuenta').innerText())); await cabe(q, 'con un nombre largo'); await q.c.close();
+	}
+	const a = await abre(390, 844, true), b2 = await abre(1280, 720, false);
+	const parte = (q, bajas) => q.p.evaluate((n) => window.pumzaka.perfil.partida({ modo: 'todos', bajas: n, cabezas: 0, lejos: 0, con: {}, capturas: 0, oleadas: 0, jefes: 0, baila: 0, segundos: 200, termina: true, gana: false, puesto: 4 }), bajas);
+	await parte(a, 20); await parte(a, 20); await parte(b2, 9); const xa = await xp(a), xb = await xp(b2);
+	await a.p.fill('#nombre', 'Yuyito'); await a.p.press('#nombre', 'Tab');
+	await entra(a, 'Yuya'); prueba('lo ganado antes de entrar pasa a la cuenta', await a.espera(() => window.pumzaka.perfil.guardado) && (await xp(a)) === xa);
+	await entra(b2, 'Yuya'); prueba('en el otro aparato se suma todo', await b2.espera((n) => window.pumzaka.perfil.progreso.xp === n, xa + xb), `${await xp(b2)} de ${xa + xb}`); prueba('y sale tu apodo', await b2.p.inputValue('#nombre') === 'Yuyito');
+	await a.p.reload(); prueba('recargar no lo cuenta dos veces', await a.espera((n) => window.pumzaka?.perfil.guardado && window.pumzaka.perfil.progreso.xp === n, xa + xb), `${await xp(a)}`);
+	await a.c.clearCookies(); await a.p.reload(); prueba('si se cierra la sesión, lo ganado sigue aquí', await a.espera(() => window.pumzaka?.perfil.nini === null) && (await xp(a)) === xa + xb && /Iniciar sesión/.test(await a.p.locator('#cuenta').innerText()));
+	const i = await abre(320, 568, true, 'en-US'); await i.p.waitForTimeout(300); prueba('en inglés también', /Sign in/.test(await i.p.locator('#cuenta').innerText())); await cabe(i, 'en inglés');
+	prueba('sin errores', errores.length === 0, errores.slice(0, 3).join(' | '));
+}
+// Llegar a la plataforma desde el menú, la pausa y el final, sin perder nada por accidente.
+if (toca('salida')) {
+	console.log('\nsalida'); const errores = [];
+	for (const [w, h, tactil, locale] of [[320, 568, true, 'es-PA'], [360, 780, true, 'en-US'], [390, 844, true, 'es-PA'], [780, 360, true, 'es-PA'], [1280, 720, false, 'es-PA']]) {
+		const en = locale === 'en-US', c = await contexto({ locale, viewport: { width: w, height: h }, ...(tactil ? { deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: UA } : {}) }), p = await c.newPage(); p.on('pageerror', (e) => errores.push(e.message));
+		const espera = (f, a) => p.waitForFunction(f, a, { timeout: 9000 }).then(() => true, () => false), foto = async (n) => { if (process.env.FOTOS_EN_REGISTRO) console.log(`FOTO salida-${n}-${w} ${(await p.screenshot({ type: 'jpeg', quality: 45, scale: 'css' })).toString('base64')}`); };
+		// Con `todo`, lo que se ve entero sin arrastrar; nada tapado por otra cosa y nada de menos de 44 px.
+		const bien = async (n, donde) => { await p.waitForTimeout(150); await foto(n); const l = await p.evaluate((d) => { const m = [], v = [...document.querySelectorAll(d)].map((e) => { let r = e.getBoundingClientRect(); if (/^H\d/.test(e.tagName)) { /* Las letras, no el renglón: el del letrero es más alto y va de lado a lado. */ const g = document.createRange(); g.selectNodeContents(e); const q = g.getBoundingClientRect(), m = (q.top + q.bottom) / 2, a = q.height * 0.4; r = { left: q.left, right: q.right, top: m - a, bottom: m + a, width: q.width, height: a * 2 }; } return { e, r, t: (e.textContent.trim() || e.id).slice(0, 20) }; }).filter((x) => x.r.width); for (const [i, a] of v.entries()) { if (a.r.left < -1 || a.r.right > innerWidth + 1 || a.r.top < -1 || a.r.bottom > innerHeight + 1) m.push(a.t + ' se sale'); if (a.e.scrollWidth > a.e.clientWidth + 1) m.push(a.t + ' no cabe'); if (['mas', 'nini', 'irme'].includes(a.e.id) && a.r.height < 44) m.push(a.t + ' es chico'); for (const o of v.slice(i + 1)) if (!a.e.contains(o.e) && Math.min(a.r.right, o.r.right) - Math.max(a.r.left, o.r.left) > 3 && Math.min(a.r.bottom, o.r.bottom) - Math.max(a.r.top, o.r.top) > 3) m.push(`${a.t} con ${o.t}`); } return m; }, donde); prueba(`cabe a ${w}: ${n}`, l.length === 0, l.join(', ')); };
+		const vuelve = async () => { await p.goto('http://localhost:8123/nini#prueba'); await p.waitForFunction(() => window.pumzaka?.pantalla === 'menu' && window.pumzaka.perfil.nini === null); await p.waitForTimeout(300); }, juega = async () => { await p.evaluate(() => { const j = window.pumzaka; j.ajustes.modo = 'todos'; j.ajustes.mapa = 'patio'; j.jugar(); }); await espera(() => window.pumzaka.pantalla === 'jugando'); };
+		await vuelve(); await bien('menu', 'main button, main a, main input'); prueba('el letrero no toca la salida', await p.evaluate(() => { const l = [...document.querySelectorAll('main h1 span')].at(-1).getBoundingClientRect(), m = document.querySelector('#mas').getBoundingClientRect(); return l.right <= m.left + 1 || l.top >= m.bottom; }));
+		prueba('dice a dónde va', (await p.locator('#mas').innerText()).trim() === (en ? 'More games' : 'Más juegos') && await espera(() => document.querySelector('#mas img')?.naturalWidth > 0));
+		if (tactil) await p.tap('#mas'); else { await p.focus('#mas'); await p.keyboard.press('Enter'); } prueba('el menú lleva a los juegos', await p.waitForURL('**/recreo/', { timeout: 6000 }).then(() => true, () => false)); await p.goBack(); prueba('y con atrás se vuelve', await espera(() => window.pumzaka?.pantalla === 'menu'));
+		await vuelve(); await juega(); await p.evaluate(() => window.pumzaka.pausar()); await p.waitForSelector('#nini'); await bien('pausa', '.caja button, .caja h2');
+		await p.click('#nini'); await p.waitForSelector('#irme'); await bien('confirmar', '.velo button, .velo h2, .velo p'); prueba('no se va sin preguntar', p.url().includes('/nini') && await p.evaluate(() => window.pumzaka.pantalla === 'pausa'));
+		if (tactil) await p.tap('.velo .boton'); else await p.keyboard.press('Escape'); prueba('quedarte te deja en la partida', await espera(() => !document.querySelector('#irme') && window.pumzaka.pantalla === 'pausa'));
+		await p.evaluate(() => { window.pumzaka.cuaderno.r.bajas = 9; });
+		await p.click('#nini'); await p.click('#irme'); prueba('la pausa lleva a los juegos', await p.waitForURL('**/recreo/', { timeout: 6000 }).then(() => true, () => false)); prueba('y lo ganado queda guardado', await p.evaluate(() => JSON.parse(localStorage.getItem('pumzaka.progreso') ?? '{}').xp > 0));
+		await vuelve(); await juega(); await p.evaluate(() => { window.pumzaka.p.queda = 0.05; }); await espera(() => window.pumzaka.pantalla === 'fin'); await p.waitForTimeout(400); await bien('fin', 'section h2, .caja .fila button, #mas');
+		await p.click('#mas'); prueba('al terminar también', await p.waitForURL('**/recreo/', { timeout: 6000 }).then(() => true, () => false)); await c.close();
+	}
+	prueba('sin errores', errores.length === 0, errores.slice(0, 3).join(' | '));
 }
 // Las ligas, con siete rivales simulados que también tienen cuenta.
 if (toca('ligas')) {
