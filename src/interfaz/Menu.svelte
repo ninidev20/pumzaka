@@ -95,7 +95,7 @@
 	/* La salida a la plataforma va arriba a la derecha, y en el teléfono el letrero le cede el sitio. */
 	#mas { position: absolute; top: calc(var(--arriba) + 14px); right: var(--orillad); display: flex; align-items: center; gap: 9px; min-height: 48px; padding: 5px 14px 5px 6px; border: 3px solid var(--tinta); border-radius: 27px; background: #0b0716; color: var(--crema); font-size: 17px; line-height: 1; text-decoration: none; white-space: nowrap; }
 	#mas:hover { background: #2b1b52; }
-	@media (max-width: 759px) and (min-height: 431px) { .nini .titulo :global(h1) { font-size: clamp(36px, 12.4vw, 84px); } #mas { flex-direction: column; justify-content: center; gap: 3px; padding: 4px 7px 7px; border-radius: 14px; font-size: 14px; } }
+	@media (max-width: 759px) and (min-height: 431px) { .nini .titulo :global(h1) { font-size: clamp(36px, 12.4vw, 84px); } #mas { top: calc(var(--arriba) - 4px); flex-direction: column; justify-content: center; gap: 2px; padding: 2px 7px 5px; border-radius: 13px; font-size: 14px; } #mas :global(img) { width: 28px; height: 28px; } }
 	.titulo p { margin: 16px 0 0 4px; font-size: 19px; font-weight: 700; width: fit-content; background: var(--tinta); padding: 3px 12px 4px; border-radius: 6px; transform: rotate(-3deg); }
 	.titulo .hay { margin-top: 10px; font-size: 15px; font-weight: 600; transform: none; }
 	.quien { grid-area: 3 / 1; display: flex; gap: 8px; align-items: center; justify-content: center; pointer-events: none; margin-bottom: 16px; }
