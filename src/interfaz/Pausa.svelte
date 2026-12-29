@@ -29,7 +29,7 @@
 {#if irse}<Irse {j} cierra={() => (irse = false)} />{/if}
 
 <style>
-	section { position: fixed; inset: 0; z-index: 4; display: grid; grid-template-columns: 100%; place-items: center; background: #1a162294; padding: 12px; }
+	section { position: fixed; inset: 0; z-index: 4; display: grid; grid-template: minmax(0, 1fr) / 100%; place-items: center; background: #1a162294; padding: 12px; }
 	/* Si la pantalla es baja, la que se arrastra es la tabla: los botones siempre están a la vista. */
 	.caja { width: min(520px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 14px; } .caja > * { flex: none; } .caja > .lista { flex: 0 1 auto; min-height: 70px; overflow-y: auto; touch-action: pan-y; }
 	h2 { margin: 0; font: 400 34px/1 var(--letrero); color: var(--amarillo); -webkit-text-stroke: 7px var(--tinta); paint-order: stroke fill; }
