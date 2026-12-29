@@ -41,6 +41,8 @@ j.pausar(); await m.vivir(0.3);
 assert.equal(j.pantalla, 'pausa');
 const t = j.p.t; await m.vivir(0.5); assert.ok(j.p.t > t, 'la partida sigue en pausa');
 assert.match(m.texto(), /La partida sigue/);
+// Irse a la plataforma desde una sala pregunta antes, y quedarse no la suelta.
+j.seguir(); await m.vivir(0.1); j.perfil.hayNini = true; j.pausar(); await m.vivir(0.1); m.boton('Salir a NiniDev20'); await m.vivir(0.1); assert.match(m.texto(), /Te sales de la sala/); m.boton('Quedarme'); await m.vivir(0.1); assert.doesNotMatch(m.texto(), /Te sales de la sala/); assert.ok(j.red);
 j.salir(); await m.vivir(0.4);
 assert.equal(j.pantalla, 'menu');
 assert.equal(m.win.location.hash, '');
