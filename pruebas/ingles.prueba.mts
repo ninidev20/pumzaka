@@ -7,7 +7,7 @@ import { abrir } from '../herramientas/mesa';
 
 const m = await abrir(480, 270, process.argv[2] === 'tactil', 'dist/index.html', 'https://juego.prueba/#prueba', 'en-US'), j = m.j, queda = new Map<string, string>(); let donde = '';
 /** Lo que se queda en español a propósito: nombres propios de mapas, ligas, bailes, pinturas y comida. */
-const PROPIOS = /^(Pumzaka|El Patio|Casco Viejo|La Quebrada|La Chatarrera|Isla Pumzaka|Don Lunes|Español|Sancocho|Raspao|Diablo rojo|Plátano maduro|Noche de estrellas|Rana dorada|Te vi|El Meneo|La Culebra|La Lancha|El Sueñito|La Licuadora|Hielo raspao|Corneta de bus|Tucán|Volcán|Dragón de papel|Neblina de Boquete|Mango con sal|Arrecife|Luciérnagas|(\d+ )?chenchenes|Historieta|Neón|Buen juego)$/;
+const PROPIOS = /^(Pumzaka|El Patio|Casco Viejo|La Quebrada|La Chatarrera|Isla Pumzaka|Don Lunes|Español|Sancocho|Raspao|Diablo rojo|Plátano maduro|Noche de estrellas|Rana dorada|Te vi|El Meneo|La Culebra|La Lancha|El Sueñito|La Licuadora|Hielo raspao|Corneta de bus|Tucán|Volcán|Dragón de papel|Neblina de Boquete|Mango con sal|Arrecife|Luciérnagas|(\d+ )?ninarios|Historieta|Neón|Buen juego)$/;
 /** Una frase en inglés puede llevar un «no» o un «con» sin ser español. */
 const YA = new Set(Object.values(en));
 const mira = async () => {
@@ -20,7 +20,7 @@ for (const t of ['Free for all', 'Settings', 'Level 1']) { const b = [...m.win.d
 for (const a of ['personaje', 'armas', 'baile', 'efecto', 'espray', 'carro']) { j.armario = a; await m.pasar(0.15); donde = 'armario ' + a; await mira(); } j.armario = ''; await m.pasar(0.1);
 j.abrirTienda(); await m.pasar(0.2); donde = 'tienda'; await mira();
 // Con sesión en la cuenta NiniDev20 y saldo: las otras pantallas de la tienda.
-j.perfil.monedero = { moneda: ['chenchén', 'chenchenes'], cobra: 'Acme', abierta: true, paquetes, cosas, cuenta: { saldo: 400, cosas: [{ ...cosas[2], cuando: Date.now(), devolverHasta: Date.now() + 9e7 }, { ...cosas[3], cuando: 1, devolverHasta: 0 }], pagos: [{ monedas: 1000, quitadas: 100, centavos: 899, cuando: 2 }] } }; await m.pasar(0.2); await mira();
+j.perfil.monedero = { moneda: ['ninario', 'ninarios'], cobra: 'Acme', abierta: true, paquetes, cosas, cuenta: { saldo: 400, cosas: [{ ...cosas[2], cuando: Date.now(), devolverHasta: Date.now() + 9e7 }, { ...cosas[3], cuando: 1, devolverHasta: 0 }], pagos: [{ monedas: 1000, quitadas: 100, centavos: 899, cuando: 2 }] } }; await m.pasar(0.2); await mira();
 const toca = async (q: string) => { const b = m.win.document.querySelector('.tienda ' + q) as any; assert.ok(b, 'hay ' + q); b.click(); await m.pasar(0.2); await mira(); };
 await toca('#comprar'); await toca('footer .otro'); await toca('.pintas button:nth-child(5)'); await toca('#comprar'); await toca('footer .otro'); await toca('#monedas'); await toca('.saldo .calla'); await toca('.saldo .calla'); await toca('li .calla');
 j.perfil.monedero = null; j.verTienda = false; j.armario = ''; await m.pasar(0.1);

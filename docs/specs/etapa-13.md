@@ -2,12 +2,12 @@
 
 **Regla de fondo.** Se vende pintura, nunca ventaja. Nada de cajas ni sorteos: ves lo que te llevas y cuánto es en dólares.
 
-Se paga con **chenchenes** (nombre propuesto), las monedas del juego. El saldo, las compras y los precios viven en la cuenta NiniDev20, en [ninidev20.dev](https://github.com/ninidev20/ninidev20.dev/blob/main/docs/monedero.md); este repositorio solo pone las pantallas. **La venta está apagada.**
+Se paga con **ninarios**, la moneda de la cuenta NiniDev20: el mismo saldo sirve en todos sus juegos con tienda. El saldo, las compras y los precios viven en [ninidev20.dev](https://github.com/ninidev20/ninidev20.dev); este repositorio solo pone las pantallas. **La venta está apagada.**
 
 ## Cómo se compra
 1. **Vitrina.** Diez pinturas. Al tocar una te la pruebas en 3D, en cualquier arma o carro, aunque no tengas cuenta.
 2. **Entrar.** Comprar pide la cuenta NiniDev20. Entras y vuelves a la tienda.
-3. **Monedas.** Paquetes a precio fijo, en la página de quien cobra. Aquí nunca pasa una tarjeta. Las monedas las abona un aviso firmado, no la página a la que regresas.
+3. **Monedas.** Cinco paquetes a precio fijo, en la página de quien cobra. Aquí nunca pasa una tarjeta. Las monedas las abona un aviso firmado, no la página a la que regresas.
 4. **Confirmar.** Una pantalla aparte dice cuánto es en monedas y en dólares, cuánto te queda y cómo se devuelve.
 5. **Mis compras.** Siete días para devolver una pintura con un botón y recuperar tus monedas. Comprar monedas es una compra final, salvo cuando la ley exija devolver el dinero; si algo falla, se escribe a hola@ninidev20.dev.
 
@@ -26,7 +26,7 @@ En las partidas en línea nadie más ve lo comprado todavía: el servidor propio
 
 ## Por decidir antes de abrir
 - Que quien cobre confirme que acepta monedas y pase en un juego que también juegan menores.
-- El nombre de la moneda, los paquetes y los precios.
+- El precio de las pinturas: 250 y 500 ninarios son una propuesta. Los paquetes ya están decididos: 250 por 2.99, 500 por 4.99, 1000 por 8.99, 2500 por 19.99 y 5500 por 39.99 USD.
 - La licencia del arte.
 - Términos y reglas para menores, con alguien que sepa de leyes.
 

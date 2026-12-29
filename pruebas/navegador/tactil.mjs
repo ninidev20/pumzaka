@@ -482,10 +482,10 @@ if (toca('tienda')) {
 		await p.click('#entrar'); prueba('entras a tu cuenta y vuelves a la tienda', await espera(() => document.querySelector('#saldo')?.textContent === '0'));
 		await p.click('.pintas button:nth-child(3)'); await p.click('#comprar'); await foto('tienda-confirmar'); await cabe('confirmar');
 		prueba('antes de comprar se dice qué es, cuánto y cómo se devuelve', /Volcán/.test(await texto()) && /\$2\.50/.test(await texto()) && /te faltan 250/.test(await texto()) && /devuelves/.test(await texto()), await texto());
-		await p.click('.tienda footer >> text=Más chenchenes'); await foto('tienda-monedas'); await cabe('las monedas');
-		if (w === 320) { await p.click('.bolsas button'); await p.waitForURL(/\/pago/); await p.click('text=Cancelar'); prueba('si no pagas no llega nada', await espera(() => document.querySelector('#saldo')?.textContent === '0')); await p.click('#monedas'); }
-		await p.click('.bolsas button'); await p.waitForURL(/\/pago/); await p.click('text=Hacer como');
-		prueba('al volver ya tienes tus monedas', await espera(() => document.querySelector('#saldo')?.textContent === '500' && /Llegaron 500 chenchenes/.test(document.querySelector('.tienda footer')?.textContent ?? '')), await pie().catch(() => '')); await foto('tienda-llegaron'); await cabe('las monedas nuevas');
+		await p.click('.tienda footer >> text=Más ninarios'); await foto('tienda-monedas'); await cabe('las monedas'); prueba('están los cinco paquetes', await p.locator('.bolsas button').count() === 5);
+		if (w === 320) { await p.click('.bolsas button:nth-child(2)'); await p.waitForURL(/\/pago/); await p.click('text=Cancelar'); prueba('si no pagas no llega nada', await espera(() => document.querySelector('#saldo')?.textContent === '0')); await p.click('#monedas'); }
+		await p.click('.bolsas button:nth-child(2)'); await p.waitForURL(/\/pago/); await p.click('text=Hacer como');
+		prueba('al volver ya tienes tus monedas', await espera(() => document.querySelector('#saldo')?.textContent === '500' && /Llegaron 500 ninarios/.test(document.querySelector('.tienda footer')?.textContent ?? '')), await pie().catch(() => '')); await foto('tienda-llegaron'); await cabe('las monedas nuevas');
 		prueba('la dirección queda limpia', !/monedas|tienda/.test(p.url()), p.url());
 		await p.click('.pintas button:nth-child(3)'); await p.click('#comprar'); await p.click('#pagar');
 		prueba('la compras y se descuenta', await espera(() => /Ya es tuya/.test(document.querySelector('.tienda footer')?.textContent ?? '') && document.querySelector('#saldo')?.textContent === '250'), await pie()); prueba('y la sigues viendo puesta', await p.evaluate(() => window.pumzaka.prueba?.gala[0] === 12)); await foto('tienda-tuya'); await cabe('ya es tuya');
