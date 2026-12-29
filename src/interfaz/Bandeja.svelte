@@ -20,7 +20,7 @@
 	</section>
 {:else if h.descanso && h.guia}
 	<section class="bandeja guia" aria-label="Qué comprar">
-		<p class="compra"><svg viewBox="0 0 20 20" width="26" height="26" style:transform="rotate({h.guia.giro}deg)" aria-hidden="true"><path d="M10 1l8 16-8-4-8 4z" fill="currentColor" /></svg><span>{h.guia.falta ? `Te faltan ${h.guia.falta} puntos para` : 'Te alcanza para'} <b>{h.guia.nombre}</b>{#if !h.guia.falta}<small>{h.guia.que}</small>{/if}</span><em>{h.guia.lejos} m</em></p>
+		<p class="que"><svg viewBox="0 0 20 20" width="26" height="26" style:transform="rotate({h.guia.giro}deg)" aria-hidden="true"><path d="M10 1l8 16-8-4-8 4z" fill="currentColor" /></svg><span>{h.guia.falta ? `Te faltan ${h.guia.falta} puntos para` : 'Te alcanza para'} <b>{h.guia.nombre}</b>{#if !h.guia.falta}<small>{h.guia.que}</small>{/if}</span><em>{h.guia.lejos} m</em></p>
 		<p>{#if !tacto}<kbd>{pone}</kbd> pon barricadas, torretas y trampas{/if}{#if h.viene}{#if !tacto}<br>{/if}Sigue: <b>{h.viene}</b>{/if}</p>
 	</section>
 {/if}
@@ -36,8 +36,8 @@
 	button:active { background: #fff4de; color: var(--tinta); } button.no { opacity: .72; } button.no b { color: var(--crema); }
 	kbd { font: inherit; font-size: 14px; background: var(--crema); color: var(--tinta); border-radius: 5px; padding: 0 7px; } button kbd { position: absolute; left: 6px; top: 6px; }
 	i { display: flex; gap: 4px; } u { width: 12px; height: 6px; border-radius: 3px; background: #6a5c7c; } u.ya { background: var(--amarillo); } u.esta { background: #5fd36a; }
-	.compra { display: flex; align-items: center; gap: 10px; text-align: left; font-size: 18px; color: var(--crema); } .compra svg { flex: none; color: var(--amarillo); } .compra small { display: block; font-size: 14px; color: #d9cddd; } .compra em { font: 400 18px/1 var(--letrero); white-space: nowrap; }
+	.que { display: flex; align-items: center; gap: 10px; text-align: left; font-size: 18px; color: var(--crema); } .que svg { flex: none; color: var(--amarillo); } .que small { display: block; font-size: 14px; color: #d9cddd; } .que em { font: 400 18px/1 var(--letrero); white-space: nowrap; }
 	@media (max-aspect-ratio: 1/1) { .bandeja { top: calc(var(--arriba) + 178px); } button { min-height: 104px; } button b { font-size: 16px; } }
-	@media (max-height: 430px) { button { min-height: 74px; padding: 5px 6px 6px; } h2 { font-size: 17px; } p { font-size: 14px; } .compra { font-size: 15px; } .tres { width: min(470px, 62vw); } }
+	@media (max-height: 430px) { button { min-height: 74px; padding: 5px 6px 6px; } h2 { font-size: 17px; } p { font-size: 14px; } .que { font-size: 15px; } .tres { width: min(470px, 62vw); } }
 	@media (prefers-reduced-motion: reduce) { .bandeja { animation: none; } }
 </style>

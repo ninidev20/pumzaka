@@ -29,7 +29,7 @@
 	{#each j.heridas as q (q.k)}<div class="herida" style:transform="rotate({q.giro}rad)"><i></i></div>{/each}
 
 	<div class="arriba">
-		<div class="marcador">{#if h.horda}<b>{h.nuestros ? `Oleada ${h.nuestros}` : 'Prepárate'}</b>{#if h.ellos}<span><strong>{h.ellos}</strong> quedan</span>{:else if h.descanso}<span>Vienen en <strong>{h.descanso}</strong></span>{/if}{:else if h.grupo}<span><strong>{h.vivos}</strong> {h.grupo > 1 ? 'parejas' : 'en pie'}</span><span class="meta">{h.bajas} {h.bajas === 1 ? 'baja' : 'bajas'}</span>{:else if h.equipos}<span class="nos" aria-label="Nosotros">{h.nuestros}</span><span class="meta">a {h.meta}</span><span class="ellos" aria-label="Ellos">{h.ellos}</span>{:else}<b class={{ gana: h.puesto === 1 }}>{h.puesto}.º</b><span><strong>{h.bajas}</strong> / {h.meta}</span>{/if}{#if !h.horda}<time class={{ poco: h.grupo ? h.cierra : h.queda <= 30 }}>{#if h.grupo}<Arma n="aguacero" alto={13} />{/if}{reloj}</time>{/if}</div>
+		<div class="marcador">{#if h.horda}<b>{h.nuestros ? `Oleada ${h.nuestros}` : 'Prepárate'}</b>{#if h.ellos}<span><strong>{h.ellos}</strong> quedan</span>{:else if h.descanso}<span><span class="largo">Vienen en</span> <strong>{h.descanso}</strong></span>{/if}{:else if h.grupo}<span><strong>{h.vivos}</strong> {h.grupo > 1 ? 'parejas' : 'en pie'}</span><span class="meta">{h.bajas} {h.bajas === 1 ? 'baja' : 'bajas'}</span>{:else if h.equipos}<span class="nos" aria-label="Nosotros">{h.nuestros}</span><span class="meta">a {h.meta}</span><span class="ellos" aria-label="Ellos">{h.ellos}</span>{:else}<b class={{ gana: h.puesto === 1 }}>{h.puesto}.º</b><span><strong>{h.bajas}</strong> / {h.meta}</span>{/if}{#if !h.horda}<time class={{ poco: h.grupo ? h.cierra : h.queda <= 30 }}>{#if h.grupo}<Arma n="aguacero" alto={13} />{/if}{reloj}</time>{/if}</div>
 		{#if h.zonas.length}<div class="zonas" aria-label="Zonas">{#each h.zonas as z, i (i)}<div class={[z.de, { aqui: i === h.enZona }]}><i style:transform="scaleX({Math.abs(z.va)})" class={{ mia: z.va > 0 }}></i><span>{z.nombre}</span></div>{/each}</div>{/if}
 		{#if h.jefe}<div class="jefe"><span>Don Lunes</span><div><i style:transform="scaleX({h.jefe})"></i></div></div>{/if}
 	</div>
@@ -176,6 +176,7 @@
 	.vida section { display: grid; gap: 4px; } .vida .escudo { height: 11px; } .vida .escudo i { background: var(--turquesa); } .ido { visibility: hidden; }
 	.mapa { position: absolute; left: var(--orilla); top: var(--arriba); width: 154px; height: 110px; text-shadow: none; }
 	.tacto .mapa { width: 93px; height: 66px; top: calc(var(--arriba) + 94px); } .tacto .mapa.baja { top: calc(var(--arriba) + 126px); }
+	@media (max-width: 359px) { .largo { display: none; } }
 	.marcador time { display: flex; align-items: center; gap: 6px; }
 	.mojado { position: absolute; inset: 0; box-shadow: inset 0 0 26vmin #1c4fb0c0; }
 	.caido.fuera { top: 13%; } .caido.fuera.tapado { visibility: hidden; } .caido.fuera b { color: var(--amarillo); }
