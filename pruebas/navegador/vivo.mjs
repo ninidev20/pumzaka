@@ -45,7 +45,10 @@ for (const [n, w, h, tactil] of [['teléfono', 390, 844, true], ['computadora', 
 	// En línea, en una sala propia con enlace: no le cae encima a nadie que esté jugando.
 	await J(() => { const j = window.pumzaka; j.entrarEnLinea({ crear: true }); });
 	prueba('abre una sala en línea', await espera(() => window.pumzaka.red?.estado === 'jugando' && window.pumzaka.pantalla === 'jugando' && window.pumzaka.p.previa, 30000), JSON.stringify(await J(() => window.pumzaka.red)));
-	await J(() => window.pumzaka.salir()); prueba('sin errores', errores.length === 0, errores.join(' | '));
+	prueba('sin errores', errores.length === 0, errores.join(' | '));
+	// La salida a la plataforma, desde esa sala: avisa y lleva a los demás juegos.
+	await J(() => window.pumzaka.pausar()); await p.click('#nini', { timeout: 5000 }).catch(() => {}); prueba('en una sala, avisa antes de irte', await espera(() => /Te sales de la sala/.test(document.querySelector('.velo')?.textContent ?? ''), 5000));
+	await p.click('#irme', { timeout: 5000 }).catch(() => {}); prueba('y lleva a los demás juegos', await p.waitForURL('**/recreo/**', { timeout: 15000 }).then(() => true, () => false), p.url());
 	await x.close();
 }
 await b.close();
