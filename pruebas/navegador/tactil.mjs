@@ -243,7 +243,9 @@ for (const [nombre, w, h, ruta] of [['parado', 360, 780, '/'], ['acostado', 780,
 		await f.evaluate(([i, arma]) => { const j = window.pumzaka; clearInterval(window.__blanco); window.__blanco = setInterval(() => { const y = j.yoP(), q = j.p.jugadores[1]; y.armas[i] = arma; if (y.arma !== i) { y.arma = i; y.saca = 0; y.balas[i] = 6; } y.vivo = true; Object.assign(j.controles, { alza: 0 }); Object.assign(q, { vivo: true, vida: 100, protegido: 0, x: y.x - Math.sin(j.controles.giro) * 1.6, z: y.z - Math.cos(j.controles.giro) * 1.6, y: y.y, vx: 0, vz: 0 }); }, 8); }, [i, arma]);
 		prueba(`${arma} dispara sola más de una vez`, await f.waitForFunction((n) => window.pumzaka.yoP().tiros >= n + 3, n, { timeout: 12000 }).then(() => true, () => false), `${await J(() => window.pumzaka.yoP().tiros) - n} tiros`);
 	}
-	await f.evaluate(() => { clearInterval(window.__blanco); window.__blanco = 0; const y = window.pumzaka.yoP(); y.armas[0] = 'sniper'; y.arma = 0; }); await p.waitForTimeout(250);
+	await f.evaluate(() => { clearInterval(window.__blanco); window.__blanco = 0; const y = window.pumzaka.yoP(); y.armas[0] = 'sniper'; y.arma = 0; y.vivo = true; });
+	// Se espera a que salga, no un rato fijo: con cuatro cuadros por segundo 250 ms no alcanzan ni para uno.
+	await f.waitForSelector('.zona .apunta', { timeout: 6000 }).catch(() => {});
 	prueba('el sniper sí trae su mira', await f.locator('.zona .apunta').count() === 1 && await f.locator('.zona .dispara').count() === 0); await sueltos(f, w, 'con el sniper');
 	await f.evaluate(() => { window.pumzaka.yoP().armas[0] = 'bazuca'; }); await p.waitForTimeout(250);
 	prueba('la bazuca sí trae su botón', await f.locator('.zona .dispara').count() === 1); await foto(`libre-bazuca-${w}`);
