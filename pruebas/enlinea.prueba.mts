@@ -48,8 +48,14 @@ const salud = await (await fetch(`http://localhost:${puerto}/salud`)).json() as 
 assert.equal(salud.gente, 0);
 paso('pausa sin parar la partida y sale limpio');
 
-j.ajustes.modo = 'zombis'; await m.vivir(0.1); m.boton('Con amigos'); await m.vivir(9);
+j.ajustes.modo = 'zombis'; await m.vivir(0.1); m.boton('Con amigos'); await m.vivir(2);
 assert.equal(j.pantalla, 'jugando');
+// Se pone una barricada: se pide con la tecla, la pone el servidor y llega en la foto.
+assert.match(m.texto(), /Vienen en/); j.controles.giro += 0.01; m.tecla('KeyB'); await m.vivir(0.3);
+for (let i = 0; i < 12 && j.hud.obras[0].no; i++) { j.controles.giro += 0.6; await m.vivir(0.25); }
+m.tecla('Digit1'); await m.vivir(0.6); m.tecla('KeyB');
+assert.equal(j.p.obras.length, 1); assert.equal(j.p.obras[0].clase, 'barricada'); assert.equal(j.yo.puntos, 200);
+await m.vivir(8);
 assert.equal(j.p.jugadores.filter((q: { zombi: number }) => !q.zombi).length, 1);
 assert.ok(j.p.horda.oleada === 1 && j.p.jugadores.some((q: { zombi: number; vivo: boolean }) => q.zombi && q.vivo), 'la horda sale en línea');
 assert.match(m.texto(), /Oleada 1/);

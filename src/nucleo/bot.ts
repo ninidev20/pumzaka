@@ -8,6 +8,8 @@ import { cambio, CIELO, seco, sirve, valor, type Botin } from './ultimo';
 import { dentro, segura } from './zonas';
 import type { Caminos } from './caminos';
 import { Volante } from './volante';
+import { C, mano } from './cartas';
+import { CLASES_OBRA, noPone, type ClaseObra } from './obras';
 import { noCompra, puestoCerca, type Venta } from './zombis';
 import { altoOjos, armaDe, enemigos, QUIETO, type Entrada, type Jugador, type Partida } from './partida';
 
@@ -24,10 +26,12 @@ export interface Nivel {
 	pausa: number;
 }
 export const NIVELES: Record<'suave' | 'normal' | 'bravo', Nivel> = {
-	suave: { reaccion: 0.62, tiembla: 0.085, gira: 4.2, vista: 34, pausa: 0.75 },
-	normal: { reaccion: 0.4, tiembla: 0.052, gira: 6.5, vista: 48, pausa: 0.42 },
-	bravo: { reaccion: 0.22, tiembla: 0.026, gira: 10, vista: 70, pausa: 0.2 }
+	suave: { reaccion: 1.1, tiembla: 0.17, gira: 2.8, vista: 28, pausa: 1.4 },
+	normal: { reaccion: 0.72, tiembla: 0.105, gira: 4.2, vista: 38, pausa: 0.9 },
+	bravo: { reaccion: 0.36, tiembla: 0.05, gira: 7, vista: 55, pausa: 0.4 }
 };
+/** Quien pelea a tu lado contra los zombis apunta igual de bien en los tres niveles: en «suave» no puede estorbar. */
+export const COMPANERO: Nivel = { reaccion: 0.36, tiembla: 0.05, gira: 7, vista: 50, pausa: 0.38 };
 
 export class Bot {
 	private azar: Azar;
@@ -156,6 +160,7 @@ export class Bot {
 		}
 		if (ve) this.bombas = 0;
 		if (p.ultimo && p.t % 20 === this.piensa) { const q = cambio(p, j); if (q && valor(q.arma) > valor(j.armas[j.arma]) + 0.6 && !(o && ve)) e.usar = true; }
+		if (p.horda) this.mejorar(p, j, e);
 		if (p.horda && p.t % 20 === this.piensa) { const s = puestoCerca(p, j); if (s && this.antojo(p, j) === s) e.usar = true; }
 		return e;
 	}
@@ -262,8 +267,16 @@ export class Bot {
 		const o = p.jugadores.find((q) => q !== j && !q.zombi && !q.bot && q.vivo);
 		return o && Math.hypot(o.x - j.x, o.z - j.z) > 11 ? { x: o.x + this.azar.entre(-4, 4), y: o.y, z: o.z + this.azar.entre(-4, 4) } : null;
 	}
+	/** Escoge su carta y, en los descansos, pone una torreta o una barricada cerca de quien acompaña. */
+	private mejorar(p: Partida, j: Jugador, e: Entrada) {
+		if (p.t % 30 !== this.piensa) return;
+		if (j.escoge) { const l = mano(p, j), n = l.map((c) => GUSTO.indexOf(c)); e.arma = 20 + n.indexOf(Math.min(...n)); return; }
+		if (p.horda!.descanso < 1 || !j.armas.some((a) => a !== 'pistola') || j.derribo > 0) return;
+		const mias = (c: ClaseObra) => p.obras.filter((o) => o.de === j.id && o.clase === c).length, quiere: ClaseObra | '' = !mias('torreta') ? 'torreta' : mias('barricada') < 2 && j.puntos > 900 ? 'barricada' : '';
+		if (quiere && !noPone(p, j, quiere)) e.arma = 10 + CLASES_OBRA.indexOf(quiere);
+	}
 	private antojo(p: Partida, j: Jugador) {
-		const larga = j.armas.some((a) => a === 'rifle' || a === 'metralleta'), l: Venta[] = larga ? (j.vidaMax > 100 ? ['taller'] : ['botiquin', 'taller']) : ['metralleta', 'rifle', ...(j.armas.includes('escopeta') ? [] : ['escopeta' as const])];
+		const larga = j.armas.some((a) => a === 'rifle' || a === 'metralleta'), l: Venta[] = larga ? ['taller', 'botiquin'] : ['metralleta', 'rifle', ...(j.armas.includes('escopeta') ? [] : ['escopeta' as const])];
 		for (const v of l) if (!noCompra(j, v)) { const s = p.mundo.datos.lugares.puestos?.find((q) => q.vende === v); if (s) return s; }
 		return null;
 	}
@@ -356,4 +369,6 @@ export class Bot {
 		return z.entero(c.nodos.length);
 	}
 }
+/** Lo que prefieren los bots, en orden. */
+const GUSTO: number[] = [C.mano, C.cuero, C.dedos, C.sangre, C.rebusca, C.hambre, C.obra, C.aire, C.pies, C.bolsa];
 const corto = (a: number) => { a = (a + Math.PI) % (Math.PI * 2); return (a < 0 ? a + Math.PI * 2 : a) - Math.PI; };

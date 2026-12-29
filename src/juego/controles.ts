@@ -4,7 +4,7 @@ import { topar } from '../motor/mates';
 import type { Ajustes } from './ajustes';
 
 export type Aparato = 'teclado' | 'tactil' | 'control';
-const TECLAS: Record<string, string> = { KeyW: 'arriba', ArrowUp: 'arriba', KeyS: 'abajo', ArrowDown: 'abajo', KeyA: 'izq', ArrowLeft: 'izq', KeyD: 'der', ArrowRight: 'der', Space: 'salta', ShiftLeft: 'agacha', KeyC: 'agacha', ControlLeft: 'agacha', KeyR: 'recarga', KeyG: 'lanza', KeyT: 'baila', KeyB: 'baila', KeyQ: 'cambia', KeyF: 'usa', KeyE: 'usa', Digit1: 'a0', Digit2: 'a1', Digit3: 'a2', Digit4: 'a3', Digit5: 'a4' };
+const TECLAS: Record<string, string> = { KeyW: 'arriba', ArrowUp: 'arriba', KeyS: 'abajo', ArrowDown: 'abajo', KeyA: 'izq', ArrowLeft: 'izq', KeyD: 'der', ArrowRight: 'der', Space: 'salta', ShiftLeft: 'agacha', KeyC: 'agacha', ControlLeft: 'agacha', KeyR: 'recarga', KeyG: 'lanza', KeyT: 'baila', KeyB: 'pone', KeyQ: 'cambia', KeyF: 'usa', KeyE: 'usa', Digit1: 'a0', Digit2: 'a1', Digit3: 'a2', Digit4: 'a3', Digit5: 'a4' };
 
 export class Controles {
 	aparato: Aparato = 'teclado';
@@ -29,7 +29,7 @@ export class Controles {
 	/** Mirada hecha desde el último cuadro, para el balanceo del arma. */
 	movio = { x: 0, y: 0 };
 
-	constructor(private lienzo: HTMLElement, private ajustes: () => Ajustes, private avisa: { suelta(): void; pausa(): void; tabla(v: boolean): void; frases(): void; espray(): void; numero(n: number): boolean; aparato(a: Aparato): void }) {
+	constructor(private lienzo: HTMLElement, private ajustes: () => Ajustes, private avisa: { suelta(): void; pausa(): void; tabla(v: boolean): void; frases(): void; espray(): void; numero(n: number): boolean; pone(): void; aparato(a: Aparato): void }) {
 		const en = <K extends keyof WindowEventMap>(t: K, f: (e: WindowEventMap[K]) => void, o?: AddEventListenerOptions, q: EventTarget = window) => { q.addEventListener(t, f as EventListener, o); this.quita.push(() => q.removeEventListener(t, f as EventListener, o)); };
 		en('keydown', (e) => {
 			if (!this.activo || (e.target as HTMLElement)?.tagName === 'INPUT') return;
@@ -37,6 +37,7 @@ export class Controles {
 			if (e.code === 'Escape' || e.code === 'KeyP') { if (!this.atrapado || e.code === 'KeyP') this.avisa.pausa(); return; }
 			if (e.code === 'KeyV') { this.avisa.frases(); return; }
 			if (e.code === 'KeyX') { this.avisa.espray(); return; }
+			if (e.code === 'KeyB') { this.avisa.pone(); return; }
 			if (/^Digit[1-8]$/.test(e.code) && this.avisa.numero(+e.code[5] - 1)) return;
 			const k = TECLAS[e.code];
 			if (!k || this.soloDedos) return;
@@ -92,6 +93,8 @@ export class Controles {
 		this.movio.x += dx;
 		this.movio.y += dy;
 	}
+	/** Pide algo por número, como si fuera un arma. */
+	pedir(n: number) { this.pide = n; }
 	/** Un toque corto cuenta aunque el dedo se levante antes del siguiente tic. */
 	tocar(n: string) { this.toque.add(n); }
 	/** Mirada con el dedo, en píxeles y milisegundos: despacio es fina y con un tirón da media vuelta. */
@@ -113,8 +116,11 @@ export class Controles {
 		e.disparar ||= b[7]; e.apuntar ||= b[6]; e.saltar ||= b[0]; e.agachar ||= b[1] || b[11]; for (const [i, n] of [[2, 'recarga'], [2, 'usa'], [13, 'baila'], [4, 'lanza']] as const) if (b[i] && !this.anterior[i]) this.toque.add(n);
 		if (b[3] && !this.anterior[3]) this.rueda++;
 		if (b[5] && !this.anterior[5]) this.rueda++;
-		if (b[12] && !this.anterior[12]) this.avisa.frases();
-		if (b[15] && !this.anterior[15]) this.avisa.espray();
+		// Con la bandeja abierta la cruceta escoge; si no, hace lo de siempre.
+		const cruz = [14, 12, 15].findIndex((i) => b[i] && !this.anterior[i]), tomada = cruz >= 0 && this.avisa.numero(cruz);
+		if (b[10] && !this.anterior[10]) this.avisa.pone();
+		if (!tomada && b[12] && !this.anterior[12]) this.avisa.frases();
+		if (!tomada && b[15] && !this.anterior[15]) this.avisa.espray();
 		if (b[9] && !this.anterior[9]) this.avisa.pausa();
 		this.avisaTabla(b[8]);
 		this.anterior = b;

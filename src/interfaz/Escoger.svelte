@@ -30,7 +30,7 @@
 			<h3>Compañeros bots</h3>
 			<div class="mapas cuatro" role="radiogroup" aria-label="Compañeros bots">{#each [0, 1, 2, 3] as n (n)}<button role="radio" aria-checked={a.compas === n} onclick={() => { a.compas = n; j.aplicar(); }}>{n || 'Solo'}</button>{/each}</div>
 		{/if}
-		{#if r.zombis}<p>Arrancas con pistola. Las demás se compran con los puntos de la partida.</p>{:else}
+		{#if r.zombis}<p>Arrancas con pistola. Con tus puntos compras armas y pones barricadas, torretas y trampas. Al acabar cada oleada escoges una mejora.</p>{:else}
 			<h3>Tus tres armas</h3>
 			{#if r.armas}<p>En {r.nombre} todos llevan {r.armas.map((q) => ARMAS[q].nombre.toLowerCase()).join(' y ')}.</p>{:else if r.con && !a.armas.includes(r.con)}<p>Aquí la {ARMAS[r.con].nombre.toLowerCase()} va de segunda, para que a pie puedas con un carro.</p>{/if}
 			<div class={['armas', { fijas: r.armas }]}>
