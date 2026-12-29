@@ -1,13 +1,13 @@
-// La cuenta NiniDev20: la misma para todos los juegos. De ella salen el saldo, lo comprado y el arte que no
-// viaja con el código. Sin ella el juego va igual, solo que sin tienda.
+// La cuenta NiniDev20: la misma para todos los juegos. Dice quién entró, guarda lo ganado, y de ella salen el saldo,
+// lo comprado y el arte que no viaja con el código. Sin ella el juego va igual, solo que sin tienda.
 export interface Tengo { saldo: number; cosas: { id: string; precio: number; cuando: number; /** Hasta cuándo se puede devolver; 0 si ya no. */ devolverHasta: number }[]; pagos: { monedas: number; quitadas: number; centavos: number; cuando: number }[] }
 export interface Monedero { moneda: [string, string]; /** Quién cobra. */ cobra: string; abierta: boolean; paquetes: { id: string; monedas: number; centavos: number }[]; cosas: { id: string; precio: number }[]; cuenta: Tengo | null }
 export class Reparo extends Error { constructor(readonly codigo: number, m: string) { super(m); } }
 
 const JUEGO = 'pumzaka';
 /** Solo hay cuenta donde se publica el juego; en un archivo suelto o en un servidor propio no se busca. */
-export const hayNini = () => !!import.meta.env?.BASE_URL?.startsWith('/' + JUEGO) || document.querySelector('meta[name="pumzaka:nini"]')?.getAttribute('content') === 'si';
-/** A entrar en la cuenta, y de vuelta a la tienda. */
+export const hayNini = () => !!(import.meta as { env?: Record<string, string> }).env?.BASE_URL?.startsWith('/' + JUEGO) || document.querySelector('meta[name="pumzaka:nini"]')?.getAttribute('content') === 'si';
+/** A entrar en la cuenta, y de vuelta aquí. Con la sesión abierta, es la página de tu cuenta. */
 export const ENTRAR = `/cuenta?volver=${JUEGO}`;
 
 async function pide<T>(que: string, d?: object): Promise<T> {
@@ -24,5 +24,10 @@ export const nini = {
 	arteMio: () => pide<Record<string, string>>('arte-mio?juego=' + JUEGO),
 	pagar: (paquete: string) => pide<{ url: string }>('pagar', { paquete }),
 	canjear: (cosa: string, precio: number) => pide<Monedero>('canjear', { cosa, precio }),
-	devolver: (cosa: string) => pide<Monedero>('devolver', { cosa })
+	devolver: (cosa: string) => pide<Monedero>('devolver', { cosa }),
+	/** `null` si nadie ha entrado. */
+	yo: async () => (await pide<{ cuenta: { nombre: string } | null }>('yo')).cuenta,
+	partida: () => pide<{ datos: unknown; version: number }>('partida?juego=' + JUEGO),
+	/** La versión nueva, o 0 si otro aparato guardó antes y toca leer otra vez. */
+	guardar: (datos: object, version: number) => pide<{ version: number }>('partida', { datos, version }).then((r) => r.version, (e) => { if (e instanceof Reparo && e.codigo === 409) return 0; throw e; })
 };

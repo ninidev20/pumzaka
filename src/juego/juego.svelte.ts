@@ -1,4 +1,5 @@
 // Une todo: el reloj, la partida, los controles, el sonido y lo que muestra la interfaz.
+import { empezoPartida } from './latido';
 import { Bot, COMPANERO, NIVELES } from '../nucleo/bot';
 import { Caminos } from '../nucleo/caminos';
 import { aLaMano, artillero, bando, boca, carroDe, contraCarro, guardado, tipoDe, type Carro, type ClaseCarro } from '../nucleo/carros';
@@ -143,6 +144,9 @@ export class Juego {
 	constructor(private lienzo: HTMLCanvasElement) {
 		this.perfil = new Perfil(cuentas(), () => this.ajustes, (a) => { Object.assign(this.ajustes, a); this.abotonar(); this.aplicar(false); });
 		this.abotonar();
+		void this.perfil.buscarNini();
+		// Volver con «atrás» desde la página de la cuenta trae esta misma página dormida.
+		addEventListener('pageshow', (e) => { if ((e as PageTransitionEvent).persisted) void this.perfil.buscarNini(); });
 		this.controles = new Controles(lienzo, () => this.ajustes, {
 			suelta: () => { if (this.pantalla === 'jugando') this.pausar(); },
 			pausa: () => (this.pantalla === 'jugando' ? this.pausar() : this.pantalla === 'pausa' ? this.seguir() : undefined),
@@ -216,6 +220,8 @@ export class Juego {
 	private sorteo = new Sorteo();
 	/** `fijo`: se juega lo escogido aunque esté puesto «lo que sea». */
 	jugar(fijo = false) {
+		// Si viene de una en línea que se cortó, es la misma partida. La del estreno cuenta cuando la persona se mueve.
+		if (!this.linea && !this.estreno) empezoPartida();
 		despertar();
 		this.colgar();
 		this.inicioJugar = performance.now();
@@ -272,6 +278,7 @@ export class Juego {
 		const l: Linea = new Linea(enchufar(this.hayServidor), { nombre: this.ajustes.nombre.trim(), aspecto: this.ajustes.aspecto, gala: $state.snapshot(this.ajustes.gala), armas: $state.snapshot(this.ajustes.armas) as TipoArma[], modo: this.ajustes.modo, azar: this.ajustes.azar, sesion: this.perfil.sesion, ...como }, (mapa) => this.mundoDe(mapa), {
 			empieza: () => {
 				if (this.linea !== l) return;
+				empezoPartida();
 				this.p = l.p; this.yo = l.yo; this.bots = [];
 				this.cuaderno = this.perfil.sesion || !l.yo ? null : new Cuaderno(l.p, l.yo.id);
 				this.ponerMapa(l.p.mundo.datos.id);
@@ -414,10 +421,10 @@ export class Juego {
 	/** Primera vez en este navegador y sin enlace a ninguna parte: en vez del menú, ya estás jugando. */
 	private readonly nueva = (() => { try { return localStorage.getItem('pumzaka.ajustes') === null && (!location.hash || location.hash === '#prueba-nueva') && !new URLSearchParams(location.search).has('compra'); } catch { return false; } })();
 	estreno = $state(false);
-	private estrenar() { this.jugar(true); this.estreno = true; this.giroEstreno = this.controles.giro; this.cuaderno = null; }
+	private estrenar() { this.estreno = true; this.jugar(true); this.giroEstreno = this.controles.giro; this.cuaderno = null; }
 	/** Mientras no se toque nada, nadie te hace daño y el reloj espera. */
 	private esperarte(yo: Jugador, e: Entrada) {
-		if (e.mx || e.mz || e.disparar || e.saltar || e.lanzar || e.recargar || e.apuntar || Math.abs(this.controles.giro - this.giroEstreno) > 0.12) { this.estreno = false; this.cuaderno = new Cuaderno(this.p, yo.id); yo.protegido = 2; return; }
+		if (e.mx || e.mz || e.disparar || e.saltar || e.lanzar || e.recargar || e.apuntar || Math.abs(this.controles.giro - this.giroEstreno) > 0.12) { this.estreno = false; empezoPartida(); this.cuaderno = new Cuaderno(this.p, yo.id); yo.protegido = 2; return; }
 		yo.protegido = 2; this.p.queda = this.p.reglas.segundos;
 	}
 	private giroEstreno = 0;
