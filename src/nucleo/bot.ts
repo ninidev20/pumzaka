@@ -24,10 +24,12 @@ export interface Nivel {
 	pausa: number;
 }
 export const NIVELES: Record<'suave' | 'normal' | 'bravo', Nivel> = {
-	suave: { reaccion: 0.62, tiembla: 0.085, gira: 4.2, vista: 34, pausa: 0.75 },
-	normal: { reaccion: 0.4, tiembla: 0.052, gira: 6.5, vista: 48, pausa: 0.42 },
-	bravo: { reaccion: 0.22, tiembla: 0.026, gira: 10, vista: 70, pausa: 0.2 }
+	suave: { reaccion: 1.1, tiembla: 0.17, gira: 2.8, vista: 28, pausa: 1.4 },
+	normal: { reaccion: 0.72, tiembla: 0.105, gira: 4.2, vista: 38, pausa: 0.9 },
+	bravo: { reaccion: 0.36, tiembla: 0.05, gira: 7, vista: 55, pausa: 0.4 }
 };
+/** Quien pelea a tu lado contra los zombis apunta igual de bien en los tres niveles: en «suave» no puede estorbar. */
+export const COMPANERO: Nivel = { reaccion: 0.36, tiembla: 0.05, gira: 7, vista: 50, pausa: 0.38 };
 
 export class Bot {
 	private azar: Azar;

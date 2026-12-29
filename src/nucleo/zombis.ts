@@ -4,6 +4,7 @@
 import { ARMAS, CUERPO, DT, VIDA, type TipoArma } from './datos';
 import type { Punto } from './mapa';
 import { cuerpoNuevo, HECHO, mover } from './movimiento';
+import { HORDAS } from './reglas';
 import { aparecer, danar, empujar, jugadorNuevo, matar, type Entrada, type Jugador, type Partida } from './partida';
 
 /** 1 trasnochado, 2 desvelado (corre), 3 pesado, 4 Don Lunes (el jefe). */
@@ -19,6 +20,7 @@ export const ZOMBIS: Record<1 | 2 | 3 | 4, TipoZombi> = {
 export const VIVOS = 18;
 export const TUMBADO = { aguanta: 28, levanta: 2.6, cerca: 1.9, vida: 60, solo: 5 };
 export const PAGA = { golpe: 10, baja: 50, cabeza: 50, jefe: 1000, oleada: 150, levanta: 100 };
+const fuerza = (p: Partida) => p.reglas.horda ?? HORDAS.normal;
 const DESCANSO = 12, PRIMERA = 6;
 const PISA = { radio: 5.2, dano: 45, avisa: 0.95, cada: 9 };
 
@@ -71,11 +73,11 @@ function puerta(p: Partida): Punto {
 }
 function salir(p: Partida, z: Jugador, clase: 1 | 2 | 3 | 4, h: Horda, personas: number) {
 	const s = puerta(p), t = ZOMBIS[clase], a = p.azar;
-	const vida = Math.round(vidaDe(h.oleada) * t.vida * (clase === 4 ? 0.6 + 0.4 * personas : 1) * (p.reglas.dureza ?? 1));
+	const vida = Math.round(vidaDe(h.oleada) * t.vida * (clase === 4 ? 0.6 + 0.4 * personas : 1) * fuerza(p).vida);
 	Object.assign(z, cuerpoNuevo(), {
 		zombi: clase, talla: t.talla, aspecto: t.aspecto, nombre: t.nombre, x: s.x + a.entre(-0.5, 0.5), y: s.y, z: s.z + a.entre(-0.5, 0.5), giro: s.giro ?? 0, alza: 0, vivo: true, vida, vidaMax: vida, protegido: 0, sano: 99,
 		// Los primeros segundos sale del piso y no camina.
-		saca: 1.1, enfria: 1.4, golpea: 0, recarga: PISA.cada * 0.5, calor: (clase === 2 ? 1 : 0.84 + a.n() * 0.34) * Math.min(4.7, 2.3 + h.oleada * 0.17) * t.paso, derribo: 0, baile: 0
+		saca: 1.1, enfria: 1.4, golpea: 0, recarga: PISA.cada * 0.5, calor: (clase === 2 ? 1 : 0.84 + a.n() * 0.34) * Math.min(4.7, 2.3 + h.oleada * 0.17) * t.paso * fuerza(p).paso, derribo: 0, baile: 0
 	});
 	p.eventos.push({ tipo: 'aparece', id: z.id, giro: z.giro });
 	if (clase === 4) p.eventos.push({ tipo: 'ruge', id: z.id });
@@ -92,7 +94,7 @@ export function oleadas(p: Partida) {
 			h.descanso = 0;
 			h.oleada++;
 			h.jefe = h.oleada % 5 === 0;
-			h.porSalir = Math.round(cuantos(h.oleada, g.length) * (h.jefe ? 0.6 : 1));
+			h.porSalir = Math.round(cuantos(h.oleada, g.length) * fuerza(p).cuantos * (h.jefe ? 0.6 : 1));
 			h.sale = 0;
 			p.eventos.push({ tipo: 'oleada', n: h.oleada, empieza: true });
 		}
@@ -207,7 +209,7 @@ function zarpazo(p: Partida, j: Jugador, t: TipoZombi) {
 		if (o.zombi || !enPie(o)) continue;
 		const dx = o.x - j.x, dz = o.z - j.z, d = Math.hypot(dx, dz);
 		if (d > t.alcance + 0.25 || Math.abs(o.y - j.y) > 1.5 * t.talla || (d > 0.5 && (dx * fx + dz * fz) / d < 0.35)) continue;
-		danar(p, o, j, t.dano, 'zarpa', false, o.x, o.y + 1.2, o.z);
+		danar(p, o, j, t.dano * fuerza(p).dano, 'zarpa', false, o.x, o.y + 1.2, o.z);
 		// El empujón no se acumula: rodeado se siente apretado, no lanzado.
 		if (Math.hypot(o.vx, o.vz) < 5) empujar(o, (dx / (d || 1)) * 2.4 * t.talla, 0, (dz / (d || 1)) * 2.4 * t.talla);
 	}
@@ -219,7 +221,7 @@ function pisoton(p: Partida, j: Jugador) {
 		const dx = o.x - j.x, dz = o.z - j.z, d = Math.hypot(dx, dz);
 		// Saltar a tiempo lo esquiva.
 		if (d > PISA.radio || o.y - j.y > 0.75 || o.y - j.y < -1.5) continue;
-		danar(p, o, j, PISA.dano * (1.1 - (d / PISA.radio) * 0.6), 'zarpa', false, o.x, o.y + 0.4, o.z);
+		danar(p, o, j, PISA.dano * fuerza(p).dano * (1.1 - (d / PISA.radio) * 0.6), 'zarpa', false, o.x, o.y + 0.4, o.z);
 		empujar(o, (dx / (d || 1)) * 7, 5, (dz / (d || 1)) * 7);
 	}
 }
