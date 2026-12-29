@@ -60,7 +60,7 @@ async function zombis(p, f, foto, w, tactil) {
 	prueba('fuera, ves a tu compañero', await f.waitForFunction(() => window.pumzaka.hud.viendo, null, { timeout: 15000 }).then(() => true, () => false)); await p.waitForTimeout(300); await foto(`zombis-viendo-${w}`);
 	if (tactil) await sueltos(f, w, 'viendo al compañero');
 	const giro = () => f.evaluate(() => window.pumzaka.controles.giro), g0 = await giro();
-	if (tactil) { const q = await f.evaluate(() => { const z = document.querySelector('.zona'), d = (t, x) => z.dispatchEvent(new PointerEvent(t, { pointerId: 77, pointerType: 'touch', clientX: x, clientY: innerHeight * 0.4, bubbles: true })); d('pointerdown', innerWidth * 0.8); for (let i = 1; i <= 8; i++) d('pointermove', innerWidth * (0.8 - i * 0.03)); d('pointerup', innerWidth * 0.56); return true; }); void q; }
+	if (tactil) await f.evaluate(() => { const z = document.querySelector('.zona'), d = (t, x) => z.dispatchEvent(new TouchEvent(t, { bubbles: true, cancelable: true, changedTouches: [new Touch({ identifier: 77, target: z, clientX: x, clientY: innerHeight * 0.4 })] })); d('touchstart', innerWidth * 0.8); for (let i = 1; i <= 8; i++) d('touchmove', innerWidth * (0.8 - i * 0.03)); d('touchend', innerWidth * 0.56); });
 	else await f.evaluate(() => { window.pumzaka.controles.giro += 0.8; });
 	await p.waitForTimeout(250); const g1 = await giro(); await p.waitForTimeout(900); const g2 = await giro();
 	prueba('mueves la cámara y se queda donde la dejaste', Math.abs(g1 - g0) > 0.15 && Math.abs(g2 - g1) < 0.001, `${g0.toFixed(2)} ${g1.toFixed(2)} ${g2.toFixed(2)}`);
