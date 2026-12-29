@@ -9,7 +9,7 @@
 	import { G, SENCILLA, TIPOS } from '../nucleo/galas';
 	import { casillas, type Casilla } from '../nucleo/pase';
 	import { valen } from '../nucleo/tienda';
-	import { ENTRAR } from '../red/nini';
+	import { ENTRAR_A_COMPRAR } from '../red/nini';
 	import Muestra from './Muestra.svelte';
 	let { j }: { j: Juego } = $props();
 	const p = $derived(j.perfil), m = $derived(p.monedero!), pase = $derived(m.pase!), yo = $derived(m.cuenta), moneda = $derived(m.moneda[1]);
@@ -86,7 +86,7 @@
 			<button class="boton otro" onclick={() => va('ver')}>Volver</button>
 		{:else}
 			{#if pase.listos.length}<button class="boton" id="recoger" disabled={p.ocupado} onclick={recoge}>Recoger {pase.listos.length}</button>
-			{:else if !yo && abierto && !j.escaparate}<a class="boton" id="entrar" href={ENTRAR} onclick={() => { try { sessionStorage.setItem('pumzaka.pase', 'si'); } catch { /* sin memoria: vuelve a la tienda */ } }}>Mi cuenta</a>{/if}
+			{:else if !yo && abierto && !j.escaparate}<a class="boton" id="entrar" href={ENTRAR_A_COMPRAR} onclick={() => { try { sessionStorage.setItem('pumzaka.pase', 'si'); } catch { /* sin memoria: vuelve a la tienda */ } }}>Mi cuenta</a>{/if}
 			<button class="boton otro" onclick={cierra}>Listo</button>
 		{/if}
 	</footer>

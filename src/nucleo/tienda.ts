@@ -12,5 +12,8 @@ export function premioDe(id: unknown): Cosa | null { const q = /^(pinta|gente|es
 /** Si algo está entre lo comprado o recogido con la cuenta. Una pintura vale también para el carro. */
 export function tuya(tipo: Tipo, n: number, mias: readonly string[]) { const t = tipo === 'carro' ? 'pinta' : tipo; return mias.includes(`${t}-${n}`) || (t === 'pinta' && n >= DE_PAGA && mias.includes(VITRINA[n - DE_PAGA]?.id)); }
 export const dolares = (centavos: number) => '$' + (centavos / 100).toFixed(2);
-/** Lo que valen unas monedas, al precio más caro al que se venden: nunca menos de lo que se pagó por ellas. */
-export const valen = (monedas: number, paquetes: readonly { monedas: number; centavos: number }[]) => dolares(monedas * Math.max(0, ...paquetes.map((p) => p.centavos / p.monedas)));
+/** Lo que cuesta juntar unas monedas: el paquete más chico que alcanza, o los que hagan falta del más grande. */
+export const valen = (monedas: number, paquetes: readonly { monedas: number; centavos: number }[]) => {
+	const l = [...paquetes].sort((a, b) => a.monedas - b.monedas), p = l.find((q) => q.monedas >= monedas), g = l.at(-1);
+	return dolares(p ? p.centavos : g ? Math.ceil(monedas / g.monedas) * g.centavos : 0);
+};

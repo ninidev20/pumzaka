@@ -29,6 +29,7 @@ test('lo de la tienda solo lo lleva quien lo tiene', () => {
 test('el precio en dólares nunca dice menos de lo que costaron las monedas', () => {
 	expect(valen(500, paquetes)).toBe('$4.99');
 	for (const p of paquetes) expect(Number(valen(p.monedas, paquetes).slice(1)) * 100).toBeGreaterThanOrEqual(p.centavos - 0.01);
+	expect([1, 250, 251, 500, 750, 5500, 6000].map((n) => valen(n, paquetes))).toEqual(['$2.99', '$2.99', '$4.99', '$4.99', '$8.99', '$39.99', '$79.98']);
 	expect(valen(100, [])).toBe('$0.00');
 });
 test('el arte llega empacado y reemplaza al relleno, punto por punto', async () => {

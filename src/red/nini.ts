@@ -11,6 +11,8 @@ const JUEGO = 'pumzaka';
 export const hayNini = () => !!(import.meta as { env?: Record<string, string> }).env?.BASE_URL?.startsWith('/' + JUEGO) || document.querySelector('meta[name="pumzaka:nini"]')?.getAttribute('content') === 'si';
 /** A entrar en la cuenta, y de vuelta aquí. Con la sesión abierta, es la página de tu cuenta. */
 export const ENTRAR = `/cuenta?volver=${JUEGO}`;
+/** Lo mismo, pero de vuelta a la tienda. */
+export const ENTRAR_A_COMPRAR = ENTRAR + '&tienda';
 /** Los demás juegos de la plataforma. */
 export const RECREO = '/recreo/';
 

@@ -35,4 +35,4 @@ export const CARNAVAL: Pick<Pase, 'id' | 'nombre' | 'precio' | 'dias'> = {
 	]
 };
 /** Lo que contestaría la cuenta el primer día, para enseñar el pase donde no hay cuenta. */
-export const enMuestra = (): Monedero => ({ moneda: ['chenchén', 'chenchenes'], cobra: '', abierta: false, paquetes: [{ id: '500', monedas: 500, centavos: 499 }], cosas: VITRINA.map((a) => ({ id: a.id, precio: 500 })), pase: { ...CARNAVAL, hoy: 1, desde: 0, hasta: 0, tiene: false, recogidos: [], listos: [] }, cuenta: null });
+export const enMuestra = (): Monedero => ({ moneda: ['ninario', 'ninarios'], cobra: '', abierta: false, paquetes: [{ id: '500', monedas: 500, centavos: 499 }], cosas: VITRINA.map((a) => ({ id: a.id, precio: 500 })), pase: { ...CARNAVAL, hoy: 1, desde: 0, hasta: 0, tiene: false, recogidos: [], listos: [] }, cuenta: null });

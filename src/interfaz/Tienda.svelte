@@ -6,7 +6,7 @@
 	import { ARMAS } from '../nucleo/datos';
 	import { G, PINTAS, SENCILLA, TIPOS } from '../nucleo/galas';
 	import { articulo, dolares, nombreArticulo, valen, VITRINA, type Articulo } from '../nucleo/tienda';
-	import { ENTRAR } from '../red/nini';
+	import { ENTRAR_A_COMPRAR } from '../red/nini';
 	import Arma from './Arma.svelte';
 	import Muestra from './Muestra.svelte';
 	let { j }: { j: Juego } = $props();
@@ -62,7 +62,7 @@
 			<div class="bolsas">{#each m.paquetes as q (q.id)}<button disabled={p.ocupado} onclick={() => pagar(q.id)}><span class="moneda">{q.monedas} {monedas}</span><strong>{dolares(q.centavos)}</strong></button>{/each}</div>
 			<ul class="claro">
 				<li>Un solo pago, en la página de {m.cobra}. Aquí nunca vemos tu tarjeta.</li>
-				<li>Solo sirven para la tienda de Pumzaka: no vencen, no se cambian por dinero y no se pasan a otra cuenta.</li>
+				<li>Son de tu cuenta NiniDev20 y sirven en todos sus juegos con tienda. No vencen, no se cambian por dinero y no se pasan a otra cuenta.</li>
 				<li>La compra es final, salvo cuando la ley exija devolver el dinero. Si algo falla, escribe a hola@ninidev20.dev.</li>
 				<li>Las paga una persona adulta. Si eres menor de edad, pídeselo a quien te cuida.</li>
 			</ul>
@@ -85,7 +85,7 @@
 		<span role="status" class={{ malo: !!p.error }}>{p.error || listo || (paso !== 'ver' ? '' : !vende ? 'Vitrina de prueba: todavía no se vende nada.' : mia ? 'Nada de esto cambia la pelea.' : `Son ${valen(vale, m?.paquetes ?? [])}. No cambia la pelea.`)}</span>
 		{#if paso === 'ver' && mia}<button class="boton" onclick={lleva}>Ponérmela</button>
 		{:else if paso === 'ver' && vende && yo}<button class="boton" id="comprar" onclick={() => va('confirmar')}><span class="vale">{vale}</span></button>
-		{:else if paso === 'ver' && vende}<a class="boton" id="entrar" href={ENTRAR}>Mi cuenta</a>{/if}
+		{:else if paso === 'ver' && vende}<a class="boton" id="entrar" href={ENTRAR_A_COMPRAR}>Mi cuenta</a>{/if}
 		{#if paso === 'confirmar'}{#if !falta}<button class="boton" id="pagar" disabled={p.ocupado} onclick={compra}>Comprar</button>{:else if m?.abierta}<button class="boton" onclick={() => va('monedas')}>Más {monedas}</button>{/if}<button class="boton otro" onclick={() => va('ver')}>Volver</button>{:else}<button class="boton otro" onclick={cierra}>Listo</button>{/if}
 	</footer>
 </section>
