@@ -27,6 +27,7 @@
 		{#if j.pantalla === 'menu'}<div class="lista"><span>Idioma</span><div role="radiogroup" aria-label="Idioma">{#each [['es', 'Español'], ['en', 'English']] as const as [v, t]}<button role="radio" aria-checked={habla === v} translate="no" onclick={() => lengua(v)}>{t}</button>{/each}</div></div>{/if}
 		{#each cambios as [k, n]}<label class="marca" for={k}><input id={k} type="checkbox" bind:checked={j.ajustes[k]} onchange={() => j.aplicar()} /><span>{n}</span></label>{/each}
 		<p>Abrió en {(j.medida.listo / 1000).toFixed(2)} s{#if j.medida.fps} · {j.medida.fps} cuadros por segundo · dibuja al {Math.round(j.medida.escala * 100)} %{/if}{#if j.robados} · {j.robados} toques cortados{/if}</p>
+		<p><a href="https://ninidev20.dev/privacidad" target="_blank">Contamos cuánta gente juega, sin saber quién eres</a></p>
 		<button class="boton" onclick={cierra}>Listo</button>
 	</div>
 </section>

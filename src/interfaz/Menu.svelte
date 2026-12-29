@@ -1,5 +1,7 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import type { Juego } from '../juego/juego.svelte';
+	import { cuantaGente } from '../juego/latido';
 	import Ajustes from './Ajustes.svelte';
 	import { mapasDe, NOMBRE_MAPA } from '../nucleo/mapas';
 	import { MODOS } from '../nucleo/reglas';
@@ -16,6 +18,7 @@
 	import Dado from './Dado.svelte';
 	let { j }: { j: Juego } = $props();
 	let abierto = $state(false), escoge = $state(false), perfil = $state<'' | 'nivel' | 'cuenta'>(''), ligas = $state(false);
+	let gente = $state(''); onMount(async () => { gente = await cuantaGente(document.documentElement.lang); });
 	const a = $derived(j.ajustes);
 	const r = $derived(j.perfil.ligas?.[j.aparato === 'tactil' ? 'dedos' : 'mouse'].rango);
 	const n = $derived(j.perfil.nivel), mios = $derived(GENTE.filter((a) => abierta(n.nivel, 'gente', a)));
@@ -25,7 +28,7 @@
 
 {#if j.verTienda}<Tienda {j} cuenta={() => (perfil = 'cuenta')} />{:else if j.armario}<Armario {j} />{:else}
 <main>
-	<div class="titulo"><Logo />{#if j.invitado}<p>Te invitaron a una partida</p>{/if}<div class="par"><button class="cual tuyo" aria-label="Tu nivel: {n.nivel}" onclick={() => (perfil = 'nivel')}><b>Nivel {n.nivel}</b><i><u style:width="{(n.lleva / n.pide) * 100}%"></u></i></button>{#if j.hayServidor && j.perfil.hayCuentas && !j.invitado}<button id="ligas" class="cual tuyo" onclick={() => (ligas = true)}>{#if r && !r.falta}<Placa {r} lado={22} /><b>{nombreRango(r)}</b>{:else}<b>Ligas</b>{/if}</button>{/if}{#if (j.perfil.tienda || j.escaparate) && !j.invitado}<button id="tienda" class="cual tuyo" onclick={() => j.abrirTienda()}><b>Tienda</b></button>{/if}</div></div>
+	<div class="titulo"><Logo />{#if j.invitado}<p>Te invitaron a una partida</p>{:else if gente}<p class="hay" translate="no">{gente}</p>{/if}<div class="par"><button class="cual tuyo" aria-label="Tu nivel: {n.nivel}" onclick={() => (perfil = 'nivel')}><b>Nivel {n.nivel}</b><i><u style:width="{(n.lleva / n.pide) * 100}%"></u></i></button>{#if j.hayServidor && j.perfil.hayCuentas && !j.invitado}<button id="ligas" class="cual tuyo" onclick={() => (ligas = true)}>{#if r && !r.falta}<Placa {r} lado={22} /><b>{nombreRango(r)}</b>{:else}<b>Ligas</b>{/if}</button>{/if}{#if (j.perfil.tienda || j.escaparate) && !j.invitado}<button id="tienda" class="cual tuyo" onclick={() => j.abrirTienda()}><b>Tienda</b></button>{/if}</div></div>
 	<div class="quien">
 		<button aria-label="Personaje anterior" onclick={() => cambia(-1)}>‹</button>
 		<button class="baila" onclick={() => j.saludar()}>Bailar</button>
@@ -86,6 +89,7 @@
 	.par { display: flex; flex-wrap: wrap; gap: 0 8px; } @media (max-width: 400px) { .par i { display: none; } }
 	.tuyo { display: flex; align-items: center; gap: 10px; margin-top: 8px; transform: rotate(-1deg); } .tuyo i { width: 74px; height: 10px; border-radius: 5px; background: #57496b; overflow: hidden; } .tuyo u { display: block; height: 100%; background: var(--turquesa); }
 	.titulo p { margin: 16px 0 0 4px; font-size: 19px; font-weight: 700; width: fit-content; background: var(--tinta); padding: 3px 12px 4px; border-radius: 6px; transform: rotate(-3deg); }
+	.titulo .hay { margin-top: 10px; font-size: 15px; font-weight: 600; transform: none; }
 	.quien { grid-area: 3 / 1; display: flex; gap: 8px; align-items: center; justify-content: center; pointer-events: none; margin-bottom: 16px; }
 	.quien > * { pointer-events: auto; }
 	.quien button { width: 48px; height: 48px; border-radius: 50%; border: 3px solid var(--tinta); background: var(--crema); color: var(--tinta); font: 400 26px/1 var(--letrero); padding: 0 0 4px; }
