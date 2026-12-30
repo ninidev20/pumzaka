@@ -78,7 +78,7 @@ ${COMUN}
 uniform sampler2D uT,uLuz;uniform float uCorta;uniform vec2 uTam;varying vec3 vP,vN;varying vec2 vT,vL;varying vec3 vC;
 void main(){
 	vec2 q=vT*uTam;
-#ifdef GL_OES_standard_derivatives
+#if __VERSION__ >= 300 || defined(GL_OES_standard_derivatives)
 	// Píxeles nítidos de cerca y suaves en su orilla, en cualquier tarjeta.
 	vec2 z=floor(q+.5);q=z+clamp((q-z)/max(fwidth(q),1e-4),-.5,.5);
 #endif
@@ -98,7 +98,7 @@ void main(){
 	if(uDen>.5){
 		vec3 an=abs(vM.xyz);vec2 q=an.x>=an.y&&an.x>=an.z?vec2(-vO.z*sign(vM.x),vO.y):an.y>an.z?vec2(-vO.z,vO.x):vec2(-vO.x*sign(vM.z),vO.y);
 		q=q*uDen+uTam*vec2(.5,.3);
-#ifdef GL_OES_standard_derivatives
+#if __VERSION__ >= 300 || defined(GL_OES_standard_derivatives)
 		vec2 z=floor(q+.5);q=z+clamp((q-z)/max(fwidth(q),1e-4),-.5,.5);
 #endif
 		vec4 t=texture2D(uPx,q/uTam);vec3 a=mix(t.rgb,t.rgb*uPi,t.a);
@@ -153,10 +153,11 @@ void main(){
 const VS_CHISPA = `attribute vec3 aP;attribute vec2 aT;attribute vec4 aC;attribute float aS;uniform mat4 uVP;varying vec2 vT;varying vec4 vC;varying float vS;void main(){vT=aT;vC=aC;vS=aS;gl_Position=uVP*vec4(aP,1.);}`;
 const FS_CHISPA = `precision mediump float;uniform sampler2D uT;varying vec2 vT;varying vec4 vC;varying float vS;void main(){vec4 t=texture2D(uT,vT)*vC;gl_FragColor=vec4(t.rgb*t.a,t.a*(1.-vS));}`;
 
-type Prog = { p: WebGLProgram; a: Record<string, number>; u: Record<string, WebGLUniformLocation | null> };
+type Prog = { vao?: WeakMap<Malla, WebGLVertexArrayObject>; p: WebGLProgram; a: Record<string, number>; u: Record<string, WebGLUniformLocation | null> };
 
 export class Pintor {
 	readonly gl: WebGLRenderingContext;
+	private readonly gl2?: WebGL2RenderingContext;
 	private mundo: Prog; private cosa: Prog; private solida: Prog; private cielo: Prog; private chispa: Prog; private cortina: Prog | null = null; private bCortina!: WebGLBuffer;
 	private tex = new Map<string, WebGLTexture>();
 	private mapa: { v: WebGLBuffer; i: WebGLBuffer; tramos: { tex: NombreTextura; de: number; n: number }[]; pega: { de: number; n: number }; luz: WebGLTexture; sol: number[]; alto: number; aire: Float32Array; niebla: number } | null = null;
@@ -185,7 +186,8 @@ export class Pintor {
 	constructor(gl: WebGLRenderingContext) {
 		this.gl = gl;
 		this.aniso = gl.getExtension('EXT_texture_filter_anisotropic');
-		gl.getExtension('OES_standard_derivatives');
+		if ('createVertexArray' in gl) this.gl2 = gl as WebGL2RenderingContext;
+		else gl.getExtension('OES_standard_derivatives');
 		this.mundo = this.programa(VS_MUNDO, FS_MUNDO);
 		this.cosa = this.programa(VS_COSA(11), FS_COSA);
 		this.solida = this.programa(VS_COSA(1), FS_COSA);
@@ -203,6 +205,14 @@ export class Pintor {
 	}
 
 	private programa(vs: string, fs: string): Prog {
+		// Una sola fuente para ambas versiones. En GLSL ES 3 las derivadas son nativas.
+		if (this.gl2) {
+			const version = '#version 300 es\n';
+			vs = version + vs.replace(/\battribute\b/g, 'in').replace(/\bvarying\b/g, 'out');
+			fs = version + 'out highp vec4 colorFinal;\n' + fs
+				.replace(/^#extension GL_OES_standard_derivatives : enable/, '')
+				.replace(/\bvarying\b/g, 'in').replace(/\btexture2D\b/g, 'texture').replace(/\bgl_FragColor\b/g, 'colorFinal');
+		}
 		const gl = this.gl, p = gl.createProgram()!;
 		for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const) {
 			const h = gl.createShader(t)!;
@@ -322,17 +332,31 @@ export class Pintor {
 		if (p.u.uL) { gl.uniform4fv(p.u.uL, l); gl.uniform3fv(p.u.uLc, k); }
 		gl.uniform1f(p.u.uGris, e.gris);
 	}
-	private cosas(p: Prog, vp: Float32Array, lista: Figura[], fijo: number) {
+	private enlazarMalla(p: Prog, m: Malla) {
 		const gl = this.gl, F = gl.FLOAT, U = gl.UNSIGNED_BYTE;
+		// Los índices de atributos pueden variar entre el programa rígido y el animado.
+		if (this.gl2) {
+			const cache = p.vao ??= new WeakMap<Malla, WebGLVertexArrayObject>();
+			const previo = cache.get(m);
+			if (previo) { this.gl2.bindVertexArray(previo); return; }
+			const vao = this.gl2.createVertexArray();
+			this.gl2.bindVertexArray(vao);
+			if (vao) cache.set(m, vao);
+			for (const i of Object.values(p.a)) gl.enableVertexAttribArray(i);
+		}
+		gl.bindBuffer(gl.ARRAY_BUFFER, m.v);
+		gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.i);
+		gl.vertexAttribPointer(p.a.aP, 3, F, false, 24, 0);
+		gl.vertexAttribPointer(p.a.aN, 3, gl.BYTE, true, 24, 12);
+		gl.vertexAttribPointer(p.a.aC, 4, U, true, 24, 16);
+		gl.vertexAttribPointer(p.a.aH, 2, U, false, 24, 20);
+	}
+	private cosas(p: Prog, vp: Float32Array, lista: Figura[], fijo: number) {
+		const gl = this.gl;
 		gl.uniformMatrix4fv(p.u.uVP, false, vp);
 		gl.uniform1f(p.u.uFijo, fijo);
 		for (const f of lista) {
-			gl.bindBuffer(gl.ARRAY_BUFFER, f.malla.v);
-			gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, f.malla.i);
-			gl.vertexAttribPointer(p.a.aP, 3, F, false, 24, 0);
-			gl.vertexAttribPointer(p.a.aN, 3, gl.BYTE, true, 24, 12);
-			gl.vertexAttribPointer(p.a.aC, 4, U, true, 24, 16);
-			gl.vertexAttribPointer(p.a.aH, 2, U, false, 24, 20);
+			this.enlazarMalla(p, f.malla);
 			gl.uniformMatrix4fv(p.u.uB, false, f.huesos);
 			gl.uniform3fv(p.u.uPal, f.paleta);
 			const d = f.dibujo;
@@ -342,6 +366,7 @@ export class Pintor {
 			gl.uniform3fv(p.u.uBorde, f.borde ?? [0.2, 0.17, 0.2]);
 			gl.drawElements(gl.TRIANGLES, f.malla.n, gl.UNSIGNED_SHORT, 0);
 		}
+		this.gl2?.bindVertexArray(null);
 	}
 	private quads(vp: Float32Array, q: Quads, tex: string) {
 		if (!q.n) return;

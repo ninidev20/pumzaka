@@ -20,8 +20,71 @@ function guante(f: Forma, lado: number, cerrado = true) {
 	f.caja(lado * 0.04, y - 0.02, 0, 0.012, 0.05, 0.07, ACEN, 0.005);
 }
 
+/** Detalles para primeros planos. Comparten la paleta y los huesos del modelo ligero. */
+function acabado(f: Forma, quien: number) {
+	f.con(H.cabeza, () => {
+		for (const s of [-1, 1]) {
+			if (quien === 0 || quien === 3) {
+				// Iris, reflejo y pecas.
+				f.bola(s * 0.058, 0.201, -0.154, 0.013, 0x874325, 1.18, 0.36, 8);
+				f.bola(s * 0.058, 0.205, -0.158, 0.009, OSC, 1.35, 0.4, 8);
+				f.bola(s * 0.058 + 0.005, 0.214, -0.162, 0.005, CREMA, 1, 0.5, 6);
+				for (let i = 0; i < 3; i++) f.bola(s * (0.062 + i * 0.012), 0.153 + (i % 2) * 0.007, -0.14, 0.004, P(4, 0.65), 1, 1, 6);
+			}
+			if (quien === 0) {
+				// Remaches y protectores de oído bajo el casco.
+				f.caja(s * 0.155, 0.195, 0, 0.061, 0.116, 0.106, OSC, 0.023);
+				f.caja(s * 0.183, 0.195, 0, 0.022, 0.087, 0.074, GORRO, 0.01);
+				f.tubo(s * 0.031, 0.341, -0.208, -0.199, 0.006, METAL, 8);
+			} else if (quien === 1) {
+				// Reflejos del arco y filtros laterales.
+				f.en(s * 0.062, 0.225, -0.204, 0, 0, -0.46, () => f.tabla(0, 0, 0, 0.012, 0.052, 0.004, CREMA));
+				f.tubo(s * 0.139, 0.13, -0.185, -0.122, 0.04, OSC, 12);
+				f.tubo(s * 0.139, 0.13, -0.19, -0.185, 0.03, ACEN, 12);
+				f.tubo(s * 0.139, 0.13, -0.194, -0.19, 0.018, METAL, 10);
+			} else if (quien === 2) {
+				f.en(s * 0.07, 0.208, -0.17, 0, 0, -0.48, () => f.tabla(0, 0, 0, 0.012, 0.054, 0.004, P(7, 1.4)));
+			} else {
+				// Aros concéntricos de los audífonos.
+				f.en(s * 0.195, 0.185, 0.01, 0, s * Math.PI / 2, 0, () => {
+					f.tubo(0, 0, -0.004, 0.008, 0.056, OSC, 16);
+					f.tubo(0, 0, 0.008, 0.012, 0.043, LENTE, 16);
+					f.tubo(0, 0, 0.012, 0.014, 0.033, GORRO, 16);
+				});
+			}
+		}
+		if (quien === 2) {
+			// Trenza bicolor en la cinta del pintao.
+			for (let i = 0; i < 32; i++) f.en(0, 0.361, 0, 0, i * Math.PI / 16, 0, () =>
+				f.en(0, 0, 0.155, 0, 0, i % 2 ? 0.55 : -0.55, () => f.tabla(0, 0, 0, 0.012, 0.026, 0.024, CREMA)));
+		}
+		if (quien === 3) {
+			for (let i = 0; i < 3; i++) f.en(0.044 - i * 0.044, 0.272, -0.148, 0, 0, -0.58, () =>
+				f.torno([[0, -0.066 + i * 0.009], [0.025, 0], [0.017, 0.039], [0, 0.05]], i === 0 ? LENTE : CUERO, 8, true));
+		}
+	});
+	f.con(H.torso, () => {
+		// Herrajes y emblema de la mochila, visibles al correr.
+		for (const s of [-1, 1]) {
+			f.caja(s * 0.071, 0.237, 0.26, 0.024, 0.068, 0.012, CUERO, 0.004);
+			f.tabla(s * 0.071, 0.233, 0.269, 0.03, 0.015, 0.007, METAL);
+		}
+		f.caja(0, 0.354, 0.228, 0.134, 0.108, 0.024, OSC, 0.012);
+		if (quien === 3) {
+			for (const s of [-1, 1]) f.en(s * 0.009, 0.354 + s * 0.02, 0.244, 0, 0, -0.65, () => f.tabla(0, 0, 0, 0.024, 0.06, 0.008, LENTE));
+			f.tabla(0, 0.354, 0.244, 0.068, 0.016, 0.008, LENTE);
+		} else {
+			for (let i = 0; i <= quien; i++) f.en((i - quien / 2) * 0.034, 0.354, 0.244, 0, 0, -0.32, () => f.tabla(0, 0, 0, 0.018, 0.065, 0.008, ACEN));
+		}
+	});
+	for (const pie of [H.pieI, H.pieD]) f.con(pie, () => {
+		f.caja(0, 0, -0.097, 0.086, 0.085, 0.022, P(3, 0.75), 0.011);
+		for (let i = 0; i < 3; i++) f.tabla(0, -0.302 - i * 0.016, -0.11 - i * 0.021, 0.09, 0.009, 0.034, CREMA);
+	});
+}
+
 /** Cuerpo entero. `cabeza` elige quién es: 0 capataza, 1 soldador, 2 el del pintao, 3 mensajera. */
-export function personaje(cabeza: number): Forma {
+export function personaje(cabeza: number, detalle = false): Forma {
 	const f = new Forma();
 	f.con(H.cadera, () => {
 		f.caja(0, 0.0, 0, 0.35, 0.22, 0.24, PANT, 0.06);
@@ -70,6 +133,7 @@ export function personaje(cabeza: number): Forma {
 		for (const s of [-1, 1]) f.en(s * 0.075, 0.36, -0.166, 0, 0, s * 0.42, () => f.caja(0, 0, 0, 0.06, 0.24, 0.018, P(1, 1.3), 0.008));
 	});
 	f.con(H.cabeza, () => cabezas(f, cabeza));
+	if (detalle && cabeza < 4) acabado(f, cabeza);
 	return f;
 }
 

@@ -159,7 +159,8 @@ export class Juego {
 			aparato: (a) => (this.aparato = a)
 		});
 		if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) this.controles.usa('tactil');
-		const gl = lienzo.getContext('webgl', { alpha: false, antialias: true, powerPreference: 'high-performance', stencil: false }) as WebGLRenderingContext | null;
+		const opciones: WebGLContextAttributes = { alpha: false, antialias: true, powerPreference: 'high-performance', stencil: false };
+		const gl = lienzo.getContext('webgl2', opciones) ?? lienzo.getContext('webgl', opciones);
 		if (!gl) { this.pantalla = 'error'; this.aviso = 'Este navegador no tiene WebGL encendido, y Pumzaka lo necesita para dibujar.'; return; }
 		this.gl = gl;
 		lienzo.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.pantalla = 'error'; this.aviso = 'La tarjeta de video se reinició. Recarga la página para seguir.'; });
@@ -408,6 +409,7 @@ export class Juego {
 		this.pintor.ancho = a;
 		this.pintor.alto = b;
 		this.esc.chispas.cuanto = t.chispas;
+		this.esc.detalleCercano = q === 'alta' && (this.ajustes.calidad !== 'auto' || this.ajuste.paso === 0);
 		this.medida.escala = Math.round(s * 100) / 100;
 	}
 
