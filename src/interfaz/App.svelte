@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { miSala, oirAmigos } from '../juego/amigos';
 	import { Juego } from '../juego/juego.svelte';
 	import Dichos from './Dichos.svelte';
 	import Estreno from './Estreno.svelte';
@@ -14,7 +15,10 @@
 	let roto = $state('');
 	onMount(() => {
 		try { j = new Juego(lienzo); if (location.hash.startsWith('#prueba')) Object.assign(window, { pumzaka: j }); } catch (e) { roto = 'Algo no arrancó en este aparato: ' + (e instanceof Error ? e.message : e); }
+		void oirAmigos();
 	});
+	// Sin partida en línea no hay adónde invitar.
+	$effect(() => { if (!j?.red) miSala(null); });
 </script>
 
 <canvas bind:this={lienzo} tabindex="-1" aria-label="Pumzaka"></canvas>
