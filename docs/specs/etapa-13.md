@@ -1,40 +1,33 @@
 # Etapa 13: tienda
 
-**Regla de fondo.** Se vende pintura, nunca ventaja. Nada de cajas, sorteos ni moneda inventada: precio en dólares, y lo que ves es lo que te llevas.
+**Regla de fondo.** Se vende pintura, nunca ventaja. Nada de cajas ni sorteos: ves lo que te llevas y cuánto es en dólares.
+
+Se paga con **ninarios**, la moneda de la cuenta NiniDev20: el mismo saldo sirve en todos sus juegos con tienda. El saldo, las compras y los precios viven en [ninidev20.dev](https://github.com/ninidev20/ninidev20.dev); este repositorio solo pone las pantallas. **La venta está apagada.**
 
 ## Cómo se compra
 1. **Vitrina.** Diez pinturas. Al tocar una te la pruebas en 3D, en cualquier arma o carro, aunque no tengas cuenta.
-2. **Confirmar.** Una pantalla aparte dice qué es, cuánto cuesta, que es un solo pago y cómo se devuelve.
-3. **Pagar.** En la página de quien cobra. Aquí nunca pasa una tarjeta.
-4. **Al volver.** La entrega la decide el aviso firmado de quien cobra, no la página a la que regresas.
-5. **Recibo y devolución.** En «Mis compras». Siete días para devolverla con un botón, sin dar explicaciones.
+2. **Entrar.** Comprar pide la cuenta NiniDev20. Entras y vuelves a la tienda.
+3. **Monedas.** Cinco paquetes a precio fijo, en la página de quien cobra. Aquí nunca pasa una tarjeta. Las monedas las abona un aviso firmado, no la página a la que regresas.
+4. **Confirmar.** Una pantalla aparte dice cuánto es en monedas y en dólares, cuánto te queda y cómo se devuelve.
+5. **Mis compras.** Siete días para devolver una pintura con un botón y recuperar tus monedas. Comprar monedas es una compra final, salvo cuando la ley exija devolver el dinero; si algo falla, se escribe a hola@ninidev20.dev.
 
 Una pintura sirve en todas las armas y todos los carros. Los bots no usan lo que se vende.
 
-## Para que nadie salga perdiendo
-| Si pasa esto | Se hace esto |
-|---|---|
-| El aviso llega dos veces | Se entrega una sola |
-| Alguien paga dos veces lo mismo | El segundo pago se devuelve solo |
-| Borra la cuenta mientras paga | El dinero se devuelve solo |
-| El aviso trae otro precio o una firma mala | No se entrega, y queda anotado |
-| Quien cobra está caído | La compra o la devolución queda como estaba, y se dice |
-| Compra demasiado | Hay un tope de $50 en 30 días por cuenta |
-| Devuelve a cada rato | Tres devoluciones solas en 90 días; después lo ve una persona |
+## Las piezas
+- `src/red/nini.ts` habla con la cuenta. Solo busca cuenta donde el juego está publicado, en `/pumzaka`; en un archivo suelto o en un servidor propio no hay tienda.
+- `src/interfaz/Tienda.svelte` son las pantallas y `src/nucleo/tienda.ts` dice qué pintura es cada cosa.
+- `src/arte/llega.ts` recibe el arte definitivo después de arrancar y reemplaza al relleno: así el dibujo no está en el código abierto ni frena la primera carga. Lo empaca `herramientas/empacar.ts`.
+- `bun pruebas/cuenta-falsa.ts` abre el juego en `localhost:8126/pumzaka/` con una cuenta y un cobro de mentira.
 
-Al borrar la cuenta se borra todo, menos los recibos, que quedan sin nombre porque son dinero.
+## Qué se puede falsificar
+Todo lo que corre en el navegador se puede cambiar: alguien puede ponerse cualquier pintura en su propia pantalla. No puede inventarse monedas ni compras, porque esas se cuentan en la cuenta y no aquí. **Nada que dé monedas puede salir de lo que diga el juego.**
 
-## Quién cobra
-Todavía nadie. `servidor/tienda.ts` define lo que debe saber hacer (`Cobro`: abrir la página de pago, devolver y leer un aviso firmado) y trae uno de ensayo que recorre todo el camino sin mover dinero:
-
-`COBRO=ensayo CUENTAS=/tmp/ensayo.db bun run servidor`
-
-Ese ensayo regala lo que se «compra»: no se usa con gente. Sin `COBRO`, la tienda no aparece.
+En las partidas en línea nadie más ve lo comprado todavía: el servidor propio tendrá que preguntarle a la cuenta NiniDev20 qué tiene cada quien. Mientras no lo haga, lo de la tienda se quita al entrar.
 
 ## Por decidir antes de abrir
-- Quién cobra. Tiene que aceptar juegos y compradores menores de edad, o la tienda pedirá mayoría de edad.
-- Los precios. Los de ahora ($1.99 y $2.99) son de ensayo. Bajo dos dólares, la tarifa fija de cobrar se come buena parte.
-- Las diez pinturas.
-- Términos, privacidad y reglas para menores, con alguien que sepa de leyes.
+- Que quien cobre confirme que acepta monedas y pase en un juego que también juegan menores.
+- El precio de las pinturas: 250 y 500 ninarios son una propuesta. Los paquetes ya están decididos: 250 por 2.99, 500 por 4.99, 1000 por 8.99, 2500 por 19.99 y 5500 por 39.99 USD.
+- La licencia del arte.
+- Términos y reglas para menores, con alguien que sepa de leyes.
 
 **Falta:** una compra de verdad que entre, se entregue y se devuelva. Hasta entonces esta etapa no está lista.

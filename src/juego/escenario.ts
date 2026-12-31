@@ -14,7 +14,8 @@ import { Chispas, plano, S } from '../motor/chispas';
 import { giroCorto, giroXYZ, hacia, mezclar, por, topar } from '../motor/mates';
 import { arma, bandera, bola, brazoPropio, cargador, cohete, barricada, engranaje, granada, hilo, olla, torreta, trampa, tripode, personaje, raspao, puesto, PINTA, PUNTOS } from '../motor/modelos';
 import { Quads, type Dibujo, type Camara, type Escena, type Figura, type Luz, type Malla, type Pintor } from '../motor/pintor';
-import { lamina, PINTADO, TELAS } from '../arte/pintas';
+import { laminaDe } from '../arte/llega';
+import { PINTADO, TELAS } from '../arte/pintas';
 import { ESPRAY, G, pintaDe, type Pegado } from '../nucleo/galas';
 import { ASPECTOS, paletaDe } from './aspectos';
 
@@ -83,7 +84,7 @@ export class Escenario {
 		if (!r) { const q = PINTADO[n]; this.vestidas.set(k, (r = { paleta: paletaDe(q.colores ?? PINTA[t]), dibujo: { clave: 'pinta' + n, densidad: 170, brilla: q.brilla, pinta: q.pinta }, trazo: q.trazo })); }
 		return r;
 	}
-	private telas = TELAS.map((pinta, i): Dibujo => ({ clave: 'tela' + i, densidad: 118, pinta }));
+	private telas = TELAS.map((_, i): Dibujo => ({ clave: 'tela' + i, densidad: 118, pinta: () => TELAS[i]() }));
 	private tela(j: { aspecto: number }) { const n = ASPECTOS[j.aspecto % ASPECTOS.length].tela; return n === undefined ? undefined : this.telas[n]; }
 	/** El último espray de cada quien. */
 	private pegados = new Map<number, Pegado & { n: number; t: number }>();
@@ -114,8 +115,10 @@ export class Escenario {
 		this.hilo = pintor.malla(hilo());
 		this.carros = { pickup: pintor.malla(pickup()), tanque: pintor.malla(tanque()), heli: pintor.malla(heli()), avion: pintor.malla(avion()) };
 		this.paraguas = pintor.malla(paraguas());
-		pintor.lamina = lamina;
+		pintor.lamina = laminaDe;
 	}
+	/** Llegó el arte: lo que ya se había pintado con el relleno se vuelve a pintar. */
+	repintar() { this.vestidas.clear(); this.pintor.olvidar(/^(pinta|tela|esprais)/); }
 	limpiar() { this.rodados.clear(); this.pegados.clear(); this.vistas.clear(); this.chispas.limpiar(); this.cohetes.clear(); this.golpeadas.clear(); this.luces = []; }
 
 	vista(j: { id: number; aspecto: number; x: number; y: number; z: number; giro: number; alza: number }): Vista {

@@ -5,7 +5,7 @@ export const PERSONAJES = [
 	{ nombre: 'Careta', oficio: 'De soldar', dice: 'Aquí va su frase, que ocupa más o menos una línea y media.' },
 	{ nombre: 'Sombrero', oficio: 'Del campo', dice: 'Aquí va su frase, que ocupa más o menos una línea y media.' },
 	{ nombre: 'Gorra', oficio: 'De la calle', dice: 'Aquí va su frase, que ocupa más o menos una línea y media.' }
-] as const;
+];
 export interface Aspecto { /** Qué tela de `TELAS` lleva la chaqueta. */ tela?: number; cabeza: number; colores: [number, number, number, number, number, number, number] }
 // chaqueta, pantalón, acento, piel, botas y guantes, cabeza, lentes
 export const ASPECTOS: Aspecto[] = [
