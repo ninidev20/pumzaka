@@ -18,14 +18,16 @@ test('cada colección tiene motivos y composiciones distintas para cada objeto, 
 });
 test('las ocho mudas del pase tienen mallas realmente distintas y nombres propios',()=>{
 	const mallas=new Set<string>();
+	const forma=(v:number[])=>hash(new Uint8Array(new Float32Array(v.filter((_,i)=> i%12<6 || i%12===10)).buffer));
 	for(const [id,nombre] of Object.entries(TRAJES)){
 		const n=+id;
 		const base=personaje(ASPECTOS[n].cabeza), traje=personaje(ASPECTOS[n].cabeza,n);
 		expect(nombre.length).toBeGreaterThan(5);
-		expect(traje.v).not.toEqual(base.v);
+		expect(forma(traje.v)).not.toBe(forma(base.v));
+		for(let h=0;h<11;h++) expect(traje.v.some((v,i)=>i%12===10 && v===h)).toBe(true);
 		expect(traje.i.length).toBeGreaterThan(100);
 		expect(traje.v.every(Number.isFinite)).toBe(true);
-		mallas.add(hash(new Uint8Array(new Float32Array(traje.v).buffer)));
+		mallas.add(forma(traje.v));
 		expect(tuya('gente',n,[`gente-${n}`])).toBe(true);
 	}
 	expect(mallas.size).toBe(8);
