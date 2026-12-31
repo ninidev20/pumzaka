@@ -121,7 +121,7 @@
 				{#if paso === 'confirmar'}{#if falta}<li>Tienes {yo?.saldo ?? 0} {moneda}: te faltan {falta}.</li>{:else}<li>Te quedan {(yo?.saldo ?? 0) - pase.precio} {moneda}.</li>{/if}{/if}
 				<li>{dia === 1 ? 'Hoy recoges el premio del primer día.' : `Hoy recoges de una vez los ${dia} premios que van.`} Si un día no entras, el tuyo te espera.</li>
 				{#if paso === 'confirmar'}<li>Con ninarios puedes devolverlo en 7 días si no recogiste premios de pago.</li>{/if}
-				{#if pase.id === 'pase-1'}<li>Fundador es la pintura exclusiva de este primer pase. Recógela desde el día 1.</li>{/if}
+				{#if pase.dias[0]?.[0] === 'pinta-21'}<li>Fundador se incluye en compras hasta el 31 de diciembre de 2027 (hora de Panamá). Puedes recogerla después.</li>{/if}
 				<li>Se paga una sola vez: no se renueva solo.</li>
 				<li>Son {pagos.length} premios fijos, los que ya viste. Nada sale al azar ni cambia la pelea.</li>
 				{#if pase.hasta === 0}<li>El pase y tus premios no caducan.</li>{:else}<li>Termina el {fecha(pase.hasta - 1)}. Después todavía puedes recoger lo tuyo.</li>{/if}
