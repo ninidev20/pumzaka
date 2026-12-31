@@ -49,7 +49,7 @@
 		{:else}<button class="dispara turbo" aria-label="Turbo" data-b="disparar"><b>Turbo</b></button>{/if}
 		{#if carro.maneja && carro.clase === 'heli'}<button class="salta" aria-label="Subir" data-b="saltar">{@render flecha('M4 15l8-9 8 9')}</button><button class="barre" aria-label="Bajar" data-b="agachar">{@render flecha('M4 9l8 9 8-9')}</button>{/if}
 		{#if carro.maneja && carro.clase === 'pickup'}<button class="barre freno" aria-label="Freno de mano" data-b="saltar">Freno</button>{/if}
-		{#if carro.maneja && carro.clase !== 'heli' && carro.clase !== 'avion'}<button class="salta pita" aria-label="Pitar" data-b="bailar">Pito</button>{/if}
+		{#if carro.maneja && carro.clase !== 'heli' && carro.clase !== 'avion'}<button class="salta pita" aria-label="Tocar bocina" data-b="bailar">Bocina</button>{/if}
 	{:else}
 		{#if !libre || arma === 'bazuca'}<button class="dispara" aria-label="Disparar" data-b="disparar"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="none" stroke="currentColor" stroke-width="2.6" /><path d="M12 1v6M12 17v6M1 12h6M17 12h6" stroke="currentColor" stroke-width="2.6" /></svg></button>{/if}
 		{#if !libre || arma === 'sniper'}<button class={['apunta', { si: apunta }]} aria-label="Apuntar" data-b="apuntar"><svg viewBox="0 0 24 24"><path d="M2 12s4-6.500 10-6.500S22 12 22 12s-4 6.500-10 6.500S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2.600" /><circle cx="12" cy="12" r="3" fill="currentColor" /></svg></button>{/if}

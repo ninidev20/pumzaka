@@ -11,7 +11,7 @@ export const BAILES = ['El Meneo', 'La Culebra', 'La Lancha', 'El Sueñito', 'La
 export const EFECTOS = ['Confeti', 'Fuegos', 'Hielo raspao', 'Luciérnagas', 'Pixelazo', 'Serpentinas', 'Culecazo', 'Lentejuelas', 'Espuma'] as const;
 export const ESPRAIS = ['Pumzaka', 'Rana dorada', 'Raspao', 'Don Lunes', 'Diablo rojo', 'Buen juego', 'Sancocho', 'Te vi', 'Corona', 'Trompeta', 'Globo de agua', 'Máscara', 'Tambor', 'Cisterna', 'Sardina', 'Viva la tuna'] as const;
 
-export const BOCINAS = ['Pito', 'Corneta de bus', 'Tamborera', 'Pajarito', 'Desafinada', 'Silbato', 'Murga', 'Cisterna', 'Cohetes'] as const;
+export const BOCINAS = ['Bocina clásica', 'Corneta de bus', 'Tamborera', 'Pajarito', 'Desafinada', 'Silbato', 'Murga', 'Cisterna', 'Cohetes'] as const;
 
 /** Una pintura por arma, en el orden de `TIPOS`, y luego baile, efecto, espray, pintura del carro y bocina.
  * Lo nuevo va al final: las cuentas guardan estos números en orden. */
