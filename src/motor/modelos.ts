@@ -79,9 +79,9 @@ export function personaje(cabeza: number, traje = 0): Forma {
 function personajeCarnaval(quien: number, traje: number): Forma {
 	const f = new Forma(), n = traje - 16;
 	const oro=0xe9b75a, blanco=0xfff1d8, negro=0x292433, rojo=0xb94950, azul=0x285f82;
-	const chaqueta=[0x8e2142,0x1d737e,0xffead1,0x72479f,0x404953,0x25252e,0x253a74,0x956846][n];
-	const bajo=[0xece0c6,0x25575d,0x285f82,0x36304c,0x333e47,0x292732,0x38528d,0x655240][n];
-	const zapato=[0x33242d,0x1c4850,0x88522e,0xf2e8dd,0x292e34,0x211f27,0x51344d,0x44302b][n];
+	const chaqueta=[0x8e2142,0x1b8d89,0xffead1,0x72479f,0x404953,0x25252e,0x253a74,0x956846][n];
+	const bajo=[0xece0c6,0xe9a947,0x285f82,0x36304c,0x333e47,0x292732,0x38528d,0x655240][n];
+	const zapato=[0x33242d,0xf5eddb,0x88522e,0xf2e8dd,0x292e34,0x211f27,0x51344d,0x44302b][n];
 	const perilla=(x:number,y:number,z:number,c:Color=oro)=>f.bola(x,y,z,.017,c,1,.45,8);
 	const perfil=(p:[number,number][],c:Color,ax=1,az=1,lados=12)=>f.torno(p,c,lados,true,ax,az);
 	const caja=(x:number,y:number,z:number,w:number,h:number,d:number,c:Color,b=.015)=>f.caja(x,y,z,w,h,d,c,b);
@@ -92,6 +92,7 @@ function personajeCarnaval(quien: number, traje: number): Forma {
 		if(n===0||n===6) {caja(0,.075,0,.36,.064,.26,oro);for(const s of [-1,1])caja(s*.094,-.07,.10,.15,.21,.065,chaqueta,.025);}
 		else if(n===2){perfil([[.196,.11],[.23,.035],[.235,-.10],[.21,-.13]],chaqueta,1,.66,14);perfil([[.23,-.084],[.235,-.13]],rojo,1,.68,14);}
 		else if(n===3){caja(0,.035,0,.372,.14,.27,chaqueta,.035);caja(0,-.033,0,.37,.035,.26,negro,.01);}
+		else if(n===1){caja(0,.085,0,.36,.043,.255,bajo,.012);tira(-.023,.05,-.131,.018,.09,-.32,blanco);tira(.023,.05,-.131,.018,.09,.32,blanco);}
 		else if(n===5){caja(0,.085,0,.35,.045,.255,blanco,.01);for(const s of [-1,1])caja(s*.092,-.09,.095,.154,.22,.07,chaqueta,.018);}
 		else {caja(0,.08,0,.36,.06,.26,negro);caja(0,.08,-.141,.075,.046,.025,oro,.008);}
 	});
@@ -107,14 +108,25 @@ function personajeCarnaval(quien: number, traje: number): Forma {
 			}
 			tira(0,.25,-.169,.082,.37,-.63,blanco);caja(0,.455,0,.20,.064,.19,negro);
 			break;
-		case 1: // Culequero: neopreno sin chaleco, tirantes, tanque doble y boquillas.
-			perfil([[.12,.01],[.167,.08],[.19,.33],[.165,.43],[.085,.48]],chaqueta,1,.69);
-			caja(0,.262,-.13,.23,.27,.03,0xedb759,.035);
-			for(const s of [-1,1]){
-				tira(s*.105,.30,-.152,.035,.32,s*.12,negro);
-				f.en(s*.12,.23,.18,0,0,0,()=>{perfil([[.07,-.17],[.09,-.12],[.09,.13],[.06,.17]],0xe7b54b,1,1,12);caja(0,.19,0,.055,.06,.07,negro);});
+		case 1: // Culequero: camisa hawaiana abierta, bermudas y mochila de agua.
+			f.caja(0,.235,0,.365,.40,.248,chaqueta,.037,[1.10,.96]);
+			caja(0,.31,-.124,.108,.25,.021,blanco,.009);
+			for(const q of [-1,1]){
+				tira(q*.069,.396,-.141,.067,.126,q*.55,chaqueta);
+				for(const [x,y] of [[q*.11,.19],[q*.145,.325]]){
+					for(let i=0;i<5;i++){const a=i*2*Math.PI/5;f.bola(x+Math.cos(a)*.019,y+Math.sin(a)*.019,-.13,.017,0xf58061,1,.32,6);}
+					f.bola(x,y,-.143,.012,0xffdc82,1,.43,8);
+					tira(x-q*.022,y-.031,-.133,.014,.039,q*.52,0xa3d87a);
+				}
+				tira(q*.14,.29,-.149,.027,.29,q*.12,0x253f55);
 			}
-			caja(0,.13,.21,.26,.05,.15,negro);break;
+			for(let i=0;i<3;i++)perilla(0,.13+i*.055,-.145,0xe7bb66);
+			// Mochila de agua de plástico de juguete, una sola forma redondeada.
+			caja(0,.24,.188,.26,.32,.15,0x68c4eb,.047);
+			caja(0,.24,.269,.17,.20,.025,0xafecf4,.017);
+			caja(0,.28,.286,.17,.11,.016,0x1d8fca,.01);
+			caja(0,.414,.188,.10,.045,.10,0xf7ba5b,.012);
+			break;
 		case 2: // Tamborilero: camisa folclórica de mangas abullonadas y poncho con flecos.
 			perfil([[.16,.02],[.177,.13],[.21,.4],[.088,.48]],blanco,1,.65);
 			perfil([[.22,.12],[.23,.23],[.27,.37],[.10,.48]],chaqueta,1,.64,16);
@@ -156,7 +168,7 @@ function personajeCarnaval(quien: number, traje: number): Forma {
 	for(const [b,s,m] of [[H.brazoI,-1,H.manoI],[H.brazoD,1,H.manoD]] as const){
 		f.con(b,()=>{
 			const r=[.092,.076,.112,.105,.12,.078,.09,.106][n], col=n===1?PIEL:chaqueta;
-			if(n===1){perfil([[0,.03],[.075,.025],[.082,-.06],[.078,-.12]],chaqueta);perfil([[.075,-.104],[.075,-.19],[.062,-.28],[0,-.31]],PIEL);}
+			if(n===1){perfil([[0,.039],[.087,.027],[.095,-.045],[.092,-.13],[.077,-.145]],chaqueta);perfil([[.092,-.115],[.094,-.132],[.086,-.145]],0xffd27e);perfil([[.071,-.132],[.075,-.19],[.063,-.272],[0,-.305]],PIEL);}
 			else perfil([[0,.04],[r*.72,.03],[r,-.025],[r*.96,-.16],[.075,-.275],[0,-.30]],col,1,1,12);
 			if(n===2)perfil([[.085,-.17],[.109,-.19],[.088,-.24]],rojo);
 			if(n===4)caja(s*.082,-.11,0,.075,.19,.19,0x966d38,.028);
@@ -173,21 +185,32 @@ function personajeCarnaval(quien: number, traje: number): Forma {
 	for(const [a,b] of [[H.musloI,H.pieI],[H.musloD,H.pieD]] as const){
 		f.con(a,()=>{
 			const r=[.10,.095,.107,.115,.13,.095,.102,.114][n];
-			perfil([[0,.05],[.085,.04],[r,-.045],[r*.94,-.21],[.084,-.36],[0,-.39]],bajo);
-			if(n===1||n===3)perfil([[r*.95,-.19],[r*1.03,-.20],[r*1.03,-.24]],n===1?0xedb759:negro);
+			if(n===1){
+				perfil([[0,.05],[.091,.04],[.107,-.03],[.105,-.23],[.106,-.255]],bajo);
+				perfil([[.106,-.232],[.108,-.239],[.108,-.255]],0xffd27e);
+				perfil([[.076,-.25],[.078,-.29],[.082,-.36],[0,-.39]],PIEL);
+				caja(0,-.14,-.091,.094,.11,.035,0xd99039,.012);
+				caja(0,-.105,-.114,.10,.032,.017,0xffc264,.006);
+			} else perfil([[0,.05],[.085,.04],[r,-.045],[r*.94,-.21],[.084,-.36],[0,-.39]],bajo);
+			if(n===3)perfil([[r*.95,-.19],[r*1.03,-.20],[r*1.03,-.24]],negro);
 			if(n===4)caja(0,-.14,-.085,.14,.20,.08,0x966d38,.024);
 			if(n===7)caja(.02,-.14,-.096,.12,.14,.045,chaqueta,.018);
 		});
 		f.con(b,()=>{
 			const alto=[-.16,-.24,-.30,-.28,-.09,-.30,-.115,-.115][n], r=[.092,.09,.085,.096,.12,.083,.10,.102][n];
-			perfil([[0,.045],[.08,.04],[r,-.08],[r,alto],[.09,-.30],[.083,-.34]],n===1?0x25575d:bajo);
+			if(n===1){
+				perfil([[0,.045],[.078,.04],[.085,-.06],[.081,-.17],[.065,-.28]],PIEL);
+				perfil([[.066,-.25],[.078,-.26],[.079,-.33],[.075,-.345]],blanco);
+				perfil([[.08,-.265],[.08,-.284]],chaqueta);
+			} else perfil([[0,.045],[.08,.04],[r,-.08],[r,alto],[.09,-.30],[.083,-.34]],bajo);
 			if(n===0||n===4||n===6||n===7){perfil([[r,-.10],[r*1.1,-.115],[r*1.1,-.15],[r,-.17],[r,-.29],[.09,-.34]],zapato);for(let k=0;k<3;k++)caja(0,-.18-k*.036,-r,.09,.02,.015,n===6?oro:negro,.003);}
 			else if(n===3)perfil([[r,-.22],[r*1.03,-.24],[r,-.32]],blanco);
 			if(n===4)caja(0,-.035,-.082,.15,.15,.06,0x966d38,.025);
 			const ancho=[.17,.19,.155,.184,.19,.151,.165,.18][n], largo=[.27,.31,.24,.27,.30,.25,.27,.29][n];
 			f.caja(0,-.36,-.045,ancho,.10,largo,zapato,.032,[.86,.9],.015);
 			caja(0,-.412,-.045,ancho+.013,.03,largo+.012,n===3?blanco:negro,.008);
-			if(n===3||n===7)for(let k=0;k<3;k++)caja(0,-.312,-.098-k*.026,.075,.015,.016,blanco,.003);
+			if(n===1){caja(0,-.36,-.146,.16,.043,.07,chaqueta,.016);caja(0,-.331,-.035,.11,.033,.095,0xe7a74a,.01);}
+			if(n===1||n===3||n===7)for(let k=0;k<3;k++)caja(0,-.312,-.098-k*.026,.075,.015,.016,blanco,.003);
 		});
 	}
 	f.con(H.cabeza,()=> {
@@ -203,10 +226,12 @@ function personajeCarnaval(quien: number, traje: number): Forma {
 			perfil([[.164,.29],[.177,.32],[.17,.44],[.14,.47],[0,.47]],chaqueta,1,.92,16);
 			perfil([[.17,.31],[.179,.33],[.175,.35]],oro,1,.92,16);caja(0,.30,-.08,.32,.025,.26,negro,.009);
 			f.en(0,.44,-.02,-.17,0,-.18,()=>{perfil([[.026,0],[.053,.065],[.061,.14],[.036,.19],[0,.21]],blanco,1,.48,10);});break;
-		case 1: // Gafas de buceo y snorkel.
-			caja(0,.227,-.148,.29,.115,.054,negro,.026);for(const s of [-1,1])caja(s*.066,.227,-.18,.108,.077,.019,0x83d9d6,.016);
-			caja(.17,.29,.017,.048,.26,.052,0xedb759,.012);caja(.127,.414,.017,.12,.048,.052,0xedb759,.012);caja(.148,.16,-.088,.07,.05,.135,negro,.013);
-			perfil([[.155,.265],[.163,.34],[.10,.375],[0,.38]],chaqueta,1,1,14);break;
+		case 1: // Gorra de verano con visera curva y un pequeño motivo de gota.
+			perfil([[.155,.288],[.17,.31],[.164,.367],[.12,.408],[0,.42]],0xf5b546,1,1,16);
+			f.caja(0,.296,-.155,.295,.035,.214,0x237c87,.017,[.92,1]);
+			f.bola(0,.366,-.152,.026,0x237c87,1.25,.36,8);
+			caja(0,.336,.16,.116,.037,.023,0x276b78,.008);
+			break;
 		case 2: // Sombrero de paja, copa baja y ala ancha; bigote del personaje.
 			perfil([[.16,.305],[.30,.31],[.30,.333],[.17,.348]],0xd9b775,1,1,18);
 			perfil([[.17,.32],[.165,.39],[.145,.423],[0,.43]],0xd9b775,1,1,16);
