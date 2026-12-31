@@ -231,6 +231,8 @@ export class Pintor {
 	private bufer(d: ArrayBufferView) { const b = this.gl.createBuffer()!; this.gl.bindBuffer(this.gl.ARRAY_BUFFER, b); this.gl.bufferData(this.gl.ARRAY_BUFFER, d, this.gl.STATIC_DRAW); return b; }
 	private indices(d: ArrayBufferView) { const b = this.gl.createBuffer()!; this.gl.bindBuffer(this.gl.ELEMENT_ARRAY_BUFFER, b); this.gl.bufferData(this.gl.ELEMENT_ARRAY_BUFFER, d, this.gl.STATIC_DRAW); return b; }
 	private tam = new Map<WebGLTexture, [number, number]>();
+	/** Bota las texturas con ese nombre; se pintan otra vez cuando hagan falta. */
+	olvidar(cuales: RegExp) { for (const [k, t] of this.tex) if (cuales.test(k)) { this.gl.deleteTexture(t); this.tam.delete(t); this.tex.delete(k); } }
 	private textura(l: Lienzo, repite = true) {
 		const gl = this.gl, t = gl.createTexture()!;
 		this.tam.set(t, [l.w, l.h]);

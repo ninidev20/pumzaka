@@ -1,96 +1,92 @@
-import { describe, expect, test } from 'bun:test';
-import { Llavero } from '../herramientas/llavero';
-import { Api } from '../servidor/api';
-import { Cuentas } from '../servidor/cuentas';
-import { CobroEnsayo, Tienda } from '../servidor/tienda';
-import { Bot, NIVELES } from '../src/nucleo/bot';
-import { Caminos } from '../src/nucleo/caminos';
-import { Mundo } from '../src/nucleo/mapa';
-import { MAPAS } from '../src/nucleo/mapas';
-import { avanzar, crearPartida, meter } from '../src/nucleo/partida';
-import { MODOS } from '../src/nucleo/reglas';
-import { DE_PAGA, G, galaDeBot, PINTAS, SENCILLA, TIPOS } from '../src/nucleo/galas';
-import { TODO, vestible } from '../src/nucleo/progreso';
-import { DEVOLVER, pagada, precio, TOPE_MES, VITRINA } from '../src/nucleo/tienda';
-import type { Ficha, Recibo, Tienda as Vista } from '../src/red/cuenta';
+import { expect, test } from 'bun:test';
+import { empacar, muestra } from '../herramientas/empacar';
+import { esprayDe, ponerArte } from '../src/arte/llega';
+import { LADO, PINTADO, TELAS } from '../src/arte/pintas';
+import { PERSONAJES } from '../src/juego/aspectos';
+import { grabados, POR_CUADRO } from '../src/motor/animar';
+import { Lienzo } from '../src/motor/pixeles';
+import { vestible } from '../src/nucleo/progreso';
+import { CARNAVAL, casillas, hayPase, type Pase } from '../src/nucleo/pase';
+import { nombreDe } from '../src/juego/nombres';
+import { BAILES, BOCINAS, DE_PAGA, EFECTOS, ESPRAIS, esGente, G, galaDeBot, PINTAS, SENCILLA } from '../src/nucleo/galas';
+import { nivelPara } from '../src/nucleo/progreso';
+import { premioDe, tuya, valen, VITRINA } from '../src/nucleo/tienda';
+import { cosas, paquetes } from './cuenta-falsa';
 
-const CASA = 'https://juego.prueba', dia = 86_400_000;
-async function armar() {
-	const reloj = { t: Date.UTC(2026, 11, 26, 18) }, c = new Cuentas(undefined, () => reloj.t), cobro = new CobroEnsayo(() => CASA), notas: string[] = [], t = new Tienda(c.db, cobro, () => reloj.t, (q) => notas.push(q)), api = new Api(c, [CASA], () => reloj.t, t);
-	const pide = async (que: string, d: object = {}, sesion = '') => { reloj.t += 1000; const r = await api.atender(new Request(`${CASA}/api/${que}`, { method: 'POST', headers: { origin: CASA, 'content-type': 'application/json', ...(sesion ? { authorization: 'Bearer ' + sesion } : {}) }, body: JSON.stringify(d) }), que, '1.1.1.1'); return { s: r.status, d: (await r.json()) as never as { error?: string } & Vista & Recibo & Ficha & { url: string } }; };
-	const crear = async () => { const k = new Llavero(CASA), o = (await pide('crear/opciones', { nombre: 'Ana' })).d; return ((await pide('crear', { llave: k.crear(o as never), nombre: 'Ana' })).d as never as { sesion: string }).sesion; };
-	const paga = (compra: string, centavos: number, ref?: string) => { const a = cobro.avisar('pagada', compra, centavos, ref); return t.aviso(a.cabezas, a.cuerpo); };
-	return { reloj, c, cobro, t, pide, crear, paga, notas };
-}
-const [tucan, casete] = VITRINA, armas = (n: number) => SENCILLA.map((v, i) => (i < TIPOS.length ? n : v));
+test('cada pintura que se vende tiene su nombre, y ninguna se repite', () => {
+	expect(new Set(VITRINA.map((a) => a.id)).size).toBe(VITRINA.length);
+	expect(VITRINA.map((a) => a.pinta)).toEqual(PINTAS.map((_, i) => i).slice(DE_PAGA, 20));
+	expect(cosas.map((c) => c.id)).toEqual(VITRINA.map((a) => a.id));
+});
+test('lo de la tienda solo lo lleva quien lo tiene', () => {
+	expect(tuya('pinta', DE_PAGA, [])).toBe(false);
+	expect(tuya('pinta', DE_PAGA, ['tucan']) && tuya('carro', DE_PAGA, ['tucan'])).toBe(true);
+	expect(tuya('pinta', DE_PAGA + 1, ['tucan'])).toBe(false);
+	const g = [DE_PAGA, 0, 0, 0, 0, 0, DE_PAGA, 0, 0, 0, 0];
+	expect(vestible(1, 0, g, []).gala[0]).toBe(0);
+	expect(vestible(1, 0, g, ['tucan']).gala[0]).toBe(DE_PAGA);
+});
+test('el precio en dólares nunca dice menos de lo que costaron las monedas', () => {
+	expect(valen(500, paquetes)).toBe('$4.99');
+	for (const p of paquetes) expect(Number(valen(p.monedas, paquetes).slice(1)) * 100).toBeGreaterThanOrEqual(p.centavos - 0.01);
+	expect([1, 250, 251, 500, 750, 5500, 6000].map((n) => valen(n, paquetes))).toEqual(['$2.99', '$2.99', '$4.99', '$4.99', '$8.99', '$39.99', '$79.98']);
+	expect(valen(100, [])).toBe('$0.00');
+});
+test('el arte llega empacado y reemplaza al relleno, punto por punto', async () => {
+	// Con transparencias: su color también cuenta, porque es donde entra el tinte del arma.
+	const dibujo = (n: number, w = 128, h = 64) => { const l = new Lienzo(w, h, [n, 20, 30], 0); l.caja(3, 4, 9, 5, [250, n, 7], 255); return l; }, antes = VITRINA.map((v) => PINTADO[v.pinta]);
+	const t = empacar((pon) => ({ pintas: { 0: { trazo: [1, 1, 1], i: pon(dibujo(1)) }, [DE_PAGA]: { colores: [1, 2, 3], trazo: [1, 2, 0.5], brilla: 1, i: pon(dibujo(2)) } }, telas: [pon(dibujo(3, 64, 64))], esprais: pon(dibujo(4)), gente: [{ nombre: 'Uno', oficio: 'De prueba', dice: 'Hola' }], bailes: { 2: { cuadros: 1, v: Array(POR_CUADRO).fill(0) } } }));
+	expect(await ponerArte(t)).toBe(true);
+	expect([...PINTADO[0].pinta().d]).toEqual([...dibujo(1).d]);
+	expect([...PINTADO[DE_PAGA].pinta().d]).toEqual([...dibujo(2).d]);
+	expect(PINTADO[DE_PAGA]).toMatchObject({ colores: [1, 2, 3], trazo: [1, 2, 0.5], brilla: 1 });
+	expect(PINTADO[DE_PAGA + 1]).toBe(antes[1]);
+	expect([...TELAS[0]().d]).toEqual([...dibujo(3, 64, 64).d]);
+	expect(esprayDe(0).w).toBe(LADO);
+	expect([...esprayDe(0).d.slice(0, 4)]).toEqual([4, 20, 30, 0]);
+	expect(PERSONAJES[0].nombre).toBe('Uno');
+	expect(grabados[2].cuadros).toBe(1);
+	delete grabados[2];
+});
+test('un paquete dañado no tumba nada', async () => { for (const t of ['', '%%%', 'AAAA', btoa('hola')]) expect(await ponerArte(t)).toBe(false); });
+test('la muestra se nota', () => { const l = new Lienzo(128, 64, [10, 10, 10], 0), n = [...muestra(l).d].filter((v, i) => i % 4 === 0 && v === 255).length; expect(n).toBeGreaterThan(400); });
 
-describe('lo que se vende', () => {
-	test('la vitrina, los nombres y las pinturas cuadran, y nada se vende y se gana a la vez', () => {
-		expect(VITRINA.length).toBe(PINTAS.length - DE_PAGA); expect(new Set(VITRINA.map((a) => a.id)).size).toBe(VITRINA.length);
-		for (const a of VITRINA) { expect(TODO.some((q) => (q.tipo === 'pinta' || q.tipo === 'carro') && q.n === a.pinta)).toBe(false); expect(a.centavos).toBeGreaterThan(0); expect(a.centavos).toBeLessThanOrEqual(TOPE_MES); }
-		for (let i = 0; i < 200; i++) expect(Math.max(...galaDeBot(i))).toBeLessThan(DE_PAGA);
-		expect(precio(199)).toBe('$1.99');
-	});
-	test('solo quien la compró se la pone, y abre en armas y carros a la vez', () => {
-		const g = armas(tucan.pinta); g[G.carro] = tucan.pinta;
-		expect(vestible(999, 0, g).gala).toEqual(SENCILLA); expect(vestible(1, 0, g, [tucan.id]).gala).toEqual(g); expect(vestible(1, 0, g, [casete.id]).gala).toEqual(SENCILLA); expect(pagada(3, [])).toBe(true);
-	});
-	test('con todo comprado o sin nada, la misma partida sale igual', () => {
-		const juega = (viste: boolean) => {
-			const m = new Mundo(MAPAS.chatarra()), c = new Caminos(m), p = crearPartida(m, MODOS.choques, 21), b = Array.from({ length: 10 }, (_, i) => { const j = meter(p, 'b' + i, true, 0); j.gala = viste ? SENCILLA.map((_v, k) => (k < TIPOS.length || k === G.carro ? DE_PAGA + (i % 10) : 0)) : SENCILLA; return new Bot(j.id, NIVELES.normal, i); });
-			for (let t = 0; t < 60 * 45; t++) avanzar(p, new Map(b.map((q) => [q.id, q.decidir(p, c)])));
-			return p.jugadores.map((j) => [j.x, j.z, j.vida, j.bajas, j.muertes]);
-		};
-		const a = juega(false); expect(juega(true)).toEqual(a); expect(a.some((q) => q[3] > 0)).toBe(true);
-	}, 30000);
+const pase = (mas: Partial<Pase> = {}): Pase => ({ ...CARNAVAL, hoy: 1, desde: 0, hasta: 0, tiene: false, recogidos: [], listos: [], ...mas });
+test('el pase tiene un premio fijo cada día, y todos existen y nadie los gana jugando', () => {
+	const p = casillas(pase(), 'p'), l = casillas(pase(), 'l'), todas = [...p, ...l];
+	expect(p.map((c) => c.dia)).toEqual(Array.from({ length: 30 }, (_, i) => i + 1));
+	expect(l).toHaveLength(10);
+	const cosas = todas.flatMap((c) => c.cosa ?? []);
+	expect(new Set(cosas.map(nombreDe)).size).toBe(cosas.length);
+	const hay = { pinta: PINTAS.length, baile: BAILES.length, efecto: EFECTOS.length, espray: ESPRAIS.length, bocina: BOCINAS.length } as Record<string, number>;
+	for (const c of cosas) { expect(c.tipo === 'gente' ? esGente(c.n) : c.n < hay[c.tipo]).toBe(true); expect([c, nivelPara(c.tipo, c.n)]).toEqual([c, 0]); }
+	// Y al revés: nada nuevo queda sin manera de conseguirse.
+	const suelto = (t: string) => cosas.filter((c) => c.tipo === t).map((c) => c.n).sort((a, b) => a - b);
+	expect(suelto('pinta')).toEqual([20, 21, 22, 23, 24, 25, 26]);
+	expect([suelto('gente'), suelto('espray')]).toEqual([[16, 17, 18, 19, 20, 21, 22, 23], [8, 9, 10, 11, 12, 13, 14, 15]]);
+	for (const t of ['baile', 'efecto', 'bocina']) expect(suelto(t)).toEqual([5, 6, 7, 8]);
+});
+test('un premio solo se lleva cuando es tuyo', () => {
+	const g = SENCILLA.map((v, i) => (i === G.espray ? 9 : i === G.baile ? 6 : i === G.carro ? 21 : v));
+	expect(vestible(99, 18, g, [])).toEqual({ aspecto: 2, gala: SENCILLA });
+	expect(vestible(1, 18, g, ['gente-18', 'espray-9', 'baile-6', 'pinta-21'])).toEqual({ aspecto: 18, gala: g });
+	for (let i = 0; i < 300; i++) expect(vestible(99, 0, galaDeBot(i)).gala).toEqual(galaDeBot(i));
+});
+test('un premio que esta versión no conoce no rompe nada', () => {
+	expect([premioDe('sombrero-3'), premioDe('pinta-'), premioDe(50)]).toEqual([null, null, null]);
+	expect(casillas(pase({ dias: [['sombrero-3'], [50], ['pinta-21', 'espray-8']] }), 'p').map((c) => c.k)).toEqual(['p2', 'p3']);
+});
+test('el pase se ve mientras corre, o si queda algo tuyo por recoger', () => {
+	expect([hayPase(null), hayPase(pase({ hoy: 0 })), hayPase(pase({ hoy: 30 })), hayPase(pase({ hoy: 31 })), hayPase(pase({ hoy: 31, listos: ['p3'] }))]).toEqual([false, true, true, false, true]);
 });
 
-describe('comprar', () => {
-	test('se paga, llega sola, sale el recibo y se puede llevar puesta', async () => {
-		const { pide, crear, paga } = await armar(), s = await crear();
-		expect((await pide('yo/cambiar', { gala: armas(tucan.pinta) }, s)).d.gala).toEqual(SENCILLA);
-		const o = await pide('tienda/comprar', { articulo: tucan.id, centavos: tucan.centavos }, s); expect(o.s).toBe(200); expect(o.d.url).toStartWith(CASA + '/cobro/ensayo?d=');
-		expect((await pide('tienda/compra', { compra: o.d.compra }, s)).d.estado).toBe('abierta'); expect((await pide('yo', {}, s)).d.compradas).toEqual([]);
-		expect(await paga(o.d.compra, tucan.centavos)).toBe(true); expect(await paga(o.d.compra, tucan.centavos)).toBe(true);
-		const v = (await pide('tienda', {}, s)).d; expect(v.recibos.length).toBe(1); expect(v.recibos[0]).toMatchObject({ nombre: 'Tucán', centavos: tucan.centavos, estado: 'pagada' });
-		expect((await pide('yo/cambiar', { gala: armas(tucan.pinta) }, s)).d.gala).toEqual(armas(tucan.pinta));
-		expect((await pide('tienda/comprar', { articulo: tucan.id, centavos: tucan.centavos }, s)).s).toBe(409);
-	});
-	test('devolver regresa el dinero, quita la pintura y no se puede hacer dos veces', async () => {
-		const { pide, crear, paga, cobro, reloj, c } = await armar(), s = await crear(), compra = async (i: number) => { const a = VITRINA[i], o = (await pide('tienda/comprar', { articulo: a.id, centavos: a.centavos }, s)).d; await paga(o.compra, a.centavos); return o.compra; };
-		const id = await compra(0); await pide('yo/cambiar', { gala: armas(tucan.pinta) }, s);
-		cobro.falla = true; expect((await pide('tienda/devolver', { compra: id }, s)).s).toBe(502); expect((await pide('yo', {}, s)).d.compradas).toEqual([tucan.id]); cobro.falla = false;
-		const dos = await Promise.all([pide('tienda/devolver', { compra: id }, s), pide('tienda/devolver', { compra: id }, s)]); expect(dos.map((q) => q.s).sort()).toEqual([200, 409]); expect(cobro.devueltos.length).toBe(1);
-		const y = (await pide('yo', {}, s)).d; expect(y.compradas).toEqual([]); expect(y.gala).toEqual(SENCILLA); expect(c.ropa(c.deSesion(s), 0, armas(tucan.pinta)).gala).toEqual(SENCILLA);
-		const tarde = await compra(1); reloj.t += (DEVOLVER.dias + 1) * dia; expect((await pide('tienda/devolver', { compra: tarde }, s)).s).toBe(403);
-		for (let i = 2; i < 4; i++) expect((await pide('tienda/devolver', { compra: await compra(i) }, s)).s).toBe(200);
-		expect((await pide('tienda/devolver', { compra: await compra(4) }, s)).s).toBe(403);
-	});
-	test('un aviso falso, con otro precio o repetido no regala nada', async () => {
-		const { t, cobro, pide, crear, paga, notas } = await armar(), s = await crear(), abre = async () => (await pide('tienda/comprar', { articulo: tucan.id, centavos: tucan.centavos }, s)).d.compra;
-		const id = await abre(), a = cobro.avisar('pagada', id, tucan.centavos); expect(await t.aviso(new Headers({ 'x-firma': 'f'.repeat(64) }), a.cuerpo)).toBe(false); expect(await t.aviso(a.cabezas, a.cuerpo.replace('199', '1'))).toBe(false); expect(await t.aviso(new Headers(), a.cuerpo)).toBe(false);
-		expect(await paga(id, 1)).toBe(true); expect((await pide('yo', {}, s)).d.compradas).toEqual([]); expect(notas).toEqual(['cobro con otro precio']);
-		const b = await abre(), c = await abre(); await paga(b, tucan.centavos); await paga(c, tucan.centavos); expect(cobro.devueltos).toEqual(['ens_' + c]); expect((await pide('yo', {}, s)).d.compradas).toEqual([tucan.id]);
-		await paga(b, tucan.centavos, 'otra'); expect(cobro.devueltos.length).toBe(2);
-		const v = cobro.avisar('devuelta', b, tucan.centavos); await t.aviso(v.cabezas, v.cuerpo); expect((await pide('yo', {}, s)).d.compradas).toEqual([]);
-	});
-	test('hace falta cuenta, el precio que viste manda y hay un tope al mes', async () => {
-		const { pide, crear, paga, reloj, cobro } = await armar(), s = await crear();
-		expect((await pide('tienda')).d.articulos.length).toBe(VITRINA.length); expect((await pide('tienda/comprar', { articulo: tucan.id, centavos: tucan.centavos })).s).toBe(401);
-		expect((await pide('tienda/comprar', { articulo: tucan.id, centavos: 1 }, s)).s).toBe(409); expect((await pide('tienda/comprar', { articulo: 'oro', centavos: 1 }, s)).s).toBe(404);
-		cobro.falla = true; expect((await pide('tienda/comprar', { articulo: tucan.id, centavos: tucan.centavos }, s)).s).toBe(502); cobro.falla = false;
-		const total = VITRINA.reduce((n, a) => n + a.centavos, 0); for (const a of VITRINA) { const o = await pide('tienda/comprar', { articulo: a.id, centavos: a.centavos }, s); expect(o.s).toBe(200); await paga(o.d.compra, a.centavos); reloj.t += 60_000; }
-		expect(total).toBeLessThan(TOPE_MES);
-	});
-	test('otra persona no ve ni devuelve lo tuyo; al borrar la cuenta el recibo queda sin dueño y un pago tarde se devuelve solo', async () => {
-		const { pide, crear, paga, c, cobro } = await armar(), s = await crear(), otro = await crear(), o = (await pide('tienda/comprar', { articulo: tucan.id, centavos: tucan.centavos }, s)).d.compra, p = (await pide('tienda/comprar', { articulo: casete.id, centavos: casete.centavos }, s)).d.compra;
-		await paga(o, tucan.centavos); expect((await pide('tienda/compra', { compra: o }, otro)).s).toBe(404); expect((await pide('tienda/devolver', { compra: o }, otro)).s).toBe(404);
-		await pide('borrar', { seguro: 'borrar' }, s); expect(c.db.query('SELECT cuenta, estado FROM compras WHERE id = ?').get(o)).toEqual({ cuenta: null, estado: 'pagada' });
-		await paga(p, casete.centavos); expect(cobro.devueltos).toEqual(['ens_' + p]);
-	});
-	test('la página de ensayo hace el camino completo', async () => {
-		const { pide, crear, cobro, t } = await armar(), s = await crear(), o = (await pide('tienda/comprar', { articulo: tucan.id, centavos: tucan.centavos }, s)).d, h = await cobro.pagina(new Request(o.url), t);
-		expect(await h.text()).toContain('Aquí no se cobra nada'); expect((await cobro.pagina(new Request(o.url.slice(0, -1) + '0x'), t)).status).toBe(404);
-		const v = await cobro.pagina(new Request(o.url, { method: 'POST', body: new URLSearchParams({ que: 'paga' }) }), t); expect(v.headers.get('location')).toBe(`${CASA}/?compra=${o.compra}`); expect((await pide('yo', {}, s)).d.compradas).toEqual([tucan.id]);
-	});
+test('Fundador solo se obtiene con el primer pase, desde el día uno', () => {
+	expect(CARNAVAL.id).toBe('pase-1');
+	expect(CARNAVAL.dias[0][0]).toBe('pinta-21');
+	expect(PINTAS[21]).toBe('Fundador');
+	expect(VITRINA.some((a) => a.pinta === 21)).toBe(false);
+	expect(CARNAVAL.dias.some((d) => d[1] === 'pinta-21')).toBe(false);
+	const gala = SENCILLA.map((v, i) => i === 0 || i === G.carro ? 21 : v);
+	expect(vestible(999, 0, gala).gala[0]).toBe(0);
+	expect(vestible(1, 0, gala, ['pinta-21']).gala).toEqual(gala);
 });

@@ -27,6 +27,9 @@ interface Chispa { x: number; y: number; z: number; vx: number; vy: number; vz: 
 interface Marca { x: number; y: number; z: number; nx: number; ny: number; nz: number; tam: number; s: number; t: number; dura: number; r: number; a: number }
 interface Trazo { x: number; y: number; z: number; hx: number; hy: number; hz: number; t: number; dura: number; w: number; r: number; g: number; b: number }
 
+/** Los colores del Carnaval. */
+const FIESTA = [[1, 0.3, 0.55], [1, 0.78, 0.16], [0.15, 0.8, 0.65], [0.55, 0.25, 0.85], [0.2, 0.7, 1]];
+
 export class Chispas {
 	private l: Chispa[] = [];
 	private m: Marca[] = [];
@@ -88,6 +91,31 @@ export class Chispas {
 			// Pixelazo: el cuerpo se deshace en cuadritos que suben como si lo borraran.
 			for (let j = 0; j < 9; j++) for (let i = this.tantas(5); i > 0; i--) { const c = colores[j < 3 ? 1 : j < 7 ? 0 : 2]; this.una({ x: x + Math.round(this.lado(0.28) * 8) / 8, y: y - 0.95 + j * 0.2, z: z + Math.round(this.lado(0.2) * 8) / 8, vx: 0, vy: N.entre(0.2, 0.9) + j * 0.34, vz: 0, dura: 0.7 + N.n() * 0.7, s: S.cuadro, tam: 0.12, r: c[0] * 1.2, g: c[1] * 1.2, b: c[2] * 1.2, suma: 0.35, gira: 0 }); }
 			aro(0.5, 1.5, 1.2);
+			return;
+		}
+		if (efecto === 5) {
+			// Serpentinas: cintas que salen dando vueltas y caen despacio.
+			aro(1.6, 0.8, 1.2);
+			for (let k = this.tantas(9); k > 0; k--) { const c = FIESTA[k % 5], a = N.n() * 6.28, q = N.entre(1.6, 3.6), sube = N.entre(4, 7), s = k % 2 ? 1 : -1; for (let i = 0; i < 9; i++) { const g = a + s * i * 0.16, f = 1 - i * 0.07; this.una({ x: x + Math.cos(g) * 0.1 * i, y: y + i * 0.05, z: z + Math.sin(g) * 0.1 * i, vx: Math.cos(g) * q * f, vy: sube * f, vz: Math.sin(g) * q * f, dura: 1.5 + i * 0.05, s: S.cuadro, tam: 0.085, r: c[0], g: c[1], b: c[2], suma: 0.1, cae: 7, freno: 1.5, w: s * 5, piso: y - 1 }); } }
+			return;
+		}
+		if (efecto === 6) {
+			// Culecazo: un baldazo que sube derecho y vuelve a caer.
+			this.una({ x, y: y - 0.6, z, dura: 0.4, s: S.aro, tam: 0.5, crece: 5, r: 0.5, g: 1.3, b: 1.7, a: 0.8, suma: 1 });
+			for (let i = this.tantas(48); i > 0; i--) { const a = N.n() * 6.28, q = N.entre(0.2, 2), c = [[0.35, 0.95, 1.5], [0.75, 1.3, 1.6], [1.2, 1.5, 1.6]][i % 3]; this.una({ x: x + Math.cos(a) * 0.2, y: y - 0.7, z: z + Math.sin(a) * 0.2, vx: Math.cos(a) * q, vy: N.entre(3, 8.5), vz: Math.sin(a) * q, dura: N.entre(0.8, 1.4), s: i % 4 ? S.punto : S.cuadro, tam: N.entre(0.06, 0.15), r: c[0], g: c[1], b: c[2], a: 0.9, suma: 0.25, cae: 15, piso: y - 1 }); }
+			for (let i = this.tantas(7); i > 0; i--) this.una({ x: x + this.lado(0.5), y: y - 0.4, z: z + this.lado(0.5), vy: 1.2, dura: 0.7, s: S.humo, tam: 0.35, crece: 0.8, r: 0.8, g: 1.1, b: 1.25, a: 0.35 });
+			return;
+		}
+		if (efecto === 7) {
+			// Lentejuelas: se quedan flotando y brillan por turnos.
+			this.una({ x, y, z, dura: 0.35, s: S.brillo, tam: 1.5, crece: 1, r: 1.6, g: 1.2, b: 0.5, a: 0.7, suma: 1 });
+			for (let i = this.tantas(40); i > 0; i--) { const c = FIESTA[i % 5], a = N.n() * 6.28, q = N.entre(0.6, 2.6); this.una({ x, y: y + N.entre(-0.6, 0.7), z, vx: Math.cos(a) * q, vy: N.entre(0.2, 2.6), vz: Math.sin(a) * q, dura: N.entre(0.7, 1.9), s: i % 3 ? S.cuadro : S.estrella, tam: i % 3 ? 0.06 : 0.2, r: c[0] * 1.5, g: c[1] * 1.5, b: c[2] * 1.5, suma: 0.7, cae: 1.4, freno: 2.4, w: this.lado(8) }); }
+			return;
+		}
+		if (efecto === 8) {
+			// Espuma: burbujas que crecen, suben y se deshacen.
+			for (let i = this.tantas(26); i > 0; i--) { const k = N.entre(0.85, 1.1); this.una({ x: x + this.lado(0.35), y: y + N.entre(-0.8, 0.5), z: z + this.lado(0.35), vx: this.lado(2.6), vy: N.entre(0.4, 3), vz: this.lado(2.6), dura: N.entre(0.7, 1.5), s: S.punto, tam: N.entre(0.12, 0.3), crece: 0.16, r: k, g: k * 1.02, b: k * 1.08, a: 0.92, cae: 2.4, freno: 2.6, piso: y - 1 }); }
+			for (let i = this.tantas(12); i > 0; i--) this.una({ x: x + this.lado(0.4), y: y + this.lado(0.5), z: z + this.lado(0.4), vx: this.lado(1), vy: N.entre(0.8, 2), vz: this.lado(1), dura: N.entre(0.9, 1.7), s: S.aro, tam: N.entre(0.1, 0.2), r: 0.8, g: 1.3, b: 1.5, a: 0.8, suma: 0.4, freno: 1 });
 			return;
 		}
 		for (let i = this.tantas(34); i > 0; i--) { const c = colores[i % colores.length]; this.una({ x: x + this.lado(0.3), y: y + this.z.entre(-0.5, 0.6), z: z + this.lado(0.3), vx: this.lado(5), vy: this.z.entre(1.5, 7.5), vz: this.lado(5), dura: this.z.entre(0.5, 1.2), s: S.cuadro, tam: this.z.entre(0.06, 0.14), r: c[0], g: c[1], b: c[2], cae: 14, freno: 1.4, w: this.lado(12), piso: y - 1 }); }

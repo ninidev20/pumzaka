@@ -6,7 +6,7 @@ import { Database } from 'bun:sqlite';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const TABLAS = ['cuentas', 'llaves', 'compras', 'ligas'];
+const TABLAS = ['cuentas', 'llaves', 'ligas'];
 /** Abre un archivo y confirma que está sano. Revienta si no. */
 export function revisar(ruta: string) {
 	const d = new Database(ruta, { readonly: true });

@@ -14,7 +14,8 @@ import { Chispas, plano, S } from '../motor/chispas';
 import { giroCorto, giroXYZ, hacia, mezclar, por, topar } from '../motor/mates';
 import { arma, bandera, bola, brazoPropio, cargador, cohete, barricada, engranaje, granada, hilo, olla, torreta, trampa, tripode, personaje, raspao, puesto, PINTA, PUNTOS } from '../motor/modelos';
 import { Quads, type Dibujo, type Camara, type Escena, type Figura, type Luz, type Malla, type Pintor } from '../motor/pintor';
-import { lamina, PINTADO, TELAS } from '../arte/pintas';
+import { laminaDe } from '../arte/llega';
+import { PINTADO, TELAS } from '../arte/pintas';
 import { ESPRAY, G, pintaDe, type Pegado } from '../nucleo/galas';
 import { ASPECTOS, paletaDe } from './aspectos';
 
@@ -83,7 +84,7 @@ export class Escenario {
 		if (!r) { const q = PINTADO[n]; this.vestidas.set(k, (r = { paleta: paletaDe(q.colores ?? PINTA[t]), dibujo: { clave: 'pinta' + n, densidad: 170, brilla: q.brilla, pinta: q.pinta }, trazo: q.trazo })); }
 		return r;
 	}
-	private telas = TELAS.map((pinta, i): Dibujo => ({ clave: 'tela' + i, densidad: 118, pinta }));
+	private telas = TELAS.map((_, i): Dibujo => ({ clave: 'tela' + i, densidad: 118, pinta: () => TELAS[i]() }));
 	private tela(j: { aspecto: number }) { const n = ASPECTOS[j.aspecto % ASPECTOS.length].tela; return n === undefined ? undefined : this.telas[n]; }
 	/** El último espray de cada quien. */
 	private pegados = new Map<number, Pegado & { n: number; t: number }>();
@@ -114,8 +115,10 @@ export class Escenario {
 		this.hilo = pintor.malla(hilo());
 		this.carros = { pickup: pintor.malla(pickup()), tanque: pintor.malla(tanque()), heli: pintor.malla(heli()), avion: pintor.malla(avion()) };
 		this.paraguas = pintor.malla(paraguas());
-		pintor.lamina = lamina;
+		pintor.lamina = laminaDe;
 	}
+	/** Llegó el arte: lo que ya se había pintado con el relleno se vuelve a pintar. */
+	repintar() { this.vestidas.clear(); this.pintor.olvidar(/^(pinta|tela|esprais)/); }
 	limpiar() { this.rodados.clear(); this.pegados.clear(); this.vistas.clear(); this.chispas.limpiar(); this.cohetes.clear(); this.golpeadas.clear(); this.luces = []; }
 
 	vista(j: { id: number; aspecto: number; x: number; y: number; z: number; giro: number; alza: number }): Vista {
@@ -399,8 +402,8 @@ export class Escenario {
 		if (!this.muestra?.espray && this.muestra?.espray !== 0) this.pegados.delete(-1);
 		for (const [id, q] of this.pegados) {
 			// Sale con un golpe de tamaño. Recibe algo de sombra para que no parezca encendido.
-			const k = id < 0 ? 1 : Math.min(1, (q.t += 0.016) * 6), l = id < 0 ? 1 : 0.62 + 0.3 * (p.mundo.rayo(q.x + q.nx * 0.1, q.y + q.ny * 0.1, q.z + q.nz * 0.1, ...(this.pintor.sol as [number, number, number]), 40) ? 0 : 1), u = (q.n % 4) / 4, w = q.n >> 2 ? 0.5 : 0;
-			plano(this.esprais, q.x + q.nx * 0.015, q.y + q.ny * 0.015, q.z + q.nz * 0.015, q.nx, q.ny, q.nz, ESPRAY.medio * (1.25 - k * 0.25), q.gira, 0, l, l, l, k, [u, w, u + 0.25, w + 0.5]);
+			const k = id < 0 ? 1 : Math.min(1, (q.t += 0.016) * 6), l = id < 0 ? 1 : 0.62 + 0.3 * (p.mundo.rayo(q.x + q.nx * 0.1, q.y + q.ny * 0.1, q.z + q.nz * 0.1, ...(this.pintor.sol as [number, number, number]), 40) ? 0 : 1), u = (q.n % 4) / 4, w = (q.n >> 2) / 4;
+			plano(this.esprais, q.x + q.nx * 0.015, q.y + q.ny * 0.015, q.z + q.nz * 0.015, q.nx, q.ny, q.nz, ESPRAY.medio * (1.25 - k * 0.25), q.gira, 0, l, l, l, k, [u, w, u + 0.25, w + 0.25]);
 		}
 
 		const manos: Figura[] = [], m = this.manos;

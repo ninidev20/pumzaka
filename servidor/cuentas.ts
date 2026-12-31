@@ -49,8 +49,7 @@ export class Cuentas {
 			CREATE TABLE IF NOT EXISTS ligas (cuenta TEXT NOT NULL REFERENCES cuentas(id) ON DELETE CASCADE, cola TEXT NOT NULL, temporada INTEGER NOT NULL, mu REAL NOT NULL, duda REAL NOT NULL, jugadas INTEGER NOT NULL, ganadas INTEGER NOT NULL, PRIMARY KEY (cuenta, cola, temporada)) STRICT;
 			CREATE TABLE IF NOT EXISTS castigos (cuenta TEXT PRIMARY KEY REFERENCES cuentas(id) ON DELETE CASCADE, veces INTEGER NOT NULL, ultima INTEGER NOT NULL, hasta INTEGER NOT NULL) STRICT;
 			CREATE TABLE IF NOT EXISTS revision (id INTEGER PRIMARY KEY, cuenta TEXT NOT NULL REFERENCES cuentas(id) ON DELETE CASCADE, cuando INTEGER NOT NULL, cola TEXT NOT NULL, modo TEXT NOT NULL, senales TEXT NOT NULL, informe TEXT NOT NULL, vista INTEGER NOT NULL DEFAULT 0) STRICT;
-			CREATE TABLE IF NOT EXISTS compras (id TEXT PRIMARY KEY, cuenta TEXT REFERENCES cuentas(id) ON DELETE SET NULL, articulo TEXT NOT NULL, centavos INTEGER NOT NULL, estado TEXT NOT NULL CHECK (estado IN ('abierta', 'pagada', 'devolviendo', 'devuelta', 'revisar')), ref TEXT, creada INTEGER NOT NULL, pagada INTEGER, devuelta INTEGER) STRICT;
-			CREATE INDEX IF NOT EXISTS compras_cuenta ON compras(cuenta); CREATE INDEX IF NOT EXISTS ligas_tabla ON ligas(temporada, cola, mu); CREATE INDEX IF NOT EXISTS revision_cuenta ON revision(cuenta); CREATE INDEX IF NOT EXISTS lazos_a ON lazos(a); CREATE INDEX IF NOT EXISTS llaves_cuenta ON llaves(cuenta); CREATE INDEX IF NOT EXISTS sesiones_cuenta ON sesiones(cuenta);`);
+			CREATE INDEX IF NOT EXISTS ligas_tabla ON ligas(temporada, cola, mu); CREATE INDEX IF NOT EXISTS revision_cuenta ON revision(cuenta); CREATE INDEX IF NOT EXISTS lazos_a ON lazos(a); CREATE INDEX IF NOT EXISTS llaves_cuenta ON llaves(cuenta); CREATE INDEX IF NOT EXISTS sesiones_cuenta ON sesiones(cuenta);`);
 	}
 	cerrar() { this.db.close(); }
 	/** Bota lo vencido. Se llama de vez en cuando. */
@@ -137,16 +136,14 @@ export class Cuentas {
 		return { sesion: this.abrirSesion(q.cuenta), yo: this.yo(q.cuenta) };
 	}
 
-	/** Lo que compró y no devolvió. */
-	compradas(id: string) { return this.db.query<{ articulo: string }, [string]>("SELECT DISTINCT articulo FROM compras WHERE cuenta = ? AND estado IN ('pagada', 'devolviendo')").all(id).map((q) => q.articulo); }
 	yo(id: string): Ficha {
-		const f = this.fila(id), progreso = progresoDe(JSON.parse(f.progreso)), compradas = this.compradas(id);
-		return { codigo: f.codigo, nombre: f.nombre, ...vestible(nivelDe(progreso.xp).nivel, f.aspecto, gala(JSON.parse(f.gala)), compradas), compradas, armas: JSON.parse(f.armas), progreso, visible: !!f.visible, llaves: this.db.query<{ n: number }, [string]>('SELECT COUNT(*) n FROM llaves WHERE cuenta = ?').get(id)!.n };
+		const f = this.fila(id), progreso = progresoDe(JSON.parse(f.progreso));
+		return { codigo: f.codigo, nombre: f.nombre, ...vestible(nivelDe(progreso.xp).nivel, f.aspecto, gala(JSON.parse(f.gala))), armas: JSON.parse(f.armas), progreso, visible: !!f.visible, llaves: this.db.query<{ n: number }, [string]>('SELECT COUNT(*) n FROM llaves WHERE cuenta = ?').get(id)!.n };
 	}
 	/** Con qué entra a una partida: lo que tiene puesto, si su nivel lo abre. */
-	ropa(id: string, aspecto: unknown, g: unknown): { nombre: string; aspecto: number; gala: Gala } { const f = this.fila(id); return { nombre: f.nombre, ...vestible(nivelDe(progresoDe(JSON.parse(f.progreso)).xp).nivel, esGente(aspecto) ? aspecto : 0, gala(g), this.compradas(id)) }; }
+	ropa(id: string, aspecto: unknown, g: unknown): { nombre: string; aspecto: number; gala: Gala } { const f = this.fila(id); return { nombre: f.nombre, ...vestible(nivelDe(progresoDe(JSON.parse(f.progreso)).xp).nivel, esGente(aspecto) ? aspecto : 0, gala(g)) }; }
 	cambiar(id: string, d: { nombre?: unknown; aspecto?: unknown; gala?: unknown; armas?: unknown; visible?: unknown }): Ficha {
-		const f = this.fila(id), y = this.yo(id), r = vestible(nivelDe(y.progreso.xp).nivel, esGente(d.aspecto) ? d.aspecto : y.aspecto, d.gala === undefined ? y.gala : gala(d.gala), y.compradas), armas: TipoArma[] = d.armas === undefined ? y.armas : mochila(d.armas);
+		const f = this.fila(id), y = this.yo(id), r = vestible(nivelDe(y.progreso.xp).nivel, esGente(d.aspecto) ? d.aspecto : y.aspecto, d.gala === undefined ? y.gala : gala(d.gala)), armas: TipoArma[] = d.armas === undefined ? y.armas : mochila(d.armas);
 		this.db.query('UPDATE cuentas SET nombre = ?, aspecto = ?, gala = ?, armas = ?, visible = ? WHERE id = ?').run(d.nombre === undefined ? f.nombre : apodo(d.nombre, []), r.aspecto, JSON.stringify(r.gala), JSON.stringify(armas), d.visible === undefined ? f.visible : d.visible ? 1 : 0, id);
 		return this.yo(id);
 	}
@@ -265,9 +262,9 @@ export class Cuentas {
 	/** Todo lo que se sabe de alguien, para que se lo lleve. */
 	datos(id: string) {
 		const f = this.fila(id), { codigo, nombre, aspecto, creada, vista } = f, a = this.amigos(id), n = (l: Amigo[]) => l.map((q) => ({ nombre: q.nombre, codigo: q.codigo }));
-		return { codigo, nombre, aspecto, gala: JSON.parse(f.gala), armas: JSON.parse(f.armas), progreso: JSON.parse(f.progreso), visible: !!f.visible, creada: new Date(creada).toISOString(), ultimaVisita: new Date(vista).toISOString(), llaves: this.db.query<Llave, [string]>('SELECT * FROM llaves WHERE cuenta = ?').all(id).map((l) => ({ id: l.id, creada: new Date(l.creada).toISOString() })), compras: this.db.query('SELECT id, articulo, centavos, estado, creada, pagada, devuelta FROM compras WHERE cuenta = ?').all(id), ligas: this.db.query('SELECT cola, temporada, mu, duda, jugadas, ganadas FROM ligas WHERE cuenta = ?').all(id), castigo: this.db.query('SELECT veces, ultima, hasta FROM castigos WHERE cuenta = ?').get(id), revision: this.db.query<{ cuando: number; senales: string; informe: string }, [string]>('SELECT cuando, senales, informe FROM revision WHERE cuenta = ?').all(id).map((q) => ({ cuando: new Date(q.cuando).toISOString(), senales: JSON.parse(q.senales), informe: JSON.parse(q.informe) })), amigos: n(a.amigos), pedidos: n(a.pedidos), bloqueados: n(a.bloqueados) };
+		return { codigo, nombre, aspecto, gala: JSON.parse(f.gala), armas: JSON.parse(f.armas), progreso: JSON.parse(f.progreso), visible: !!f.visible, creada: new Date(creada).toISOString(), ultimaVisita: new Date(vista).toISOString(), llaves: this.db.query<Llave, [string]>('SELECT * FROM llaves WHERE cuenta = ?').all(id).map((l) => ({ id: l.id, creada: new Date(l.creada).toISOString() })), ligas: this.db.query('SELECT cola, temporada, mu, duda, jugadas, ganadas FROM ligas WHERE cuenta = ?').all(id), castigo: this.db.query('SELECT veces, ultima, hasta FROM castigos WHERE cuenta = ?').get(id), revision: this.db.query<{ cuando: number; senales: string; informe: string }, [string]>('SELECT cuando, senales, informe FROM revision WHERE cuenta = ?').all(id).map((q) => ({ cuando: new Date(q.cuando).toISOString(), senales: JSON.parse(q.senales), informe: JSON.parse(q.informe) })), amigos: n(a.amigos), pedidos: n(a.pedidos), bloqueados: n(a.bloqueados) };
 	}
-	/** Borra la cuenta y todo lo que cuelga de ella. No hay copia escondida ni vuelta atrás. De las compras queda el recibo sin dueño, porque es dinero. */
+	/** Borra la cuenta y todo lo que cuelga de ella. No hay copia escondida ni vuelta atrás. Lo comprado no vive aquí, sino en la cuenta NiniDev20. */
 	borrar(id: string) {
 		for (const [k, v] of this.codigos) if (v.cuenta === id) this.codigos.delete(k);
 		this.db.query('DELETE FROM cuentas WHERE id = ?').run(id);
