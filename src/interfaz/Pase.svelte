@@ -101,12 +101,17 @@
 		<h2>Pase {pase.nombre}</h2>
 		<span id="dia">{dia < 1 ? `Empieza el ${fecha(pase.desde)}` : abierto ? `Día ${dia} de ${fin}` : 'Ya terminó'}</span>
 		{#if paso === 'ver'}
-			{#if pase.tiene}<em>Es tuyo</em>{:else if vende}<button class="boton" id="conseguir" onclick={() => va('confirmar')}><span class="moneda">{pase.precio}</span></button>{:else}<em class="moneda">{pase.precio}</em>{/if}
+			{#if pase.tiene}<em>Es tuyo</em>{:else}
+				<div class="oferta">
+					<em class="moneda">{pase.precio} {moneda}</em>
+					{#if vende}<button class="boton" id="conseguir" onclick={() => va('confirmar')}>Comprar pase</button>{/if}
+				</div>
+			{/if}
 		{/if}
 	</header>
 	<div class="dentro" {@attach (d) => { void paso; d.scrollTop = 0; }}>
 		{#if paso === 'confirmar'}
-			<div class="cuanto"><strong class="moneda">{pase.precio}</strong><span>Son {valen(pase.precio, m.paquetes)}</span></div>
+			<div class="cuanto"><strong class="moneda">{pase.precio} {moneda}</strong><span>Son {valen(pase.precio, m.paquetes)}</span></div>
 			{#if pase.directo && vende}
 				<button class="boton" disabled={p.ocupado} onclick={pagoDirecto}>Pagar con Tebex</button>
 				<p>El mismo pase sin gastar ninarios. Revisa el precio final en Tebex. Si ya pagaste, espera la confirmación.</p>
@@ -152,7 +157,7 @@
 </section>
 
 <style>
-	.moneda { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; } .moneda::before { content: ''; flex: none; width: 13px; height: 13px; background: var(--amarillo); box-shadow: inset -3px -3px #b97a12; border: 2px solid var(--tinta); } .dib .moneda { font-size: 16px; color: var(--crema); gap: 3px; }
+	.moneda { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; } .moneda::before { content: ''; flex: none; width: 22px; height: 22px; background: url('./ninario.webp') center/contain no-repeat; } .dib .moneda { font-size: 16px; color: var(--crema); gap: 3px; }
 	.cuanto { display: flex; align-items: center; gap: 14px; font-size: 16px; } .cuanto strong { font: 400 28px/1 var(--letrero); color: var(--amarillo); }
 	ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; } li { font-size: 16px; line-height: 1.3; padding-left: 16px; position: relative; } li::before { content: ''; position: absolute; left: 0; top: .45em; width: 7px; height: 7px; background: var(--turquesa); }
 	p { margin: 0; font-size: 15px; color: #d9cddd; }
@@ -231,4 +236,15 @@
 		aside strong { font-size:20px }
 	}
 	@media(max-width:620px) and (max-height:500px) { nav button:nth-child(2), nav .meta span { display:none } .pase:not(.confirma) footer { margin-left:95px } }
+	.oferta { display:flex; gap:14px; align-items:center }
+	.oferta .moneda, .cuanto .moneda { white-space:nowrap; font-weight:900 }
+	.oferta .moneda::before, .cuanto .moneda::before { width:28px; height:28px }
+	.cuanto { flex-wrap:wrap; gap:6px 14px }
+	.cuanto strong { font:900 20px var(--texto) }
+	@media(max-width:640px) {
+		header { display:grid; grid-template-columns:1fr auto }
+		#dia { margin:0; text-align:right }
+		.oferta { grid-column:1/-1; justify-content:space-between; font-size:15px; gap:4px }
+		.oferta .moneda::before { width:24px; height:24px }
+	}
 </style>
