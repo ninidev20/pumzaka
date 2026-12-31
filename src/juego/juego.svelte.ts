@@ -831,7 +831,7 @@ export class Juego {
 			Object.assign(c, { x: P.x + Math.sin(g) * r, y: P.y + 1.55, z: P.z + Math.cos(g) * r, giro: g + (retrato ? 0 : 0.27), alza: retrato ? -0.12 : -0.04, ladeo: 0, fov: 0.85 });
 		} else if (!yo) {
 			// Menú: tú al frente; el nombre y los botones quedan a la izquierda, o arriba y abajo en vertical.
-			const g = Math.sin(this.tiempoMenu * 0.22) * 0.05;
+			const g = this.armario ? 0 : Math.sin(this.tiempoMenu * 0.22) * 0.05;
 			const asp = this.lienzo.clientWidth / Math.max(1, this.lienzo.clientHeight);
 			// Las armas y los espráis, contra el cielo; la persona, a un lado de la hoja.
 			if (this.armario === 'armas' || this.armario === 'espray') Object.assign(c, { x: 1.3, y: 1.5, z: 9, giro: Math.PI + g * 0.6, alza: 0.32, ladeo: 0, fov: 0.72 });

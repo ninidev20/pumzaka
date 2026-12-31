@@ -235,7 +235,8 @@ export class Escenario {
 			if (j.vivo) {
 				const lejos = Math.hypot(j.x - v.ax, j.y - v.ay, j.z - v.az) > 3;
 				v.x = lejos ? j.x : mezclar(v.ax, j.x, k); v.y = lejos ? j.y : mezclar(v.ay, j.y, k); v.z = lejos ? j.z : mezclar(v.az, j.z, k);
-				v.giro = v.ag + giroCorto(j.giro - v.ag) * k;
+				// La vitrina no participa en los tics de la partida. Su giro anterior nunca se actualiza.
+				v.giro = j === this.vitrina ? j.giro : v.ag + giroCorto(j.giro - v.ag) * k;
 				v.alza = mezclar(v.aa, j.alza, k);
 			}
 			const r = Math.hypot(j.vx, j.vz);
