@@ -18,7 +18,8 @@ import { ADORNOS } from '../motor/adornos';
 import { Pintor, type Camara } from '../motor/pintor';
 import { Perfil } from './perfil.svelte';
 import { cargarAjustes, guardarAjustes, type Ajustes } from './ajustes';
-import { Ajuste, calidadInicial, ESCALAS, resolucion, TOPES } from './calidad';
+import { Ajuste, calidadInicial, esSoftware, ESCALAS, resolucion, TOPES } from './calidad';
+import { DETALLES, DetalleProgresivo, permiteDetalle, urlDetalle, type Detalle } from './detalle';
 import { Controles, type Aparato } from './controles';
 import { BORDES, Escenario } from './escenario';
 import { callarMotores, despertar, dormir, motor, oir, ponerVolumen, llover, sonar, tamborera } from './sonido';
@@ -132,6 +133,13 @@ export class Juego {
 	private k = 0;
 	private cuadro = 0;
 	private ajuste = new Ajuste();
+	private detalle = new DetalleProgresivo();
+	private detalleSoftware = false;
+	private detalleIndice = 0;
+	private detallePeticion: AbortController | null = null;
+	private detalleListo: { ficha: Detalle; imagen: ImageBitmap } | null = null;
+	private detalleSubidas = 0;
+	private detalleEleccion = '';
 	private nivel: 'alta' | 'media' | 'baja' = 'media';
 	private cam: Camara = { x: 0, y: 2, z: 8, giro: 0, alza: 0, ladeo: 0, fov: 1.1 };
 	/** Retroceso pendiente de sentir y el que hay que devolver. */
@@ -170,6 +178,7 @@ export class Juego {
 		this.gl = gl;
 		lienzo.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.pantalla = 'error'; this.aviso = 'La tarjeta de video se reinició. Recarga la página para seguir.'; });
 		const info = gl.getExtension('WEBGL_debug_renderer_info'), gpu = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+		this.detalleSoftware = esSoftware(gpu);
 		this.nivel = calidadInicial(gpu, this.aparato === 'tactil', navigator.hardwareConcurrency || 4);
 		this.pintor = new Pintor(gl);
 		this.esc = new Escenario(this.pintor);
@@ -442,9 +451,10 @@ export class Juego {
 	}
 	private giroEstreno = 0;
 	private vuelta(ahora: number) {
-		if (this.pantalla === 'error') return;
+		if (this.pantalla === 'error') { this.soltarDetalle(); return; }
 		requestAnimationFrame((t) => this.vuelta(t));
-		const dt = this.antes ? Math.min(0.1, (ahora - this.antes) / 1000) : 1 / 60;
+		const real = this.antes ? (ahora - this.antes) / 1000 : 1 / 60;
+		const dt = Math.min(0.1, real);
 		this.antes = ahora;
 		this.cuadro++;
 		if (this.cuadro % 12 === 1) this.medidas();
@@ -453,6 +463,7 @@ export class Juego {
 		if (this.cuadro % 60 === 0) this.medida.fps = Math.round(this.ajuste.fps);
 		if (!pausa) this.pasar(dt);
 		this.dibujar(pausa ? 0 : dt);
+		this.pasarDetalle(real);
 		if (!this.listo) {
 			this.listo = true;
 			this.medida.listo = performance.now();
@@ -462,6 +473,51 @@ export class Juego {
 			void this.alVolver();
 			if (this.nueva && !vuelve) this.estrenar();
 		}
+	}
+
+	// Un solo recurso a la vez; si se pausa, no empieza otra descarga ni se sube a la GPU.
+	private pasarDetalle(dt: number) {
+		const n = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean; effectiveType?: string } };
+		const elegido = this.ajustes.calidad;
+		if (elegido !== this.detalleEleccion) {
+			this.detalleEleccion = elegido;
+			this.soltarDetalle();
+			this.detalle = new DetalleProgresivo();
+		}
+		const puede = this.listo && this.mapa === 'patio' && permiteDetalle(this.nivel, elegido, this.detalleSoftware, !!n.connection?.saveData, n.connection?.effectiveType, n.deviceMemory);
+		const jugando = this.pantalla === 'jugando' && !document.hidden;
+		this.detalle.cuadro(dt, puede, jugando);
+		if (!this.detalle.activo) { this.soltarDetalle(); return; }
+		if (!jugando) return;
+		if (this.detalleListo) {
+			const { ficha, imagen } = this.detalleListo;
+			this.detalleListo = null;
+			try { this.pintor.ponerDetalle(ficha.nombre, imagen); this.detalleSubidas++; }
+			catch { this.detalle.cancelar(); this.detalle.agotado = true; this.soltarDetalle(); }
+			finally { imagen.close(); }
+			return; // Como máximo una subida a la GPU en este cuadro.
+		}
+		if (this.detallePeticion || this.detalleIndice >= DETALLES.length || typeof createImageBitmap !== 'function') return;
+		const ficha = DETALLES[this.detalleIndice++];
+		const peticion = this.detallePeticion = new AbortController();
+		void (async () => {
+			try {
+				const r = await fetch(urlDetalle(ficha.nombre, location.pathname), { signal: peticion.signal, cache: 'force-cache', priority: 'low' } as RequestInit);
+				if (!r.ok) return;
+				const datos = await r.blob();
+				if (datos.size > 96 * 1024) return;
+				const imagen = await createImageBitmap(datos);
+				if (peticion.signal.aborted || imagen.width !== ficha.ancho || imagen.height !== ficha.alto) { imagen.close(); return; }
+				this.detalleListo = { ficha, imagen };
+			} catch { /* El dibujo inicial sigue completo, hasta sin conexión. */ }
+			finally { if (this.detallePeticion === peticion) this.detallePeticion = null; }
+		})();
+	}
+	private soltarDetalle() {
+		this.detallePeticion?.abort(); this.detallePeticion = null;
+		this.detalleListo?.imagen.close(); this.detalleListo = null;
+		if (this.detalleSubidas) this.pintor.quitarDetalle();
+		this.detalleSubidas = this.detalleIndice = 0;
 	}
 
 	private pasar(dt: number) {

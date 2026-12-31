@@ -39,6 +39,10 @@ const servidor = Bun.serve<Datos>({
 			return s.upgrade(req, { data: { ip, v: null } }) ? undefined : new Response('Aquí se entra por WebSocket', { status: 426 });
 		}
 		if (u.pathname === '/salud') { const m = medida; return Response.json({ bien: true, ...casa.resumen(), msPorTic: m.tics ? Math.round((m.ms / m.tics) * 1000) / 1000 : 0, peorTic: Math.round(m.peor * 10) / 10, tarde: reloj.tarde }); }
+		if (/^\/detalle\/v1\/(asfalto|concreto|contLado|contPunta|madera)\.webp$/.test(u.pathname)) {
+			const archivo = Bun.file('dist' + u.pathname);
+			if (existsSync('dist' + u.pathname)) return new Response(archivo, { headers: { 'content-type': 'image/webp', 'cache-control': 'public, max-age=31536000, immutable' } });
+		}
 		if (u.pathname === '/' && comprimida) return (req.headers.get('accept-encoding') ?? '').includes('gzip') ? new Response(comprimida, { headers: { ...CABEZAS, 'content-encoding': 'gzip', vary: 'accept-encoding' } }) : new Response(pagina, { headers: CABEZAS });
 		return new Response('No hay nada aquí', { status: 404 });
 	},
