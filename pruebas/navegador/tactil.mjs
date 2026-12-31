@@ -525,9 +525,12 @@ if (toca('pase')) {
 		await p.click('.dias button[aria-label^="Día 5:"]'); await p.waitForTimeout(300); await foto('pase-efecto');
 		await p.click('#entrar'); prueba('entras a tu cuenta y vuelves al pase, con lo libre listo', await espera(() => /Recoger 3/.test(document.querySelector('#recoger')?.textContent ?? ''))); await cabe('listo para recoger');
 		await p.click('#recoger'); prueba('se recoge lo de los días que no entraste', await espera(() => /Recogiste 3 premios/.test(document.querySelector('.pase footer')?.textContent ?? '') && !document.querySelector('#recoger')), await pie()); await foto('pase-libre'); await cabe('lo libre recogido');
+		prueba('los precios distinguen las dos compras del saldo', /500 ninarios/.test(await p.innerText('#conseguir')) && /\$4\.99/.test(await p.innerText('#directo')) && /50 ninarios/.test(await p.innerText('.pase .saldo')));
+		await p.click('#directo');
+		prueba('Tebex no usa el saldo', await p.locator('#ir-tebex').isVisible() && await p.locator('#mas, #pagar').count() === 0);
+		await p.click('.pase footer .otro');
 		await p.click('#conseguir'); await p.waitForTimeout(200); prueba('la compra anuncia la pintura exclusiva', (await p.locator('.pase').innerText()).includes('Fundador')); await foto('pase-confirmar'); await cabe('confirmar el pase');
-		prueba('se ofrece el pago directo con la cuenta iniciada', await p.getByRole('button', { name: 'Pagar con Tebex' }).isVisible());
-		prueba('antes de comprar se dice cuánto, que no caduca, que no se renueva y cómo se devuelve', /\$4\.99/.test(await texto()) && /te faltan 450/.test(await texto()) && /no caducan/.test(await texto()) && /no se renueva/.test(await texto()) && /Con ninarios puedes devolverlo en 7 días/.test(await texto()), await texto());
+		prueba('antes de comprar se dice cuánto, que no caduca, que no se renueva y cómo se devuelve', await p.locator('#ir-tebex').count() === 0 && /te faltan 450/.test(await texto()) && /no caducan/.test(await texto()) && /no se renueva/.test(await texto()) && /Con ninarios puedes devolverlo en 7 días/.test(await texto()), await texto());
 		await p.click('#mas'); await p.click('.bolsas button:nth-child(2)'); await p.waitForURL(/\/pago/); await p.click('text=Hacer como');
 		prueba('las monedas del pase no se confunden con un pago', await espera(() => document.querySelector('#saldo')?.textContent === '550' && /Llegaron 500 ninarios/.test(document.querySelector('.tienda footer')?.textContent ?? '')));
 		await p.click('.tienda footer >> text=Listo'); await p.click('#pase'); await p.click('#conseguir'); await p.click('#pagar');

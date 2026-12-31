@@ -8,13 +8,12 @@
 	import { nombreDe } from '../juego/nombres';
 	import { G, SENCILLA, TIPOS } from '../nucleo/galas';
 	import { casillas, diaDelPase, type Casilla } from '../nucleo/pase';
-	import { valen } from '../nucleo/tienda';
 	import { ENTRAR_A_COMPRAR } from '../red/nini';
 	import Muestra from './Muestra.svelte';
 	let { j }: { j: Juego } = $props();
 	const p = $derived(j.perfil), m = $derived(p.monedero!), pase = $derived(m.pase!), yo = $derived(m.cuenta), moneda = $derived(m.moneda[1]);
 	const pagos = $derived(casillas(pase, 'p')), libres = $derived(casillas(pase, 'l')), fin = $derived(pase.dias.length);
-	let cual = $state.raw<Casilla | null>(null), paso = $state<'ver' | 'confirmar'>('ver'), listo = $state('');
+	let cual = $state.raw<Casilla | null>(null), paso = $state<'ver' | 'confirmar' | 'tebex'>('ver'), listo = $state('');
 	const recogido = (k: string) => pase.recogidos.includes(k), puede = (k: string) => pase.listos.includes(k);
 	const dia = $derived(diaDelPase(pase));
 	const abierto = $derived(dia > 0 && dia <= fin), falta = $derived(Math.max(0, pase.precio - (yo?.saldo ?? 0)));
@@ -96,30 +95,32 @@
 	</div>
 {/snippet}
 
-<section class={{ pase: true, confirma: paso === 'confirmar' }} aria-label="Pase {pase.nombre}">
+<section class={{ pase: true, confirma: paso !== 'ver' }} aria-label="Pase {pase.nombre}">
 	<header>
 		<h2>Pase {pase.nombre}</h2>
 		<span id="dia">{dia < 1 ? `Empieza el ${fecha(pase.desde)}` : abierto ? `Día ${dia} de ${fin}` : 'Ya terminó'}</span>
 		{#if paso === 'ver'}
 			{#if pase.tiene}<em>Es tuyo</em>{:else}
-				<div class="oferta">
-					<em class="moneda">{pase.precio} {moneda}</em>
-					{#if vende}<button class="boton" id="conseguir" onclick={() => va('confirmar')}>Comprar pase</button>{/if}
-				</div>
+				{#if vende && yo}
+					<div class="saldo"><span>Tu saldo</span><b class="moneda">{yo.saldo} {moneda}</b></div>
+					<div class="oferta">
+						{#if pase.directo}<button class="boton" id="directo" disabled={p.ocupado} onclick={() => va('tebex')}><span>Comprar por</span> <strong>$4.99</strong></button>{/if}
+						{#if m.abierta || !falta}<button class="boton" id="conseguir" disabled={p.ocupado} onclick={() => va('confirmar')}><span>Comprar por</span> <strong class="moneda">{pase.precio} {moneda}</strong></button>{/if}
+					</div>
+				{:else}<em class="moneda"><span>Precio</span> {pase.precio} {moneda}</em>{/if}
 			{/if}
 		{/if}
 	</header>
 	<div class="dentro" {@attach (d) => { void paso; d.scrollTop = 0; }}>
-		{#if paso === 'confirmar'}
-			<div class="cuanto"><strong class="moneda">{pase.precio} {moneda}</strong><span>Son {valen(pase.precio, m.paquetes)}</span></div>
-			{#if pase.directo && vende}
-				<button class="boton" disabled={p.ocupado} onclick={pagoDirecto}>Pagar con Tebex</button>
+		{#if paso !== 'ver'}
+			<div class="cuanto">{#if paso === 'tebex'}<strong>Tebex · $4.99</strong>{:else}<strong class="moneda">{pase.precio} {moneda}</strong>{/if}</div>
+			{#if paso === 'tebex'}
 				<p>El mismo pase sin gastar ninarios. Revisa el precio final en Tebex. Si ya pagaste, espera la confirmación.</p>
 			{/if}
 			<ul>
-				{#if falta}<li>Tienes {yo?.saldo ?? 0} {moneda}: te faltan {falta}.</li>{:else}<li>Te quedan {(yo?.saldo ?? 0) - pase.precio} {moneda}.</li>{/if}
+				{#if paso === 'confirmar'}{#if falta}<li>Tienes {yo?.saldo ?? 0} {moneda}: te faltan {falta}.</li>{:else}<li>Te quedan {(yo?.saldo ?? 0) - pase.precio} {moneda}.</li>{/if}{/if}
 				<li>{dia === 1 ? 'Hoy recoges el premio del primer día.' : `Hoy recoges de una vez los ${dia} premios que van.`} Si un día no entras, el tuyo te espera.</li>
-				<li>Con ninarios puedes devolverlo en 7 días si no recogiste premios de pago.</li>
+				{#if paso === 'confirmar'}<li>Con ninarios puedes devolverlo en 7 días si no recogiste premios de pago.</li>{/if}
 				{#if pase.id === 'pase-1'}<li>Fundador es la pintura exclusiva de este primer pase. Recógela desde el día 1.</li>{/if}
 				<li>Se paga una sola vez: no se renueva solo.</li>
 				<li>Son {pagos.length} premios fijos, los que ya viste. Nada sale al azar ni cambia la pelea.</li>
@@ -145,8 +146,8 @@
 	</div>
 	<footer>
 		<span role="status" class={{ malo: !!p.error }}>{#if p.error}{p.error}{:else if listo}{listo}{:else if paso === 'ver'}{#if pase.listos.length && ultima && pase.listos.some((k) => k[0] === 'p')}Al recoger un premio del pase ya no lo puedes devolver.{:else if cual}<b>{j.escaparate ? 'Muestra del pase: todavía no se vende nada.' : 'Lo que no recojas un día te espera al siguiente.'}</b>{/if}{/if}</span>
-		{#if paso === 'confirmar'}
-			{#if !falta}<button class="boton" id="pagar" disabled={p.ocupado || !vende} onclick={compra}>{pase.directo ? 'Usar ninarios' : 'Comprar'}</button>{:else if m.abierta}<button class="boton" id="mas" onclick={monedas}>Más {moneda}</button>{/if}
+		{#if paso !== 'ver'}
+			 {#if paso === 'tebex'}<button class="boton" id="ir-tebex" disabled={p.ocupado || !vende || !pase.directo} onclick={pagoDirecto}>Pagar con Tebex</button>{:else if !falta}<button class="boton" id="pagar" disabled={p.ocupado || !vende} onclick={compra}>{pase.directo ? 'Usar ninarios' : 'Comprar'}</button>{:else if m.abierta}<button class="boton" id="mas" onclick={monedas}>Más {moneda}</button>{/if}
 			<button class="boton otro" onclick={() => va('ver')}>Volver</button>
 		{:else}
 			{#if pase.listos.length}<button class="boton" id="recoger" disabled={p.ocupado} onclick={recoge}>Recoger {pase.listos.length}</button>
@@ -236,15 +237,28 @@
 		aside strong { font-size:20px }
 	}
 	@media(max-width:620px) and (max-height:500px) { nav button:nth-child(2), nav .meta span { display:none } .pase:not(.confirma) footer { margin-left:95px } }
-	.oferta { display:flex; gap:14px; align-items:center }
-	.oferta .moneda, .cuanto .moneda { white-space:nowrap; font-weight:900 }
-	.oferta .moneda::before, .cuanto .moneda::before { width:28px; height:28px }
-	.cuanto { flex-wrap:wrap; gap:6px 14px }
+	.saldo { display:grid; font-size:13px; color:#d1cae9 }
+	.saldo b { color:white; font-size:15px; white-space:nowrap }
+	.oferta { display:flex; gap:9px }
+	.oferta .boton { display:grid; justify-items:center; align-content:center; gap:2px; font:700 13px/1.1 var(--texto); padding:6px 16px }
+	.oferta strong { display:flex; align-items:center; font-size:17px; min-height:22px; white-space:nowrap }
+	#directo { background:#72f1da; box-shadow:0 3px #217a78 }
+	#directo:hover { background:#a2fff1 }
 	.cuanto strong { font:900 20px var(--texto) }
-	@media(max-width:640px) {
+	@media(max-width:840px) {
 		header { display:grid; grid-template-columns:1fr auto }
 		#dia { margin:0; text-align:right }
-		.oferta { grid-column:1/-1; justify-content:space-between; font-size:15px; gap:4px }
-		.oferta .moneda::before { width:24px; height:24px }
+		.saldo { grid-column:1/-1; display:flex; align-items:center; gap:7px }
+		.oferta { grid-column:1/-1; gap:8px }
+		.oferta .boton { flex:1; padding:5px 3px; font-size:13px }
+		.oferta strong { font-size:15px }
+		header em { grid-column:1/-1 }
+	}
+	@media(min-width:641px) and (max-width:840px) {
+		header { grid-template-columns:1fr auto auto }
+		.saldo { grid-column:2; grid-row:1/3; display:grid; gap:0 }
+		.oferta { grid-column:3; grid-row:1/3 }
+		.oferta .boton { padding:5px 12px }
+		#dia { grid-row:2; text-align:left }
 	}
 </style>
