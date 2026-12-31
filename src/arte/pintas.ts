@@ -37,9 +37,48 @@ PINTADO[21] = {
 	}
 };
 
+// Última noche. Una aurora de neón detrás de las torres, con una estrella de ocho puntas.
+PINTADO[26] = {
+	colores: [0x251045, 0x131432, 0x44ffef], trazo: [0.4, 1.9, 1.7], brilla: 0.8,
+	pinta: () => {
+		const l = new Lienzo(128, 64, hex(0x180d3c), 0);
+		for (let x = 0; x < 128; x++) for (let y = 0; y < 64; y++) {
+			const a = Math.abs((x % 64) - 32), b = Math.abs(y - 32);
+			const onda = Math.abs(y - 34 - 12 * Math.sin(x / 10));
+			let c = onda < 2 ? 0x48ffef : onda < 6 ? 0x4974ff : onda < 11 ? 0x9339ed : 0x26134a;
+			if (b > 24 || y < 9 + Math.floor(x / 6) * 7 % 16) c = x % 6 === 1 && y % 5 < 2 ? 0xff65c8 : 0x100c30;
+			if ((x * 71 + y * 43) % 233 === 0) c = 0xffffff;
+			if (Math.min(a + 3*b, b + 3*a, 3*Math.abs(a-b)+a+b+6) < 23) c = a+b < 7 ? 0xffffff : 0xffcc57;
+			l.px(x, y, hex(c), 0);
+		}
+		return l;
+	}
+};
+
 export const TELAS: (() => Lienzo)[] = [0, 1, 2, 3, 4].map((n) => () => { const l = new Lienzo(64, 64, [236, 236, 236], 255); for (let i = 0; i < 64; i += 16) { if (n & 1) l.luz(i, 0, 4, 64, 0.8); if (n & 2) l.luz(0, i, 64, 4, 0.8); if (n & 4) l.luz(i, i, 8, 8, 0.7); } return l; });
 
 export const LADO = 32;
-export function espray(n: number): Lienzo { const l = new Lienzo(LADO, LADO, [255, 255, 255], 0); l.caja(3, 3, 26, 26, [255, 255, 255]); l.caja(4, 4, 24, 24, hex(PARES[n + 1][0])); l.texto(n > 8 ? 5 : 11, 11, String(n + 1), hex(PARES[n + 1][1]), 2); return l; }
+// Emblemas de los premios. Cada bit es un bloque de tres píxeles.
+const SELLOS = [
+	[0,16,273,443,511,254,254,0,254], // corona
+	[1,3,7,511,511,7,99,99,62], // trompeta
+	[56,124,254,254,254,124,56,16,56], // globo
+	[0,257,511,511,341,443,238,68,0], // máscara
+	[258,132,72,511,341,427,341,511,0], // tambor
+	[0,0,248,508,511,511,511,132,0], // cisterna
+	[0,0,57,125,511,125,57,0,0], // sardina
+	[16,84,56,471,56,84,16,0,68] // fiesta
+];
+export function espray(n: number): Lienzo {
+	const sello = SELLOS[n-8];
+	if (sello) {
+		const l = new Lienzo(32,32,hex(0),0);
+		for (const borde of [2,0]) sello.forEach((fila,y) => {
+			for (let x=0; x<9; x++) if (fila & (256 >> x))
+				l.caja(2+x*3-borde,26-y*3-borde,3+2*borde,3+2*borde,hex(borde ? 0x211631 : y < 5 ? [0xffeb72,0x5affef,0xff85cd][n%3] : [0xff9738,0x3695ff,0xea3289][n%3]));
+		});
+		return l;
+	}
+	const l = new Lienzo(LADO, LADO, [255, 255, 255], 0); l.caja(3, 3, 26, 26, [255, 255, 255]); l.caja(4, 4, 24, 24, hex(PARES[n + 1][0])); l.texto(n > 8 ? 5 : 11, 11, String(n + 1), hex(PARES[n + 1][1]), 2); return l; }
 /** Todos en una sola textura de 4 × 4. */
 export function lamina(): Lienzo { const l = new Lienzo(128, 128, [255, 255, 255], 0); for (let n = 0; n < 16; n++) { const e = espray(n); for (let y = 0; y < LADO; y++) for (let x = 0; x < LADO; x++) { const i = (y * LADO + x) * 4; if (e.d[i + 3]) l.px((n % 4) * LADO + x, (n >> 2) * LADO + y, [e.d[i], e.d[i + 1], e.d[i + 2]], 255); } } return l; }

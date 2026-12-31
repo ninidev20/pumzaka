@@ -91,6 +91,7 @@ export class Escenario {
 	private esprais = new Quads(40);
 	pegar(id: number, n: number, p: Pegado) { this.pegados.delete(id); this.pegados.set(id, { ...p, n, t: 0 }); if (this.pegados.size > 32) this.pegados.delete(this.pegados.keys().next().value!); for (let i = 0; i < 3; i++) this.chispas.polvo(p.x + p.nx * 0.1, p.y + p.ny * 0.1 - 0.1, p.z + p.nz * 0.1, 2, 0.6); }
 	/** En el armario: el arma o el espray que se está escogiendo, en vez de la persona. */
+	enPase = false;
 	muestra: { arma?: TipoArma; carro?: ClaseCarro; pinta?: number; espray?: number } | null = null;
 	private exhibido = new Float32Array(HUESOS_CARRO * 16);
 	t = 0;
@@ -430,7 +431,7 @@ export class Escenario {
 	}
 	/** Flota delante de la cámara, a un lado del armario. */
 	private mostrar(f: Figura[], cam: Camara) {
-		const q = this.muestra!, asp = this.pintor.ancho / this.pintor.alto, lejos = q.espray !== undefined && asp < 1 ? 3.9 : 2.6, t = Math.tan(cam.fov / 2) * lejos, dx = asp > 1 ? t * asp * 0.48 : 0, dy = (asp > 1 ? -0.02 : t * 0.5) + Math.sin(this.t * 1.6) * 0.02;
+		const q = this.muestra!, asp = this.pintor.ancho / this.pintor.alto, lejos = q.espray !== undefined && (asp < 1 || this.enPase) ? 3.9 : 2.6, t = Math.tan(cam.fov / 2) * lejos, dx = asp > 1 ? t * asp * (this.enPase ? 0.32 : 0.48) : 0, dy = (asp > 1 ? this.enPase ? t * 0.45 : -0.02 : t * 0.5) + Math.sin(this.t * 1.6) * 0.02;
 		const v = giroXYZ(cam.x, cam.y, cam.z, cam.alza, cam.giro, 0), p = [0, 1, 2].map((i) => v[i] * dx + v[4 + i] * dy - v[8 + i] * lejos + v[12 + i]);
 		if (q.espray !== undefined) { this.pegados.set(-1, { n: q.espray, t: 1, x: p[0], y: p[1], z: p[2], nx: v[8], ny: v[9], nz: v[10], gira: Math.sin(this.t) * 0.06 }); return; }
 		if (q.carro) {

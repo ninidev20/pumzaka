@@ -389,6 +389,7 @@ export class Juego {
 		if (!q) this.prueba = null;
 		v.aspecto = a.aspecto; if (this.prueba) v.gala = this.prueba.gala; else if (v.gala[G.efecto] !== a.gala[G.efecto] || v.gala[G.baile] !== a.gala[G.baile]) v.gala = $state.snapshot(this.ajustes.gala);
 		v.giro = Math.PI + (q && this.lienzo.clientWidth > this.lienzo.clientHeight ? -0.34 : 0.3);
+		this.esc.enPase = this.verPase;
 		this.esc.muestra = q === 'armas' ? { arma: this.verArma, pinta: a.gala[TIPOS.indexOf(this.verArma)] } : q === 'espray' ? { espray: a.gala[G.espray] } : q === 'carro' ? { carro: this.verMueble, pinta: a.gala[G.carro] } : null;
 		if (q === 'baile') { if (v.baile <= 0) v.baile = 0.01; } else if (q) v.baile = 0;
 	}
@@ -851,6 +852,7 @@ export class Juego {
 			// Las armas y los espráis, contra el cielo; la persona, a un lado de la hoja.
 			if (this.armario === 'armas' || this.armario === 'espray') Object.assign(c, { x: 1.3, y: 1.5, z: 9, giro: Math.PI + g * 0.6, alza: 0.32, ladeo: 0, fov: 0.72 });
 			else if (this.armario && retrato) Object.assign(c, { x: 1.3 + g * 3, y: 1.15, z: 6.6, giro: g, alza: -0.21, ladeo: 0, fov: 0.82 });
+			else if (this.armario && this.verPase) Object.assign(c, { x: 1.3 - 0.76 * asp + g * 2, y: 1.25, z: 7.5, giro: g, alza: -0.28, ladeo: 0, fov: 0.86 });
 			else if (this.armario) Object.assign(c, { x: 1.3 - 0.376 * asp * 3.9 * 0.5 + g * 2, y: 1.25, z: 6.4, giro: g, alza: -0.07, ladeo: 0, fov: 0.72 });
 			else if (retrato) Object.assign(c, { x: 1.3 + g * 3, y: 1.35, z: 6.9, giro: g, alza: -0.05, ladeo: 0, fov: 0.82 });
 			else Object.assign(c, { x: 0.15 + g * 3, y: 1.3, z: 6, giro: 0.06 + g, alza: -0.03, ladeo: 0, fov: 0.72 });

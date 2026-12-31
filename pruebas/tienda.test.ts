@@ -56,6 +56,7 @@ test('el pase tiene un premio fijo cada día, y todos existen y nadie los gana j
 	const p = casillas(pase(), 'p'), l = casillas(pase(), 'l'), todas = [...p, ...l];
 	expect(p.map((c) => c.dia)).toEqual(Array.from({ length: 30 }, (_, i) => i + 1));
 	expect(l).toHaveLength(10);
+	expect(l.find(c => c.dia === 30)?.monedas).toBe(50);
 	const cosas = todas.flatMap((c) => c.cosa ?? []);
 	expect(new Set(cosas.map(nombreDe)).size).toBe(cosas.length);
 	const hay = { pinta: PINTAS.length, baile: BAILES.length, efecto: EFECTOS.length, espray: ESPRAIS.length, bocina: BOCINAS.length } as Record<string, number>;
