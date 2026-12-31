@@ -33,8 +33,8 @@ export const ASPECTOS: Aspecto[] = [
 	{ tela: 3, cabeza: 2, colores: [0xf4ecd8, 0x1f3a7a, 0xd8262c, 0xd49a6a, 0x3a2418, 0xf4ecd8, 0x2a2030] },
 	{ tela: 1, cabeza: 3, colores: [0x18a8d8, 0xffe14a, 0xff4f8c, 0x9a6240, 0xffffff, 0xff4f8c, 0xaef2ff] },
 	{ tela: 4, cabeza: 0, colores: [0xe8288c, 0x241a3c, 0xffd23f, 0xe2b088, 0x3cc8f0, 0xffffff, 0xffd23f] },
-	{ tela: 2, cabeza: 1, colores: [0x16a068, 0xf4ecd8, 0xff7a1f, 0xc68a5e, 0x5a2a1c, 0xe8288c, 0xfff07a] },
-	{ tela: 1, cabeza: 2, colores: [0x201838, 0x3a1f5c, 0xffc21f, 0x7d4a30, 0x141020, 0xffc21f, 0xff4f8c] },
+	{ tela: 2, cabeza: 1, colores: [0x262232, 0x34303e, 0xc79b58, 0xc68a5e, 0x221c2b, 0x6a2a54, 0xfff07a] },
+	{ tela: 1, cabeza: 2, colores: [0x192a53, 0x1a2037, 0xc73c6f, 0x7d4a30, 0x202331, 0xd7ad5c, 0xff4f8c] },
 	{ tela: 3, cabeza: 3, colores: [0xff7a1f, 0x5a1f7a, 0x5cf2c4, 0xdca47c, 0x2a1838, 0x7a28b8, 0xffe14a] },
 	// El soplado: verde de tanto aire.
 	{ cabeza: 4, colores: [0x7fae3c, 0x5c7a34, 0xc8d84a, 0xa8c850, 0x4a5a34, 0x3a5a2c, 0xfff07a] }
@@ -46,3 +46,7 @@ export function paletaDe(c: readonly number[]): Float32Array {
 	c.forEach((h, i) => r.set([(((h >> 16) & 255) / 255) * 1.416, (((h >> 8) & 255) / 255) * 1.416, ((h & 255) / 255) * 1.416], (i + 1) * 3));
 	return r;
 }
+
+/** Las mudas del pase son atuendos, no números de color. */
+export const TRAJES: Record<number,string> = {16:'Capataz de comparsa',17:'Operario culequero',18:'Tamborilero',19:'Mensajera neón',20:'Maestro de fuegos',21:'Elegante de murga',22:'Rey de la noche',23:'Piloto de desfile'};
+export const nombreTraje=(n:number)=>TRAJES[n] ?? `Muda ${n<4?1:n<8?2:3}`;

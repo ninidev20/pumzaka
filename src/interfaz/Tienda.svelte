@@ -1,7 +1,7 @@
 <script lang="ts">
 	// La tienda: te la pruebas en 3D y la compras con monedas. Al lado siempre va cuánto es en dólares, y nada sale al azar.
 	import { untrack } from 'svelte';
-	import { PINTADO } from '../arte/pintas';
+	import { pinturaPara } from '../arte/pintas';
 	import type { Juego } from '../juego/juego.svelte';
 	import { ARMAS } from '../nucleo/datos';
 	import { G, PINTAS, SENCILLA, TIPOS } from '../nucleo/galas';
@@ -37,7 +37,7 @@
 	untrack(() => { paso = j.alAbrir.paso; listo = j.alAbrir.dice; prueba(VITRINA[0]); });
 </script>
 
-{#snippet dibujo(a: Articulo)}{#key j.arte}<Muestra dibujo={PINTADO[a.pinta].pinta} ancho={72} alto={30} desde={18} />{/key}{/snippet}
+{#snippet dibujo(a: Articulo)}{#key j.arte}<Muestra dibujo={() => pinturaPara(a.pinta, carro ? j.verMueble : j.verArma)} ancho={96} alto={48} completa />{/key}{/snippet}
 <section class="tienda" aria-label="Tienda">
 	<header><h2>Tienda</h2>{#if m && yo}<div class="saldo">
 		{#if m.abierta && paso !== 'monedas'}<button class="monedero" id="monedas" aria-label="Comprar {monedas}" onclick={() => va('monedas')}><span class="moneda" id="saldo">{yo.saldo}</span><b aria-hidden="true">+</b></button>{:else}<span class="moneda" id="saldo">{yo.saldo}</span>{/if}

@@ -1,6 +1,6 @@
 // Los personajes y las armas, moldeados con código. El frente es -Z.
 import type { TipoArma } from '../nucleo/datos';
-import { Forma, P } from './forma';
+import { Forma, P, type Color } from './forma';
 
 /** Huesos: cada pieza se moldea con su unión en el origen y cuelga hacia -Y. */
 export const H = { cadera: 0, torso: 1, cabeza: 2, brazoI: 3, manoI: 4, brazoD: 5, manoD: 6, musloI: 7, pieI: 8, musloD: 9, pieD: 10 } as const;
@@ -21,7 +21,8 @@ function guante(f: Forma, lado: number, cerrado = true) {
 }
 
 /** Cuerpo entero. `cabeza` elige quién es: 0 capataza, 1 soldador, 2 el del pintao, 3 mensajera. */
-export function personaje(cabeza: number): Forma {
+export function personaje(cabeza: number, traje = 0): Forma {
+	if (traje >= 16 && traje <= 23) return personajeCarnaval(cabeza, traje);
 	const f = new Forma();
 	f.con(H.cadera, () => {
 		f.caja(0, 0.0, 0, 0.35, 0.22, 0.24, PANT, 0.06);
@@ -70,6 +71,199 @@ export function personaje(cabeza: number): Forma {
 		for (const s of [-1, 1]) f.en(s * 0.075, 0.36, -0.166, 0, 0, s * 0.42, () => f.caja(0, 0, 0, 0.06, 0.24, 0.018, P(1, 1.3), 0.008));
 	});
 	f.con(H.cabeza, () => cabezas(f, cabeza));
+	return f;
+}
+
+/** Vestuario modular del Carnaval: cada conjunto se construye desde cero con el mismo rig.
+ *  Los adornos son visuales; las colisiones y la pose de las manos no dependen de la ropa. */
+function personajeCarnaval(quien: number, traje: number): Forma {
+	const f = new Forma(), n = traje - 16;
+	const oro=0xe9b75a, blanco=0xfff1d8, negro=0x292433, rojo=0xb94950, azul=0x285f82;
+	const chaqueta=[0x8e2142,0x1b8d89,0xffead1,0x72479f,0x404953,0x25252e,0x253a74,0x956846][n];
+	const bajo=[0xece0c6,0xe9a947,0x285f82,0x36304c,0x333e47,0x292732,0x38528d,0x655240][n];
+	const zapato=[0x33242d,0xf5eddb,0x88522e,0xf2e8dd,0x292e34,0x211f27,0x51344d,0x44302b][n];
+	const perilla=(x:number,y:number,z:number,c:Color=oro)=>f.bola(x,y,z,.017,c,1,.45,8);
+	const perfil=(p:[number,number][],c:Color,ax=1,az=1,lados=12)=>f.torno(p,c,lados,true,ax,az);
+	const caja=(x:number,y:number,z:number,w:number,h:number,d:number,c:Color,b=.015)=>f.caja(x,y,z,w,h,d,c,b);
+	const tira=(x:number,y:number,z:number,w:number,h:number,ang:number,c:Color)=>f.en(x,y,z,0,0,ang,()=>caja(0,0,0,w,h,.023,c,.005));
+	f.con(H.cadera,()=>{
+		caja(0,0,0,.35,.20,.24,bajo,.05);
+		// La cintura cambia según la prenda, sin bolsillos genéricos.
+		if(n===0||n===6) {caja(0,.075,0,.36,.064,.26,oro);for(const s of [-1,1])caja(s*.094,-.07,.10,.15,.21,.065,chaqueta,.025);}
+		else if(n===2){perfil([[.196,.11],[.23,.035],[.235,-.10],[.21,-.13]],chaqueta,1,.66,14);perfil([[.23,-.084],[.235,-.13]],rojo,1,.68,14);}
+		else if(n===3){caja(0,.035,0,.372,.14,.27,chaqueta,.035);caja(0,-.033,0,.37,.035,.26,negro,.01);}
+		else if(n===1){caja(0,.085,0,.36,.043,.255,bajo,.012);tira(-.023,.05,-.131,.018,.09,-.32,blanco);tira(.023,.05,-.131,.018,.09,.32,blanco);}
+		else if(n===5){caja(0,.085,0,.35,.045,.255,blanco,.01);for(const s of [-1,1])caja(s*.092,-.09,.095,.154,.22,.07,chaqueta,.018);}
+		else {caja(0,.08,0,.36,.06,.26,negro);caja(0,.08,-.141,.075,.046,.025,oro,.008);}
+	});
+	f.con(H.torso,()=>{
+		switch(n){
+		case 0: // Director de comparsa: casaca militar de gala, pechera y hombreras con flecos.
+			f.caja(0,.24,0,.39,.40,.25,chaqueta,.044,[1.13,.9]);
+			for(const s of [-1,1]){
+				caja(s*.17,.416,0,.15,.06,.18,oro,.02);
+				for(let k=0;k<5;k++)caja(s*.178,.37,-.065+k*.032,.05,.09,.023,oro,.004);
+				tira(s*.085,.33,-.145,.07,.23,s*.42,negro);
+				for(let k=0;k<3;k++)perilla(s*.075,.18+k*.075,-.16);
+			}
+			tira(0,.25,-.169,.082,.37,-.63,blanco);caja(0,.455,0,.20,.064,.19,negro);
+			break;
+		case 1: // Culequero: camisa hawaiana abierta, bermudas y mochila de agua.
+			f.caja(0,.235,0,.365,.40,.248,chaqueta,.037,[1.10,.96]);
+			caja(0,.31,-.124,.108,.25,.021,blanco,.009);
+			for(const q of [-1,1]){
+				tira(q*.069,.396,-.141,.067,.126,q*.55,chaqueta);
+				for(const [x,y] of [[q*.11,.19],[q*.145,.325]]){
+					for(let i=0;i<5;i++){const a=i*2*Math.PI/5;f.bola(x+Math.cos(a)*.019,y+Math.sin(a)*.019,-.13,.017,0xf58061,1,.32,6);}
+					f.bola(x,y,-.143,.012,0xffdc82,1,.43,8);
+					tira(x-q*.022,y-.031,-.133,.014,.039,q*.52,0xa3d87a);
+				}
+				tira(q*.14,.29,-.149,.027,.29,q*.12,0x253f55);
+			}
+			for(let i=0;i<3;i++)perilla(0,.13+i*.055,-.145,0xe7bb66);
+			// Mochila de agua de plástico de juguete, una sola forma redondeada.
+			caja(0,.24,.188,.26,.32,.15,0x68c4eb,.047);
+			caja(0,.24,.269,.17,.20,.025,0xafecf4,.017);
+			caja(0,.28,.286,.17,.11,.016,0x1d8fca,.01);
+			caja(0,.414,.188,.10,.045,.10,0xf7ba5b,.012);
+			break;
+		case 2: // Tamborilero: camisa folclórica de mangas abullonadas y poncho con flecos.
+			perfil([[.16,.02],[.177,.13],[.21,.4],[.088,.48]],blanco,1,.65);
+			perfil([[.22,.12],[.23,.23],[.27,.37],[.10,.48]],chaqueta,1,.64,16);
+			for(let k=0;k<13;k++){const a=k/12*Math.PI*2;f.en(Math.cos(a)*.227,.118,Math.sin(a)*.145,0,-a,0,()=>caja(0,-.035,0,.025,.09,.028,k%2?rojo:oro,.005));}
+			perfil([[.225,.145],[.231,.19]],rojo,1,.65,16);tira(0,.25,-.163,.052,.35,-.65,rojo);
+			caja(.11,.045,.145,.13,.23,.12,0x9c5939,.02);break;
+		case 3: // Mensajera: sudadera amplia, capucha, bolsillo canguro y riñonera.
+			perfil([[.17,0],[.194,.10],[.22,.31],[.19,.43],[.08,.47]],chaqueta,1,.75);
+			caja(0,.12,-.158,.23,.11,.055,0x513765,.028);
+			for(const s of [-1,1]){tira(s*.085,.35,-.17,.013,.18,s*.13,blanco);perilla(s*.10,.26,-.18,blanco);}
+			f.bola(0,.41,.103,.13,chaqueta,.71,.85,12);tira(-.07,.26,.158,.045,.35,.64,negro);
+			caja(.07,.18,.175,.16,.105,.07,negro,.03);break;
+		case 4: // Maestro de fuegos: traje de protección acolchado con peto rígido y respirador.
+			perfil([[.17,.02],[.20,.09],[.23,.33],[.22,.42],[.11,.49]],chaqueta,1,.78);
+			f.caja(0,.27,-.047,.37,.31,.29,0x966d38,.045,[.95,.92]);
+			for(let k=0;k<3;k++)caja(0,.16+k*.09,-.19,.29,.065,.04,k===1?negro:0xcf9c4f,.016);
+			for(const s of [-1,1])caja(s*.205,.405,0,.135,.14,.19,0x966d38,.035);
+			caja(0,.38,.17,.29,.20,.09,negro,.025);break;
+		case 5: // Traje de etiqueta: corte entallado, camisa, pajarita y frac.
+			f.caja(0,.245,0,.35,.40,.235,chaqueta,.035,[1.16,1]);
+			caja(0,.29,-.128,.17,.30,.035,blanco,.01);
+			for(const s of [-1,1]){tira(s*.08,.34,-.15,.06,.22,s*.42,0x49414c);tira(s*.04,.43,-.166,.06,.04,s*.35,negro);}
+			perilla(0,.43,-.179,negro);for(let k=0;k<3;k++)perilla(0,.17+k*.055,-.155,negro);
+			caja(.12,.34,-.125,.065,.02,.025,blanco,.006);break;
+		case 6: // Rey: jubón con capa que cae por detrás del torso y cuello de armiño.
+			perfil([[.155,.02],[.173,.17],[.207,.38],[.088,.48]],chaqueta,1,.69);
+			f.en(0,.21,.13,-.11,0,0,()=>{f.caja(0,-.055,.02,.40,.50,.054,0x6e254f,.026,[.8,1]);caja(0,-.275,.035,.40,.04,.06,oro,.008);});
+			perfil([[.22,.34],[.245,.40],[.18,.465],[.095,.49]],blanco,1,.72);
+			for(const s of [-1,1])for(let k=0;k<3;k++)perilla(s*(.06+k*.04),.37+(k%2)*.02,-.161,negro);
+			f.bola(0,.32,-.153,.048,oro,1,.5,12);f.bola(0,.32,-.179,.026,rojo,1,.5,10);
+			for(let k=0;k<3;k++)caja(0,.13+k*.053,-.129,.18,.019,.02,oro,.005);break;
+		case 7: // Piloto retro: chaqueta de cuero, cuello de borrego, cinturón y paracaídas.
+			perfil([[.17,.01],[.19,.15],[.215,.34],[.18,.43],[.085,.48]],chaqueta,1,.72);
+			caja(0,.26,-.153,.025,.30,.025,oro,.006);
+			for(const s of [-1,1]){tira(s*.09,.40,-.145,.08,.15,s*.50,blanco);caja(s*.11,.19,-.145,.10,.11,.04,0x6b4934,.014);tira(s*.12,.27,-.17,.032,.29,s*.10,negro);}
+			caja(0,.29,.18,.27,.32,.16,0x677c56,.043);caja(0,.26,.27,.19,.11,.035,0x415743,.009);break;
+		}
+	});
+	for(const [b,s,m] of [[H.brazoI,-1,H.manoI],[H.brazoD,1,H.manoD]] as const){
+		f.con(b,()=>{
+			const r=[.092,.076,.112,.105,.12,.078,.09,.106][n], col=n===1?PIEL:chaqueta;
+			if(n===1){perfil([[0,.039],[.087,.027],[.095,-.045],[.092,-.13],[.077,-.145]],chaqueta);perfil([[.092,-.115],[.094,-.132],[.086,-.145]],0xffd27e);perfil([[.071,-.132],[.075,-.19],[.063,-.272],[0,-.305]],PIEL);}
+			else perfil([[0,.04],[r*.72,.03],[r,-.025],[r*.96,-.16],[.075,-.275],[0,-.30]],col,1,1,12);
+			if(n===2)perfil([[.085,-.17],[.109,-.19],[.088,-.24]],rojo);
+			if(n===4)caja(s*.082,-.11,0,.075,.19,.19,0x966d38,.028);
+			if(n===0||n===6)perfil([[.078,-.16],[.092,-.17],[.092,-.21],[.074,-.22]],oro);
+		});
+		f.con(m,()=>{
+			const r=[.067,.057,.072,.078,.096,.063,.07,.083][n];
+			perfil([[0,.035],[r,.025],[r,-.12],[r*.77,-.215],[0,-.24]],n===1||n===2?PIEL:chaqueta);
+			perfil([[r*.9,-.185],[r*1.13,-.188],[r*1.13,-.225],[r*.85,-.23]],n===0?oro:n===4?0x966d38:n===5||n===7?blanco:negro);
+			if(n===1||n===2||n===3||n===5){caja(0,-.285,0,.079,.10,.11,PIEL,.026);for(let k=0;k<4;k++)caja(-s*.012,-.326,-.042+k*.028,.06,.042,.023,PIEL,.009);caja(-s*.047,-.282,-.045,.03,.055,.035,PIEL,.01);}
+			else guante(f,s);
+		});
+	}
+	for(const [a,b] of [[H.musloI,H.pieI],[H.musloD,H.pieD]] as const){
+		f.con(a,()=>{
+			const r=[.10,.095,.107,.115,.13,.095,.102,.114][n];
+			if(n===1){
+				perfil([[0,.05],[.091,.04],[.107,-.03],[.105,-.23],[.106,-.255]],bajo);
+				perfil([[.106,-.232],[.108,-.239],[.108,-.255]],0xffd27e);
+				perfil([[.076,-.25],[.078,-.29],[.082,-.36],[0,-.39]],PIEL);
+				caja(0,-.14,-.091,.094,.11,.035,0xd99039,.012);
+				caja(0,-.105,-.114,.10,.032,.017,0xffc264,.006);
+			} else perfil([[0,.05],[.085,.04],[r,-.045],[r*.94,-.21],[.084,-.36],[0,-.39]],bajo);
+			if(n===3)perfil([[r*.95,-.19],[r*1.03,-.20],[r*1.03,-.24]],negro);
+			if(n===4)caja(0,-.14,-.085,.14,.20,.08,0x966d38,.024);
+			if(n===7)caja(.02,-.14,-.096,.12,.14,.045,chaqueta,.018);
+		});
+		f.con(b,()=>{
+			const alto=[-.16,-.24,-.30,-.28,-.09,-.30,-.115,-.115][n], r=[.092,.09,.085,.096,.12,.083,.10,.102][n];
+			if(n===1){
+				perfil([[0,.045],[.078,.04],[.085,-.06],[.081,-.17],[.065,-.28]],PIEL);
+				perfil([[.066,-.25],[.078,-.26],[.079,-.33],[.075,-.345]],blanco);
+				perfil([[.08,-.265],[.08,-.284]],chaqueta);
+			} else perfil([[0,.045],[.08,.04],[r,-.08],[r,alto],[.09,-.30],[.083,-.34]],bajo);
+			if(n===0||n===4||n===6||n===7){perfil([[r,-.10],[r*1.1,-.115],[r*1.1,-.15],[r,-.17],[r,-.29],[.09,-.34]],zapato);for(let k=0;k<3;k++)caja(0,-.18-k*.036,-r,.09,.02,.015,n===6?oro:negro,.003);}
+			else if(n===3)perfil([[r,-.22],[r*1.03,-.24],[r,-.32]],blanco);
+			if(n===4)caja(0,-.035,-.082,.15,.15,.06,0x966d38,.025);
+			const ancho=[.17,.19,.155,.184,.19,.151,.165,.18][n], largo=[.27,.31,.24,.27,.30,.25,.27,.29][n];
+			f.caja(0,-.36,-.045,ancho,.10,largo,zapato,.032,[.86,.9],.015);
+			caja(0,-.412,-.045,ancho+.013,.03,largo+.012,n===3?blanco:negro,.008);
+			if(n===1){caja(0,-.36,-.146,.16,.043,.07,chaqueta,.016);caja(0,-.331,-.035,.11,.033,.095,0xe7a74a,.01);}
+			if(n===1||n===3||n===7)for(let k=0;k<3;k++)caja(0,-.312,-.098-k*.026,.075,.015,.016,blanco,.003);
+		});
+	}
+	f.con(H.cabeza,()=> {
+		const y=.19, pelo=[0x352a29,0x402b23,0x352821,0x513627][quien%4];
+		perfil([[.058,-.05],[.068,.05]],PIEL);
+		f.caja(0,y,0,.29,.30,.28,PIEL,.091,[1.02,1.02]);
+		f.caja(0,y+.067,.048,.29,.20,.22,pelo,.065);
+		for(const s of [-1,1]){f.bola(s*.145,y-.015,.014,.033,PIEL,1.2,.9,8);f.bola(s*.061,y+.016,-.134,.028,blanco,1.13,.52,10);f.bola(s*.058,y+.012,-.149,.016,negro,1.2,.5,8);caja(s*.06,y+.057,-.145,.062,.017,.02,pelo,.005);}
+		f.bola(0,y-.034,-.148,.025,PIEL,.85,.95,8);caja(0,y-.086,-.148,.075,.014,.016,0x8f4542,.006);
+		if(quien===2)for(const s of [-1,1])f.en(s*.038,y-.060,-.152,0,0,s*-.28,()=>caja(0,0,0,.077,.027,.022,pelo,.009));
+		switch(n){
+		case 0: // Shako con penacho, no casco de construcción.
+			perfil([[.164,.29],[.177,.32],[.17,.44],[.14,.47],[0,.47]],chaqueta,1,.92,16);
+			perfil([[.17,.31],[.179,.33],[.175,.35]],oro,1,.92,16);caja(0,.30,-.08,.32,.025,.26,negro,.009);
+			f.en(0,.44,-.02,-.17,0,-.18,()=>{perfil([[.026,0],[.053,.065],[.061,.14],[.036,.19],[0,.21]],blanco,1,.48,10);});break;
+		case 1: // Gorra de verano con visera curva y un pequeño motivo de gota.
+			perfil([[.155,.288],[.17,.31],[.164,.367],[.12,.408],[0,.42]],0xf5b546,1,1,16);
+			f.caja(0,.296,-.155,.295,.035,.214,0x237c87,.017,[.92,1]);
+			f.bola(0,.366,-.152,.026,0x237c87,1.25,.36,8);
+			caja(0,.336,.16,.116,.037,.023,0x276b78,.008);
+			break;
+		case 2: // Sombrero de paja, copa baja y ala ancha; bigote del personaje.
+			perfil([[.16,.305],[.30,.31],[.30,.333],[.17,.348]],0xd9b775,1,1,18);
+			perfil([[.17,.32],[.165,.39],[.145,.423],[0,.43]],0xd9b775,1,1,16);
+			perfil([[.168,.34],[.165,.366]],rojo,1,1,16);break;
+		case 3: // Capucha puesta y mechones visibles, gafas en la frente.
+			f.bola(0,.216,.065,.183,chaqueta,1.12,.88,14);
+			for(const s of [-1,1]) f.en(s*.128,.20,-.036,0,0,s*.08,()=>caja(0,0,0,.075,.27,.17,chaqueta,.037));
+			caja(0,.332,-.064,.28,.075,.18,chaqueta,.031);
+			for(const s of [-1,1]) {f.en(s*.08,.275,-.117,0,0,s*.3,()=>caja(0,0,0,.06,.10,.06,pelo,.018));}
+			break;
+		case 4: // Casco de bombero con visor, protector de nuca y respirador.
+			perfil([[.178,.20],[.185,.31],[.168,.40],[.1,.45],[0,.455]],0x966d38,1,1.02,16);
+			caja(0,.322,-.025,.39,.045,.39,0x966d38,.012);
+			caja(0,.22,-.161,.29,.12,.065,negro,.027);caja(0,.234,-.201,.245,.079,.016,0x8db7b0,.018);
+			caja(0,.103,-.148,.19,.13,.10,chaqueta,.032);for(const s of [-1,1])f.tubo(s*.11,.12,-.217,-.146,.043,negro,10);break;
+		case 5: // Bombín y monóculo, no careta de soldar.
+			perfil([[.16,.308],[.223,.312],[.224,.33],[.163,.344]],negro,1,1,16);
+			perfil([[.162,.325],[.152,.40],[.108,.437],[0,.445]],negro,1,1,16);
+			perfil([[.163,.334],[.158,.357]],0x7c3855,1,1,16);
+			f.tubo(.061,.206,-.165,-.147,.044,oro,12,.044,.034);caja(.102,.143,-.158,.012,.10,.012,oro,.003);break;
+		case 6: // Corona pequeña, puntas y gemas.
+			perfil([[.16,.305],[.174,.32],[.17,.365]],oro,1,1,16);
+			for(let k=0;k<8;k++){const a=k*Math.PI/4;f.en(Math.cos(a)*.16,.38,Math.sin(a)*.16,0,-a,0,()=>{f.caja(0,.035,0,.036,.096,.035,oro,.012,[.48,.65]);f.bola(0,.083,0,.018,k%2?rojo:azul,1,1,8);});}
+			f.bola(0,.345,-.177,.035,rojo,1,.45,10);break;
+		case 7: // Gorro de cuero aviador, orejeras, gafas y bufanda.
+			perfil([[.158,.255],[.17,.31],[.154,.38],[.10,.407],[0,.41]],chaqueta,1,1,14);
+			for(const s of [-1,1]){caja(s*.139,.228,.006,.058,.196,.16,chaqueta,.025);f.tubo(s*.067,.319,-.176,-.132,.058,negro,12);f.tubo(s*.067,.319,-.186,-.172,.045,0xb9d9cb,12);}
+			caja(0,.319,-.15,.045,.025,.025,negro);
+			perfil([[.098,-.035],[.114,-.019],[.117,.052],[.098,.066]],rojo,1,1,12);
+			f.en(.09,.014,.088,.5,0,-.28,()=>caja(0,-.088,0,.09,.22,.028,rojo,.006));break;
+		}
+	});
 	return f;
 }
 

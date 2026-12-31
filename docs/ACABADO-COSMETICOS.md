@@ -1,0 +1,11 @@
+# Acabado de cosméticos — 31 dic 2026
+
+Ricardo señaló las franjas repetidas y que el pase entregaba otras paletas del mismo chaleco. El endpoint público de arte respondió `{}` (HTTP 200); por eso se veía la reserva de dibujos de relleno. El juego compartía una única textura GPU por número de pintura entre las seis armas y los cuatro vehículos.
+
+La dirección de las pinturas fue aprobada visualmente por Ricardo. La colección existente sigue dando derecho a sus pinturas en los mismos objetos: no se retira, cambia ni divide ningún artículo vendido. Los nuevos acabados tienen motivos temáticos y una composición por objeto, no solo un cambio de color. Se respetan los dibujos privados que lleguen de la cuenta, con disposición adaptada para cada objeto. No se toca D1, tiendas, saldos, precios, recompensas, IDs, Fundador, estadísticas ni redes. La propuesta de vender en el futuro una pieza de un solo objeto requerirá decisión aparte.
+
+Ricardo rechazó la primera iteración de los ocho atuendos porque seguían pareciendo recolores. Segunda iteración: siluetas distintas construidas desde cero sobre el mismo rig. Director de comparsa con shako y penacho, culequero con camisa tropical, bermudas, gorra, tenis y mochila de agua, tamborilero con poncho de flecos y sombrero de paja, mensajera con capucha y zapatillas, maestro de fuegos con protección integral y visor, elegante con frac y bombín, rey con capa/corona y piloto de cuero con gorro y gafas. Cada conjunto tiene torso, mangas, pantalón, zapatos y tocado propios. No se cambian colisiones; se crean las ocho mallas al usarlas, no al iniciar. Armario y pase muestran nombre y aspecto. Aprobación estética de esta segunda iteración pendiente.
+
+Referencias previas: [guía de estilo de CS2](https://www.counter-strike.net/workshop/workshopstyleguide/) y [acabados de taller](https://www.counter-strike.net/workshop/workshopfinishes/): adaptar el diseño a la forma y mantener legibilidad. No se copió ningún dibujo.
+
+Pruebas: comparaciones de texturas distintas por colección/objeto, mallas de las ocho mudas diferentes, derechos existentes intactos, tests del juego, Svelte check, build y prueba de render local con ocho trajes y seis armas. No equivale a una prueba física de GPU ni publicación.
