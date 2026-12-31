@@ -19,7 +19,7 @@
 	const dia = $derived(diaDelPase(pase));
 	const abierto = $derived(dia > 0 && dia <= fin), falta = $derived(Math.max(0, pase.precio - (yo?.saldo ?? 0)));
 	/** Se ofrece solo si de verdad se puede comprar. */
-	const vende = $derived(abierto && !pase.tiene && !!yo && (m.abierta || !falta));
+	const vende = $derived(abierto && !pase.tiene && !!yo && (m.abierta || !falta || pase.directo));
 	/** El pase se puede devolver hasta que se recoge el primer premio pagado: eso se dice antes. */
 	const ultima = $derived(!!yo?.cosas.find((c) => c.id === pase.id)?.devolverHasta);
 	const fecha = (n: number) => new Date(n).toLocaleDateString(document.documentElement.lang === 'en' ? 'en' : 'es-PA', { day: 'numeric', month: 'long' });
@@ -37,6 +37,13 @@
 	/** Al llegar algo a la cuenta la vista previa se quita: se vuelve a poner lo que estabas mirando. */
 	const sigue = () => { if (cual && cual.cosa?.tipo !== 'bocina') mira(cual); };
 	const recoge = async () => { const n = pase.listos.length; if (!(await p.recoger())) return; sigue(); listo = n === 1 ? 'Recogiste 1 premio. Está en tu armario' : `Recogiste ${n} premios. Están en tu armario`; };
+	const pagoDirecto = async () => {
+		if (!vende || !pase.directo || p.ocupado) return;
+		const url = await p.pagarMonedas(pase.id);
+		if (!url) return;
+		try { sessionStorage.setItem('pumzaka.pase', 'si'); } catch { /* sin memoria */ }
+		location.assign(url);
+	};
 	const compra = async () => { if (await p.canjear(pase.id, pase.precio)) { paso = 'ver'; sigue(); listo = 'El pase es tuyo. Gracias por apoyar a Pumzaka'; } };
 	const cierra = () => { p.error = ''; j.verPase = false; j.armario = ''; j.prueba = null; };
 	const monedas = () => { cierra(); j.alAbrir = { paso: 'monedas', dice: '' }; j.abrirTienda(); };
@@ -64,10 +71,14 @@
 	<div class="dentro" {@attach (d) => { void paso; d.scrollTop = 0; }}>
 		{#if paso === 'confirmar'}
 			<div class="cuanto"><strong class="moneda">{pase.precio}</strong><span>Son {valen(pase.precio, m.paquetes)}</span></div>
+			{#if pase.directo && vende}
+				<button class="boton" disabled={p.ocupado} onclick={pagoDirecto}>Pagar con Tebex</button>
+				<p>El mismo pase sin gastar ninarios. Revisa el precio final en Tebex. Si ya pagaste, espera la confirmación.</p>
+			{/if}
 			<ul>
 				{#if falta}<li>Tienes {yo?.saldo ?? 0} {moneda}: te faltan {falta}.</li>{:else}<li>Te quedan {(yo?.saldo ?? 0) - pase.precio} {moneda}.</li>{/if}
 				<li>{dia === 1 ? 'Hoy recoges el premio del primer día.' : `Hoy recoges de una vez los ${dia} premios que van.`} Si un día no entras, el tuyo te espera.</li>
-				<li>Lo devuelves en 7 días, si no has recogido ningún premio del pase.</li>
+				<li>Con ninarios puedes devolverlo en 7 días si no recogiste premios de pago.</li>
 				{#if pase.id === 'pase-1'}<li>Fundador es la pintura exclusiva de este primer pase. Recógela desde el día 1.</li>{/if}
 				<li>Se paga una sola vez: no se renueva solo.</li>
 				<li>Son {pagos.length} premios fijos, los que ya viste. Nada sale al azar ni cambia la pelea.</li>
@@ -84,7 +95,7 @@
 	<footer>
 		<span role="status" class={{ malo: !!p.error }}>{#if p.error}{p.error}{:else if listo}{listo}{:else if paso === 'ver'}{#if pase.listos.length && ultima && pase.listos.some((k) => k[0] === 'p')}Al recoger un premio del pase ya no lo puedes devolver.{:else if cual}<b>{nombre(cual)}</b>{/if}{/if}</span>
 		{#if paso === 'confirmar'}
-			{#if !falta}<button class="boton" id="pagar" disabled={p.ocupado || !vende} onclick={compra}>Comprar</button>{:else}<button class="boton" id="mas" onclick={monedas}>Más {moneda}</button>{/if}
+			{#if !falta}<button class="boton" id="pagar" disabled={p.ocupado || !vende} onclick={compra}>{pase.directo ? 'Usar ninarios' : 'Comprar'}</button>{:else if m.abierta}<button class="boton" id="mas" onclick={monedas}>Más {moneda}</button>{/if}
 			<button class="boton otro" onclick={() => va('ver')}>Volver</button>
 		{:else}
 			{#if pase.listos.length}<button class="boton" id="recoger" disabled={p.ocupado} onclick={recoge}>Recoger {pase.listos.length}</button>

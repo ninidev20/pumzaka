@@ -10,7 +10,7 @@ export interface Pase {
 	/** Lo de cada día: primero el premio de quien tiene el pase y después, si hay, el de todo el mundo. */
 	dias: [Premio, Premio?][];
 	/** Qué día va: 0 si no ha empezado, y más que los días que hay si ya terminó. */
-	hoy: number; desde: number; hasta: number; tiene: boolean;
+	hoy: number; desde: number; hasta: number; tiene: boolean; directo?: boolean;
 	/** `p3` es el premio del pase del día 3 y `l3` el libre. `listos` es lo que se puede recoger ya. */
 	recogidos: string[]; listos: string[];
 }
