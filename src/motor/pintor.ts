@@ -159,6 +159,7 @@ export class Pintor {
 	readonly gl: WebGLRenderingContext;
 	private mundo: Prog; private cosa: Prog; private solida: Prog; private cielo: Prog; private chispa: Prog; private cortina: Prog | null = null; private bCortina!: WebGLBuffer;
 	private tex = new Map<string, WebGLTexture>();
+	private detalle = new Map<string, WebGLTexture>();
 	private mapa: { v: WebGLBuffer; i: WebGLBuffer; tramos: { tex: NombreTextura; de: number; n: number }[]; pega: { de: number; n: number }; luz: WebGLTexture; sol: number[]; alto: number; aire: Float32Array; niebla: number } | null = null;
 	private pantalla: WebGLBuffer; private bChispa: WebGLBuffer; private iChispa: WebGLBuffer;
 	private aniso: { TEXTURE_MAX_ANISOTROPY_EXT: number } | null;
@@ -247,6 +248,28 @@ export class Pintor {
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, w);
 		if (this.aniso && repite) gl.texParameterf(gl.TEXTURE_2D, this.aniso.TEXTURE_MAX_ANISOTROPY_EXT, 4);
 		return t;
+	}
+
+	/** Texturas opacas opcionales: las originales quedan disponibles al instante. */
+	ponerDetalle(nombre: NombreTextura, imagen: ImageBitmap) {
+		const gl = this.gl;
+		if (gl.isContextLost() || !this.tex.has(nombre) || this.detalle.has(nombre)) return;
+		const t = gl.createTexture();
+		if (!t) return;
+		gl.bindTexture(gl.TEXTURE_2D, t);
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, imagen);
+		gl.generateMipmap(gl.TEXTURE_2D);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+		if (this.aniso) gl.texParameterf(gl.TEXTURE_2D, this.aniso.TEXTURE_MAX_ANISOTROPY_EXT, 4);
+		this.tam.set(t, [imagen.width, imagen.height]);
+		this.detalle.set(nombre, t);
+	}
+	quitarDetalle() {
+		for (const t of this.detalle.values()) { this.gl.deleteTexture(t); this.tam.delete(t); }
+		this.detalle.clear();
 	}
 
 	malla(f: Forma): Malla {
@@ -390,7 +413,7 @@ export class Pintor {
 		gl.vertexAttribPointer(p.a.aN, 3, gl.BYTE, true, 48, 32);
 		this.pega(p.u.uLuz, m.luz, 1);
 		gl.uniform1f(p.u.uCorta, 0);
-		for (const t of m.tramos) { this.pega(p.u.uT, t.tex, 0); gl.uniform2fv(p.u.uTam, this.tam.get(this.tex.get(t.tex)!)!); gl.drawElements(gl.TRIANGLES, t.n, gl.UNSIGNED_SHORT, t.de * 2); }
+		for (const t of m.tramos) { const tex = this.detalle.get(t.tex) ?? this.tex.get(t.tex)!; this.pega(p.u.uT, tex, 0); gl.uniform2fv(p.u.uTam, this.tam.get(tex)!); gl.drawElements(gl.TRIANGLES, t.n, gl.UNSIGNED_SHORT, t.de * 2); }
 		if (m.pega.n) { this.pega(p.u.uT, 'pegas', 0); gl.uniform2f(p.u.uTam, 128, 128); gl.uniform1f(p.u.uCorta, 1); gl.drawElements(gl.TRIANGLES, m.pega.n, gl.UNSIGNED_SHORT, m.pega.de * 2); }
 
 		// Lo suelto y los personajes.
