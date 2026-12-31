@@ -14,9 +14,9 @@ export function abrir(puerto: number, arte: Record<string, string> = {}) {
 	let hoy = 0;
 	const paseDe = (c?: Cuenta) => {
 		if (!hoy) return null;
-		const tiene = !!c?.cosas.some((x) => x.id === CARNAVAL.id), recogidos = c?.recogidos ?? [], fin = CARNAVAL.dias.length, desde = Date.now() - (hoy - 1) * DIA;
-		const listos = !c ? [] : CARNAVAL.dias.flatMap((d, i) => (i >= hoy ? [] : [...(tiene ? [`p${i + 1}`] : []), ...(d[1] && (tiene || hoy <= fin) ? [`l${i + 1}`] : [])])).filter((k) => !recogidos.includes(k));
-		return { ...CARNAVAL, hoy, desde, hasta: desde + fin * DIA, tiene, recogidos, listos };
+		const tiene = !!c?.cosas.some((x) => x.id === CARNAVAL.id), recogidos = c?.recogidos ?? [], desde = Date.now() - (hoy - 1) * DIA;
+		const listos = !c ? [] : CARNAVAL.dias.flatMap((d, i) => (i >= hoy ? [] : [...(tiene ? [`p${i + 1}`] : []), ...(d[1] ? [`l${i + 1}`] : [])])).filter((k) => !recogidos.includes(k));
+		return { ...CARNAVAL, hoy, desde, hasta: 0, tiene, recogidos, listos };
 	};
 	const vista = (c?: Cuenta) => ({ moneda: ['ninario', 'ninarios'], cobra: 'Acme', abierta: true, paquetes, cosas, pase: paseDe(c), cuenta: c ? { saldo: saldo(c), cosas: c.cosas.map((x) => ({ ...x, devolverHasta: !x.precio || (x.id === CARNAVAL.id && c.recogidos.some((k) => k[0] === 'p')) ? 0 : x.cuando + 7 * DIA })), pagos: c.pagos } : null });
 	const mal = (n: number, error: string) => Response.json({ error }, { status: n }), html = (h: string) => new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">${h}`, { headers: { 'content-type': 'text/html' } });

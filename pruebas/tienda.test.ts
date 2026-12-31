@@ -6,7 +6,7 @@ import { PERSONAJES } from '../src/juego/aspectos';
 import { grabados, POR_CUADRO } from '../src/motor/animar';
 import { Lienzo } from '../src/motor/pixeles';
 import { vestible } from '../src/nucleo/progreso';
-import { CARNAVAL, casillas, hayPase, type Pase } from '../src/nucleo/pase';
+import { CARNAVAL, casillas, diaDelPase, hayPase, type Pase } from '../src/nucleo/pase';
 import { nombreDe } from '../src/juego/nombres';
 import { BAILES, BOCINAS, DE_PAGA, EFECTOS, ESPRAIS, esGente, G, galaDeBot, PINTAS, SENCILLA } from '../src/nucleo/galas';
 import { nivelPara } from '../src/nucleo/progreso';
@@ -51,7 +51,7 @@ test('el arte llega empacado y reemplaza al relleno, punto por punto', async () 
 test('un paquete dañado no tumba nada', async () => { for (const t of ['', '%%%', 'AAAA', btoa('hola')]) expect(await ponerArte(t)).toBe(false); });
 test('la muestra se nota', () => { const l = new Lienzo(128, 64, [10, 10, 10], 0), n = [...muestra(l).d].filter((v, i) => i % 4 === 0 && v === 255).length; expect(n).toBeGreaterThan(400); });
 
-const pase = (mas: Partial<Pase> = {}): Pase => ({ ...CARNAVAL, hoy: 1, desde: 0, hasta: 0, tiene: false, recogidos: [], listos: [], ...mas });
+const pase = (mas: Partial<Pase> = {}): Pase => ({ ...CARNAVAL, hoy: 1, desde: 0, hasta: 30 * 86400000, tiene: false, recogidos: [], listos: [], ...mas });
 test('el pase tiene un premio fijo cada día, y todos existen y nadie los gana jugando', () => {
 	const p = casillas(pase(), 'p'), l = casillas(pase(), 'l'), todas = [...p, ...l];
 	expect(p.map((c) => c.dia)).toEqual(Array.from({ length: 30 }, (_, i) => i + 1));
@@ -89,4 +89,15 @@ test('Fundador solo se obtiene con el primer pase, desde el día uno', () => {
 	const gala = SENCILLA.map((v, i) => i === 0 || i === G.carro ? 21 : v);
 	expect(vestible(999, 0, gala).gala[0]).toBe(0);
 	expect(vestible(1, 0, gala, ['pinta-21']).gala).toEqual(gala);
+});
+
+test('el pase permanente sigue disponible un año después, incluso sin premios pendientes', () => {
+	for (const tiene of [false, true]) {
+		const p = pase({ hoy: 365, hasta: 0, tiene });
+		expect(hayPase(p)).toBe(true);
+		expect(diaDelPase(p)).toBe(30);
+		expect(p.listos).toEqual([]);
+	}
+	expect(diaDelPase(pase({ hoy: 7, hasta: 0 }))).toBe(7);
+	expect(diaDelPase(pase({ hoy: 31 }))).toBe(31);
 });

@@ -7,7 +7,7 @@
 	import type { Juego } from '../juego/juego.svelte';
 	import { nombreDe } from '../juego/nombres';
 	import { G, SENCILLA, TIPOS } from '../nucleo/galas';
-	import { casillas, type Casilla } from '../nucleo/pase';
+	import { casillas, diaDelPase, type Casilla } from '../nucleo/pase';
 	import { valen } from '../nucleo/tienda';
 	import { ENTRAR_A_COMPRAR } from '../red/nini';
 	import Muestra from './Muestra.svelte';
@@ -16,7 +16,8 @@
 	const pagos = $derived(casillas(pase, 'p')), libres = $derived(casillas(pase, 'l')), fin = $derived(pase.dias.length);
 	let cual = $state.raw<Casilla | null>(null), paso = $state<'ver' | 'confirmar'>('ver'), listo = $state('');
 	const recogido = (k: string) => pase.recogidos.includes(k), puede = (k: string) => pase.listos.includes(k);
-	const abierto = $derived(pase.hoy > 0 && pase.hoy <= fin), falta = $derived(Math.max(0, pase.precio - (yo?.saldo ?? 0)));
+	const dia = $derived(diaDelPase(pase));
+	const abierto = $derived(dia > 0 && dia <= fin), falta = $derived(Math.max(0, pase.precio - (yo?.saldo ?? 0)));
 	/** Se ofrece solo si de verdad se puede comprar. */
 	const vende = $derived(abierto && !pase.tiene && !!yo && (m.abierta || !falta));
 	/** El pase se puede devolver hasta que se recoge el primer premio pagado: eso se dice antes. */
@@ -40,7 +41,7 @@
 	const cierra = () => { p.error = ''; j.verPase = false; j.armario = ''; j.prueba = null; };
 	const monedas = () => { cierra(); j.alAbrir = { paso: 'monedas', dice: '' }; j.abrirTienda(); };
 	/** El cuadro grande recuerda dónde estabas al volver de otra pantalla. */
-	untrack(() => { const c = [...pagos, ...libres].find((q) => puede(q.k)) ?? pagos.find((q) => q.dia === Math.max(1, Math.min(pase.hoy, fin))); if (c) mira(c.cosa?.tipo === 'bocina' ? pagos[0] : c); });
+	untrack(() => { const c = [...pagos, ...libres].find((q) => puede(q.k)) ?? pagos.find((q) => q.dia === Math.max(1, Math.min(dia, fin))); if (c) mira(c.cosa?.tipo === 'bocina' ? pagos[0] : c); });
 </script>
 
 {#snippet dibujo(c: Casilla)}
@@ -52,25 +53,25 @@
 {/snippet}
 {#snippet fila(l: Casilla[], nombreFila: string)}
 	<div class="dias" role="radiogroup" aria-label={nombreFila}>{#each l as c (c.k)}
-		<button role="radio" aria-checked={cual?.k === c.k} class={{ hoy: c.dia === pase.hoy, puede: puede(c.k), va: recogido(c.k) }} aria-label="Día {c.dia}: {nombre(c)}{recogido(c.k) ? '. Recogido' : puede(c.k) ? '. Listo para recoger' : ''}" onclick={() => mira(c)}>
+		<button role="radio" aria-checked={cual?.k === c.k} class={{ hoy: c.dia === dia, puede: puede(c.k), va: recogido(c.k) }} aria-label="Día {c.dia}: {nombre(c)}{recogido(c.k) ? '. Recogido' : puede(c.k) ? '. Listo para recoger' : ''}" onclick={() => mira(c)}>
 			<small>{c.dia}</small><span class="dib">{@render dibujo(c)}</span>
 			{#if recogido(c.k)}<svg class="si" viewBox="0 0 9 7" width="13" height="10" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M8 0h1v2H8v1H7v1H6v1H5v1H4v1H3V6H2V5H1V4H0V2h1v1h1v1h1v1h1V4h1V3h1V2h1V1h1z" /></svg>{/if}
 		</button>{/each}</div>
 {/snippet}
 
 <section class="pase" aria-label="Pase {pase.nombre}">
-	<header><h2>Pase {pase.nombre}</h2><span id="dia">{pase.hoy < 1 ? `Empieza el ${fecha(pase.desde)}` : abierto ? `Día ${pase.hoy} de ${fin}` : 'Ya terminó'}</span></header>
+	<header><h2>Pase {pase.nombre}</h2><span id="dia">{dia < 1 ? `Empieza el ${fecha(pase.desde)}` : abierto ? `Día ${dia} de ${fin}` : 'Ya terminó'}</span></header>
 	<div class="dentro" {@attach (d) => { void paso; d.scrollTop = 0; }}>
 		{#if paso === 'confirmar'}
 			<div class="cuanto"><strong class="moneda">{pase.precio}</strong><span>Son {valen(pase.precio, m.paquetes)}</span></div>
 			<ul>
 				{#if falta}<li>Tienes {yo?.saldo ?? 0} {moneda}: te faltan {falta}.</li>{:else}<li>Te quedan {(yo?.saldo ?? 0) - pase.precio} {moneda}.</li>{/if}
-				<li>{pase.hoy === 1 ? 'Hoy recoges el premio del primer día.' : `Hoy recoges de una vez los ${pase.hoy} premios que van.`} Si un día no entras, el tuyo te espera.</li>
+				<li>{dia === 1 ? 'Hoy recoges el premio del primer día.' : `Hoy recoges de una vez los ${dia} premios que van.`} Si un día no entras, el tuyo te espera.</li>
 				<li>Lo devuelves en 7 días, si no has recogido ningún premio del pase.</li>
 				{#if pase.id === 'pase-1'}<li>Fundador es la pintura exclusiva de este primer pase. Recógela desde el día 1.</li>{/if}
 				<li>Se paga una sola vez: no se renueva solo.</li>
 				<li>Son {pagos.length} premios fijos, los que ya viste. Nada sale al azar ni cambia la pelea.</li>
-				<li>Termina el {fecha(pase.hasta - 1)}. Después todavía puedes recoger lo tuyo.</li>
+				{#if pase.hasta === 0}<li>El pase y tus premios no caducan.</li>{:else}<li>Termina el {fecha(pase.hasta - 1)}. Después todavía puedes recoger lo tuyo.</li>{/if}
 			</ul>
 		{:else}
 			<h3><span>Con el pase</span>{#if pase.tiene}<em class="mio">Es tuyo</em>{:else if vende}<button class="boton" id="conseguir" onclick={() => va('confirmar')}><span class="moneda">{pase.precio}</span></button>{:else}<em class="moneda">{pase.precio}</em>{/if}</h3>
@@ -83,7 +84,7 @@
 	<footer>
 		<span role="status" class={{ malo: !!p.error }}>{#if p.error}{p.error}{:else if listo}{listo}{:else if paso === 'ver'}{#if pase.listos.length && ultima && pase.listos.some((k) => k[0] === 'p')}Al recoger un premio del pase ya no lo puedes devolver.{:else if cual}<b>{nombre(cual)}</b>{/if}{/if}</span>
 		{#if paso === 'confirmar'}
-			{#if !falta}<button class="boton" id="pagar" disabled={p.ocupado} onclick={compra}>Comprar</button>{:else}<button class="boton" id="mas" onclick={monedas}>Más {moneda}</button>{/if}
+			{#if !falta}<button class="boton" id="pagar" disabled={p.ocupado || !vende} onclick={compra}>Comprar</button>{:else}<button class="boton" id="mas" onclick={monedas}>Más {moneda}</button>{/if}
 			<button class="boton otro" onclick={() => va('ver')}>Volver</button>
 		{:else}
 			{#if pase.listos.length}<button class="boton" id="recoger" disabled={p.ocupado} onclick={recoge}>Recoger {pase.listos.length}</button>
