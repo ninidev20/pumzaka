@@ -1,4 +1,5 @@
 // Dibujos de relleno. Los de verdad llegan cuando se decida la licencia del arte; aquí queda su forma.
+import { coleccion, componer, type Soporte } from './colecciones';
 import { hex, Lienzo } from '../motor/pixeles';
 
 export interface Pinta {
@@ -9,11 +10,12 @@ export interface Pinta {
 	/** Cuánto alumbran los tonos claros, de 0 a 1. */
 	brilla?: number;
 	pinta(): Lienzo;
+	variante?: (soporte: Soporte) => Lienzo;
 }
 const PARES = [[0xececec, 0xd0d0d0], [0xd8261c, 0xffe24a], [0xff4f8c, 0x35c4e8], [0xe89a2c, 0x2a2028], [0x1f5a3c, 0x8cc43a], [0x141c38, 0x35e0c0], [0x8a3a8c, 0xffb04a], [0xfff0d0, 0x35c4e8], [0xffd22e, 0x7a4a20], [0x1c1438, 0xff7ad0], [0x173d2c, 0xffb52e], [0x2a2028, 0xf2e8d0], [0x3a1a1c, 0xff6a1f], [0x0e5f7a, 0xff8fa0], [0x14122c, 0x5cff8a], [0x6f8f86, 0xe6f0ea], [0x1a1030, 0xff3fd0], [0xffa62e, 0xd8261c], [0xb8231c, 0xffd23a], [0x10243c, 0x6affc8], [0xfff0d0, 0xe8288c], [0x18a8d8, 0xffffff], [0xf4ecd8, 0xd8a020], [0x3a1f14, 0xffc21f], [0x7a28b8, 0x18c8a0], [0x18c8a0, 0xffc21f], [0x141030, 0xff7a1f]];
 /** Franjas de dos colores, cada pintura con su inclinación. La primera se tiñe con el color del arma. */
 const franjas = (n: number) => { const l = new Lienzo(128, 64, hex(PARES[n][0]), n ? 0 : 255); for (let y = 0; y < 64; y++) for (let x = 0; x < 128; x++) if (((x + y * ((n % 3) + 1)) >> 3) % 4 === 0) l.px(x, y, hex(PARES[n][1]), n ? 0 : 255); return l; };
-export const PINTADO: Pinta[] = PARES.map(([a, b], n) => ({ ...(n ? { colores: [a, 0x2a2e3c, b] as [number, number, number] } : {}), trazo: [1.6, 1.15, 0.5], pinta: () => franjas(n) }));
+export const PINTADO: Pinta[] = PARES.map(([a, b], n) => ({ ...(n ? { colores: [a, 0x2a2e3c, b] as [number, number, number] } : {}), trazo: [1.6, 1.15, 0.5], pinta: () => n ? coleccion(n,a,b) : franjas(n), variante: (soporte) => n ? coleccion(n,a,b,soporte) : franjas(n) }));
 
 // Primera temporada. El 01 queda dentro de la franja visible del armario.
 PINTADO[21] = {
@@ -54,6 +56,18 @@ PINTADO[26] = {
 		return l;
 	}
 };
+
+// Se guarda por objeto Pinta: cuando la cuenta entrega arte definitivo, su objeto nuevo invalida
+// naturalmente esta caché. Nunca se confunde una textura del carro con la de un arma.
+const porSoporte = new WeakMap<Pinta, Map<Soporte, Lienzo>>();
+export function pinturaPara(n: number, soporte: Soporte): Lienzo {
+	const p = PINTADO[n];
+	let m = porSoporte.get(p);
+	if (!m) porSoporte.set(p, m = new Map());
+	let l = m.get(soporte);
+	if (!l) { l = p.variante?.(soporte) ?? componer(p.pinta(), soporte, p.colores?.[0] ?? PARES[n][0], p.colores?.[2] ?? PARES[n][1], n); m.set(soporte, l); }
+	return l;
+}
 
 export const TELAS: (() => Lienzo)[] = [0, 1, 2, 3, 4].map((n) => () => { const l = new Lienzo(64, 64, [236, 236, 236], 255); for (let i = 0; i < 64; i += 16) { if (n & 1) l.luz(i, 0, 4, 64, 0.8); if (n & 2) l.luz(0, i, 64, 4, 0.8); if (n & 4) l.luz(i, i, 8, 8, 0.7); } return l; });
 

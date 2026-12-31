@@ -1,6 +1,6 @@
 // Los personajes y las armas, moldeados con código. El frente es -Z.
 import type { TipoArma } from '../nucleo/datos';
-import { Forma, P } from './forma';
+import { Forma, P, type Color } from './forma';
 
 /** Huesos: cada pieza se moldea con su unión en el origen y cuelga hacia -Y. */
 export const H = { cadera: 0, torso: 1, cabeza: 2, brazoI: 3, manoI: 4, brazoD: 5, manoD: 6, musloI: 7, pieI: 8, musloD: 9, pieD: 10 } as const;
@@ -21,7 +21,7 @@ function guante(f: Forma, lado: number, cerrado = true) {
 }
 
 /** Cuerpo entero. `cabeza` elige quién es: 0 capataza, 1 soldador, 2 el del pintao, 3 mensajera. */
-export function personaje(cabeza: number): Forma {
+export function personaje(cabeza: number, traje = 0): Forma {
 	const f = new Forma();
 	f.con(H.cadera, () => {
 		f.caja(0, 0.0, 0, 0.35, 0.22, 0.24, PANT, 0.06);
@@ -34,7 +34,8 @@ export function personaje(cabeza: number): Forma {
 		// La unión está en la cintura y sube.
 		f.caja(0, 0.1, 0, 0.35, 0.3, 0.235, CHAQ, 0.06, [1.1, 1.06]);
 		f.caja(0, 0.33, 0, 0.42, 0.26, 0.27, CHAQ, 0.08, [0.84, 0.84]);
-		// Chaleco con franjas que brillan.
+		// Chaleco de trabajo solo para las mudas normales.
+		if (traje < 16 || traje > 23) {
 		f.caja(0, 0.27, -0.022, 0.36, 0.33, 0.262, ACEN, 0.05, [0.92, 0.9]);
 		f.caja(0, 0.185, -0.022, 0.372, 0.036, 0.276, CREMA, 0.01);
 		for (const s of [-1, 1]) {
@@ -46,19 +47,29 @@ export function personaje(cabeza: number): Forma {
 		// Mochila.
 		f.caja(0, 0.29, 0.165, 0.27, 0.3, 0.13, P(2, 1.12), 0.045, [0.88, 0.8]);
 		f.caja(0, 0.22, 0.238, 0.19, 0.13, 0.04, P(2, 0.9), 0.018);
+		} else vestirTorso(f,traje);
 		f.torno([[0.07, 0.44], [0.085, 0.455], [0.08, 0.49], [0.062, 0.5]], P(1, 0.85), 12);
 	});
 	for (const [b, s, m] of [[H.brazoI, -1, H.manoI], [H.brazoD, 1, H.manoD]] as const) {
-		f.con(b, () => { f.torno([[0, 0.03], [0.06, 0.025], [0.082, -0.02], [0.08, -LARGO.brazo + 0.03], [0.066, -LARGO.brazo - 0.02], [0, -LARGO.brazo - 0.045]], CHAQ, 12, true); f.torno([[0.08, -0.105], [0.094, -0.112], [0.094, -0.152], [0.08, -0.16]], CREMA, 14); });
+		f.con(b, () => { f.torno([[0, 0.03], [0.06, 0.025], [0.082, -0.02], [0.08, -LARGO.brazo + 0.03], [0.066, -LARGO.brazo - 0.02], [0, -LARGO.brazo - 0.045]], CHAQ, 12, true); if(traje<16||traje>23) f.torno([[0.08, -0.105], [0.094, -0.112], [0.094, -0.152], [0.08, -0.16]], CREMA, 14);
+			else if(traje===16||traje===22) { f.torno([[.079,-.06],[.093,-.07],[.093,-.10],[.079,-.11]],0xe9b75a,12);f.caja(s*.074,-.025,0,.055,.10,.12,0xe9b75a,.018); }
+			else if(traje===20||traje===23) f.caja(s*.075,-.110,0,.035,.11,.12,ACEN,.018);
+			else if(traje===18) f.torno([[.08,-.06],[.116,-.075],[.11,-.17],[.079,-.19]],ACEN,12);
+			else if(traje===19) f.torno([[.08,-.175],[.087,-.18],[.087,-.22],[.075,-.23]],P(1,.65),12);
+			else if(traje===21) {f.torno([[.078,-.20],[.084,-.21],[.084,-.23],[.072,-.24]],0xffeac7,12);f.bola(s*.072,-.21,0,.013,0xe9b75a,1,.5,8);} });
 		f.con(m, () => { f.torno([[0, 0.03], [0.056, 0.02], [0.066, -0.03], [0.06, -LARGO.antebrazo + 0.06]], CHAQ, 12, true); guante(f, s); });
 	}
 	for (const [a, b] of [[H.musloI, H.pieI], [H.musloD, H.pieD]] as const) {
 		f.con(a, () => f.torno([[0, 0.05], [0.085, 0.04], [0.112, -0.03], [0.108, -LARGO.muslo + 0.08], [0.088, -LARGO.muslo], [0, -LARGO.muslo - 0.03]], PANT, 12, true));
 		f.con(b, () => {
 			f.torno([[0, 0.05], [0.08, 0.04], [0.094, -0.04], [0.1, -0.17]], PANT, 12, true);
-			f.caja(0, -0.005, -0.068, 0.115, 0.13, 0.06, ACEN, 0.03);
+			if(traje<16||traje>23||[17,20,23].includes(traje)) f.caja(0, -0.005, -0.068, 0.115, 0.13, 0.06, ACEN, 0.03);
+			else if(traje===16||traje===22)f.caja(0,-.056,-.082,.032,.14,.015,0xe9b75a,.006);
+			else if(traje===18)for(const x of [-.035,.035])f.caja(x,-.05,-.087,.018,.13,.012,ACEN,.005);
+			else if(traje===19)f.caja(0,-.085,-.078,.083,.055,.025,P(2,.75),.008);
 			f.torno([[0.1, -0.165], [0.104, -0.17], [0.1, -0.3], [0.088, -LARGO.pierna]], CUERO, 12);
-			f.torno([[0.1, -0.155], [0.12, -0.162], [0.12, -0.198], [0.1, -0.205]], P(5, 1.25), 14);
+			if(traje!==21 && traje!==19)f.torno([[0.1, -0.155], [0.12, -0.162], [0.12, -0.198], [0.1, -0.205]], traje===16||traje===22?0xe9b75a:P(5,1.25),14);
+			else if(traje===21)f.caja(0,-.11,-.078,.034,.14,.014,P(2,.78),.004);
 			f.caja(0, -LARGO.pierna - 0.02, -0.055, 0.165, 0.11, 0.29, CUERO, 0.045, [0.86, 0.8], 0.02);
 			f.caja(0, -LARGO.pierna - 0.075, -0.055, 0.178, 0.035, 0.305, OSC, 0.014);
 		});
@@ -69,11 +80,75 @@ export function personaje(cabeza: number): Forma {
 		f.caja(0, 0.45, -0.158, 0.075, 0.05, 0.035, P(6, 0.8), 0.014);
 		for (const s of [-1, 1]) f.en(s * 0.075, 0.36, -0.166, 0, 0, s * 0.42, () => f.caja(0, 0, 0, 0.06, 0.24, 0.018, P(1, 1.3), 0.008));
 	});
-	f.con(H.cabeza, () => cabezas(f, cabeza));
+	f.con(H.cabeza, () => { cabezas(f, cabeza); if (traje >= 16 && traje <= 23) vestirCabeza(f,traje); });
 	return f;
 }
 
 /** La unión es el cuello. La cabeza es grande a propósito: se reconoce de lejos. */
+/** Prendas del pase: las ocho usan las mismas articulaciones y dimensiones jugables, pero
+ * tienen cortes, volúmenes, solapas, bolsillos y accesorios propios. */
+function vestirTorso(f: Forma, traje: number) {
+	const oro=0xe9b75a, claro=0xffeac7, oscuro=0x302439;
+	const boton=(x:number,y:number,z=-0.157,c:Color=oro) => f.bola(x,y,z,0.015,c,1,.5,8);
+	const solapa=(s:number,c:Color,z=-0.158)=>f.en(s*.085,.355,z,0,0,s*.46,()=>f.caja(0,0,0,.061,.205,.025,c,.009,[.72,1]));
+	const bolsillo=(x:number,y:number,c:Color)=>{f.caja(x,y,-0.15,.108,.09,.038,c,.017);f.caja(x,y+.036,-.176,.108,.024,.017,claro,.006);};
+	switch(traje){
+	case 16: // Capataz de comparsa: chaqueta de gala, charreteras y banda.
+		f.caja(0,.26,-.02,.35,.33,.267,CHAQ,.035);
+		for(const s of [-1,1]){solapa(s,ACEN);f.caja(s*.17,.443,0,.116,.045,.135,oro,.018);for(let i=0;i<3;i++)f.caja(s*.172,.414,-.043+i*.04,.035,.06,.025,oro,.006);}
+		f.en(0,.265,-.163,0,0,-.78,()=>f.caja(0,0,0,.092,.40,.022,ACEN,.006));
+		for(let i=0;i<3;i++)boton(.058,.14+i*.06);break;
+	case 17: // Operario culequero: overol y arnés de agua.
+		f.caja(0,.23,-.024,.25,.30,.264,PANT,.035);
+		for(const s of [-1,1]){f.caja(s*.11,.347,-.155,.045,.22,.025,CUERO,.008);boton(s*.11,.23,-.172,oro);}
+		bolsillo(0,.213,P(2,1.22));f.torno([[.075,0],[.093,.015],[.093,.22],[.075,.24]],ACEN,12);
+		f.en(0,.30,.19,0,0,0,()=>{f.torno([[.075,-.15],[.092,-.13],[.092,.12],[.075,.14]],ACEN,14,true);f.caja(0,.03,.095,.13,.10,.02,claro,.012);});
+		break;
+	case 18: // Tamborilero: poncho corto de tejido y faja, no mochila.
+		f.caja(0,.33,-.01,.43,.19,.285,claro,.038,[.78,.9]);
+		for(const s of [-1,1]){f.en(s*.13,.25,-.157,0,0,s*.45,()=>f.caja(0,0,0,.14,.22,.029,ACEN,.014));}
+		f.caja(0,.155,0,.36,.065,.259,CUERO,.009);
+		for(let i=0;i<6;i++)f.caja(-.15+i*.06,.225,-.162,.018,.09,.019,oro,.006);
+		f.caja(0,.34,.159,.27,.11,.025,PANT,.018);break;
+	case 19: // Mensajera neón: cazadora bomber, cuello y puños acolchados.
+		f.caja(0,.27,0,.36,.30,.28,CHAQ,.063);
+		f.caja(0,.13,0,.36,.063,.28,P(1,.68),.018);
+		f.torno([[.078,.445],[.105,.453],[.101,.49],[.081,.50]],ACEN,12);
+		f.caja(0,.275,-.155,.016,.27,.024,oscuro,.005);
+		for(const s of [-1,1]){f.en(s*.11,.19,-.16,0,0,s*.52,()=>f.caja(0,0,0,.07,.035,.021,claro,.006));}
+		f.caja(.14,.36,-.153,.085,.055,.018,oro,.007);break;
+	case 20: // Maestro de fuegos: peto acolchado, cuello alto, guanteletes.
+		f.caja(0,.29,-.018,.34,.29,.275,CUERO,.045,[.9,.9]);
+		for(const s of [-1,1]){f.caja(s*.098,.319,-.155,.118,.12,.032,ACEN,.022);f.caja(s*.101,.205,-.156,.117,.07,.031,oro,.016);}
+		f.torno([[.077,.44],[.105,.45],[.10,.49],[.078,.5]],CUERO,12);
+		f.caja(0,.11,0,.37,.064,.27,oro,.014);break;
+	case 21: // Elegante de murga: esmoquin, camisa, pajarita.
+		f.caja(0,.30,-.147,.17,.32,.032,claro,.014);for(const s of [-1,1]){solapa(s,P(1,.68));f.en(s*.055,.436,-.18,0,0,s*.45,()=>f.caja(0,0,0,.081,.045,.024,ACEN,.008));}
+		boton(0,.436,-.183,ACEN);for(let i=0;i<3;i++)boton(0,.21+i*.055,-.178,oscuro);
+		f.caja(.118,.34,-.158,.081,.025,.025,oro,.005);break;
+	case 22: // Rey de la noche: capa corta rígida, broche y bordados.
+		f.caja(0,.30,.154,.36,.31,.035,ACEN,.019,[.85,1]);
+		f.caja(0,.415,.15,.40,.065,.06,oro,.023);
+		for(const s of [-1,1]){f.caja(s*.17,.32,.06,.06,.22,.20,CHAQ,.02);solapa(s,oro);}
+		f.caja(0,.175,-.156,.26,.09,.025,P(1,.72),.012);
+		f.bola(0,.347,-.171,.05,oro,1,.38,10);f.bola(0,.35,-.193,.025,ACEN,1,.4,8);break;
+	case 23: // Piloto de desfile: mono, arnés cruzado, bolsillos y medidor.
+		f.caja(0,.27,-.03,.34,.25,.264,CHAQ,.043);
+		for(const s of [-1,1])f.en(0,.305,-.166,0,0,s*.46,()=>f.caja(0,0,0,.049,.31,.024,CUERO,.007));
+		f.caja(0,.28,-.181,.09,.058,.025,oro,.01);bolsillo(-.10,.18,ACEN);bolsillo(.10,.18,ACEN);
+		f.caja(.13,.37,-.17,.075,.055,.033,oscuro,.009);f.caja(.13,.37,-.19,.055,.034,.009,ACEN,.004);break;
+	}
+	for(const s of [-1,1]){f.bola(s*.2,.38,0,.082,CHAQ,.95,1.05,12);}
+}
+function vestirCabeza(f: Forma, traje: number) {
+	// Accesorios pequeños, pegados al casco/sombrero; no ensanchan la caja de golpes.
+	const oro=0xe9b75a;
+	if(traje===16||traje===22){for(let i=0;i<3;i++)f.caja(-.06+i*.06,.40,-.095,.036,.052+i%2*.02,.026,oro,.008);}
+	else if(traje===19||traje===23){for(const s of [-1,1])f.bola(s*.143,.23,.005,.052,CUERO,.95,.7,10);}
+	else if(traje===18){f.caja(0,.28,.146,.19,.049,.024,ACEN,.009);}
+	else if(traje===20){f.caja(0,.20,.153,.13,.065,.031,oro,.008);}
+}
+
 function cabezas(f: Forma, quien: number) {
 	const y = 0.19;
 	if (quien === 5) { despertador(f); return; }

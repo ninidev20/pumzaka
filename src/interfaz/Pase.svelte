@@ -2,7 +2,7 @@
 	// El pase: el calendario entero a la vista antes de pagar, y cada premio se prueba en 3D. Nada sale al azar y no entrar un día no hace perder nada.
 	import { untrack } from 'svelte';
 	import { esprayDe } from '../arte/llega';
-	import { PINTADO } from '../arte/pintas';
+	import { pinturaPara } from '../arte/pintas';
 	import { ASPECTOS } from '../juego/aspectos';
 	import type { Juego } from '../juego/juego.svelte';
 	import { nombreDe } from '../juego/nombres';
@@ -66,19 +66,27 @@
 	untrack(() => { const c = pagos.find(q => puede(q.k)) ?? pagos[0]; if (c) mira(c); });
 </script>
 
-{#snippet retrato(pal: string[])}
+{#snippet retrato(pal: string[], traje: number)}
 		<svg viewBox="0 0 24 24" height="36" width="36" shape-rendering="crispEdges" aria-hidden="true">
 			<path fill={pal[0]} d="M3 24v-6h4v-2h10v2h4v6z"/><path fill={pal[1]} d="M7 18h10v2H7zM10 20h4v4h-4z"/>
 			<path fill="#ffc591" d="M5 6h14v9h-3v2H8v-2H5z"/><path fill="#251b35" d="M7 10h10v2H7zM6 10h5v4H6zM13 10h5v4h-5z"/>
 			<path fill={pal[2]} d="M5 4h3V1h8v3h3v4H5z"/><path fill={pal[5]} d="M2 7h20v2H2zM7 5h10v2H7z"/>
+			{#if traje===16}<path fill="#ffdb80" d="M1 18h5v3H1zm17 0h5v3h-5zM5 23l9-6h3l-9 7H5z"/>
+			{:else if traje===17}<path fill={pal[1]} d="M7 17h2v4h6v-4h2v7H7z"/><path fill="#e9d19e" d="M9 21h6v2H9z"/>
+			{:else if traje===18}<path fill="#fff1cf" d="M1 18h22v3l-6 3H7l-6-3z"/><path fill={pal[2]} d="M5 18h2v5H5zm6 0h2v6h-2zm6 0h2v5h-2z"/>
+			{:else if traje===19}<path fill="#251b35" d="M11 17h2v7h-2zM5 22h14v2H5zM2 9h3v5H2zm17 0h3v5h-3z"/>
+			{:else if traje===20}<path fill={pal[4]} d="M6 17h12v7H6z"/><path fill="#ffca55" d="M7 18h4v3H7zm6 0h4v3h-4zM7 22h10v1H7z"/>
+			{:else if traje===21}<path fill="#fff1cf" d="M8 17h8l-4 7z"/><path fill={pal[2]} d="M8 18h3v2H8zm5 0h3v2h-3zM11 19h2v1h-2z"/>
+			{:else if traje===22}<path fill="#e9b75a" d="M3 4h3V1h2v4h3V1h2v4h3V1h2v3h3v3H3zM4 17h16v2H4zM10 20h4v3h-4z"/>
+			{:else if traje===23}<path fill={pal[4]} d="M5 17h3l11 7h-3zm11 0h3L8 24H5z"/><path fill="#e9b75a" d="M10 20h4v2h-4z"/>{/if}
 		</svg>
 {/snippet}
 {#snippet dibujo(c: Casilla)}
 	{#if !c.cosa}<b class="moneda">{c.monedas}</b>
-	{:else if c.cosa.tipo === 'pinta'}{#key j.arte}<span class="arma"><Muestra dibujo={PINTADO[c.cosa.n].pinta} ancho={84} alto={38} desde={13} /></span>{/key}
+	{:else if c.cosa.tipo === 'pinta'}{#key j.arte}<span class="arma"><Muestra dibujo={() => pinturaPara(c.cosa!.n,'rifle')} ancho={84} alto={42} completa /></span>{/key}
 	{:else if c.cosa.tipo === 'espray'}{#key j.arte}<Muestra dibujo={() => esprayDe(c.cosa!.n)} ancho={32} alto={32} />{/key}
 	{:else if c.cosa.tipo === 'gente'}
-		{@render retrato(ASPECTOS[c.cosa.n].colores.map(v => '#' + v.toString(16).padStart(6,'0')))}
+		{@render retrato(ASPECTOS[c.cosa.n].colores.map(v => '#' + v.toString(16).padStart(6,'0')),c.cosa.n)}
 	{:else}<svg viewBox="0 0 12 12" width="26" height="26" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d={c.cosa.tipo === 'baile' ? 'M5 0h2v2H5zM1 2h2v1h6V2h2v2H9v1H8v2h1v2h1v2H8V9H7V8H5v1H4v2H2V9h1V7h1V5H3V4H1z' : c.cosa.tipo === 'bocina' ? 'M1 4h3V3h1V2h1V1h1v10H6v-1H5V9H4V8H1zM8 4h1v4H8zM10 2h1v8h-1z' : 'M5 0h2v3H5zM5 9h2v3H5zM0 5h3v2H0zM9 5h3v2H9zM2 2h2v2H2zM8 2h2v2H8zM2 8h2v2H2zM8 8h2v2H8zM5 5h2v2H5z'} /></svg>{/if}
 {/snippet}
 {#snippet fila(lista: Casilla[], libre: boolean)}
