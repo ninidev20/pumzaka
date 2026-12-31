@@ -520,7 +520,7 @@ if (toca('pase')) {
 			const filas = document.querySelectorAll('.pase .dias'), fin = filas[1].lastElementChild, r = fin.getBoundingClientRect(), pista = document.querySelector('.pista').getBoundingClientRect();
 			return fin.getAttribute('aria-pressed') === 'true' && r.right <= pista.right + 1 && r.left >= pista.left - 1 && [...filas[0].children].every((q,i) => Math.abs(q.getBoundingClientRect().left - filas[1].children[i].getBoundingClientRect().left) < 1);
 		}));
-		await p.click('.dias:not(.libre) button[aria-label^="Día 30:"]'); await p.waitForTimeout(400); prueba('el último se prueba en 3D antes de pagar', await p.evaluate(() => window.pumzaka.prueba.gala[0] === 26 && window.pumzaka.ajustes.gala[0] < 10) && /Última noche/.test(await pie()), await pie()); await foto('pase-ultimo');
+		await p.click('.dias:not(.libre) button[aria-label^="Día 30:"]'); await p.waitForTimeout(400); prueba('el último se prueba en 3D antes de pagar', await p.evaluate(() => window.pumzaka.prueba.gala[0] === 26 && window.pumzaka.ajustes.gala[0] < 10) && /Última noche/.test(await p.locator('.pase aside strong').innerText()), await texto()); await foto('pase-ultimo');
 		await p.click('.dias button[aria-label^="Día 3:"]'); await p.waitForTimeout(400); prueba('y una muda también', await p.evaluate(() => window.pumzaka.prueba.aspecto === 18)); await foto('pase-muda');
 		await p.click('.dias button[aria-label^="Día 5:"]'); await p.waitForTimeout(300); await foto('pase-efecto');
 		await p.click('#entrar'); prueba('entras a tu cuenta y vuelves al pase, con lo libre listo', await espera(() => /Recoger 3/.test(document.querySelector('#recoger')?.textContent ?? ''))); await cabe('listo para recoger');
