@@ -53,6 +53,8 @@ const COLOR_BOTIN: Record<Clase, [number, number, number]> = { arma: [1, 0.78, 0
 export class Escenario {
 	readonly chispas: Chispas;
 	private vistas = new Map<number, Vista>();
+	detalleCercano = false;
+	private cercanos: Malla[] = [];
 	private cuerpos: Malla[]; private armas: Record<string, Malla> = {}; private cargas: Record<string, Malla> = {}; private brazos: Malla[]; private cohete: Malla; private granada: Malla; private bandera: Malla; private bola: Malla; private puesto: Malla; private olla: Malla; private engranaje: Malla; private paraguas: Malla; private carros: Record<ClaseCarro, Malla>;
 	private rodados = new Map<number, VistaCarro>();
 	private pintas: Record<string, Float32Array> = {}; private dorado = paletaDe([0xffd23f]);
@@ -374,7 +376,10 @@ export class Escenario {
 			if (j.zombi) { v.arma.fill(0); this.crecer(v.huesos, muerto ? v.donde[0] : v.x, muerto ? v.donde[1] : v.y, muerto ? v.donde[2] : v.z, j.talla, muerto ? 0 : -1.75 * (v.nace / NACE) ** 1.6 * j.talla); }
 			const lleva = p.cosas.length ? cargaDe(p, j) : undefined, borde = j === yo || !yo ? undefined : enemigos(yo, j) ? this.borde : this.aliado, luz = { sol: v.sol, cielo: v.cielo, golpe: Math.max(j.zombi === 5 && v.zarpa > 0 ? 0.35 + Math.sin(this.t * 40) * 0.35 : 0, v.golpe * (j.zombi === 4 ? 0.22 : j.zombi ? 0.5 : 0.75), j.protegido > 0 ? 0.25 + Math.sin(this.t * 24) * 0.2 : 0), borde };
 			const ves = this.vestir(t, pintaDe(j.gala, t));
-			f.push({ malla: this.cuerpos[ASPECTOS[j.aspecto % ASPECTOS.length].cabeza], huesos: v.huesos, paleta: v.paleta, dibujo: this.tela(j), ...luz });
+			const cabeza = ASPECTOS[j.aspecto % ASPECTOS.length].cabeza;
+			const cerca = this.detalleCercano && cabeza < 4 && dx * dx + dz * dz + (v.y - cam.y) ** 2 < 64;
+			const cuerpo = cerca ? (this.cercanos[cabeza] ??= this.pintor.malla(personaje(cabeza, true))) : this.cuerpos[cabeza];
+			f.push({ malla: cuerpo, huesos: v.huesos, paleta: v.paleta, dibujo: this.tela(j), ...luz });
 			if (lleva?.clase === 'bola' && !muerto) { const m = new Float32Array(16); if (v.arma[15]) { m.set(v.arma); m[13] += 0.06; f.push({ malla: this.bola, huesos: m, paleta: this.pintas.bazuca, sol: v.sol, cielo: v.cielo }); } }
 			else if (v.arma[15] && !sentado) { f.push({ malla: this.armas[t], huesos: v.arma, paleta: ves.paleta, dibujo: ves.dibujo, ...luz }); this.enCargador(v.arma, v.carga, t); if (!(t === 'bazuca' && j.balas[j.arma] === 0)) f.push({ malla: this.cargas[t], huesos: v.carga, paleta: ves.paleta, dibujo: ves.dibujo, ...luz }); }
 		}
