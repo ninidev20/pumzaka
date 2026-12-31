@@ -61,6 +61,8 @@ export class Linea {
 	private enchufe: Enchufe | null = null;
 	private fotos: Foto[] = [];
 	private pend: Orden[] = [];
+	/** Tiempo simulado de las órdenes aún sin confirmar, incluido el viaje por la red. */
+	get sinConfirmarMs() { return Math.round(this.pend.length * 1000 / 60); }
 	private porEnviar: Orden[] = [];
 	private n = 0;
 	private tics = 0;
@@ -108,7 +110,7 @@ export class Linea {
 			this.cuenta.llega += r.queda;
 			const t = r.u8();
 			if (t === TIPO.foto) { if (this.p) this.foto(leerFoto(r, (id) => this.p.carros.find((c) => c.id === id))); }
-			else if (t === TIPO.eco) { const ms = (Math.floor(performance.now()) - r.u32()) >>> 0; if (ms < 60000) this.ping = this.ping ? this.ping * 0.7 + ms * 0.3 : ms; }
+			else if (t === TIPO.eco) { const ms = (Math.floor(performance.now()) - r.u32()) >>> 0; if (ms < 60000) this.ping = this.ping ? this.ping * 0.4 + ms * 0.6 : ms; }
 			return;
 		}
 		const m = JSON.parse(d) as DelServidor;
@@ -140,7 +142,7 @@ export class Linea {
 		this.yo = null;
 		this.fotos = []; this.pend = []; this.porEnviar = []; this.espera = []; this.ya = []; this.sobra = [];
 		this.impulsos.clear(); this.reventados.clear(); this.muertos.clear();
-		this.n = 0; this.reloj = NaN; this.visto = m.t;
+		this.n = 0; this.reloj = NaN; this.vaiven = 0; this.ping = 0; this.visto = m.t;
 		this.desvio.x = this.desvio.y = this.desvio.z = 0;
 		this.ponerGente(m.gente);
 		this.yo = p.jugadores.find((j) => j.id === m.id) ?? null;
@@ -166,7 +168,13 @@ export class Linea {
 		this.cuenta.fotos++;
 		// Reloj: en qué tic va el servidor según nuestra propia cuenta, y qué tanto varía al llegar.
 		const o = f.t - this.tics;
-		if (!Number.isFinite(this.reloj) || Math.abs(o - this.reloj) > 30) { this.reloj = o; this.visto = f.t - 6; }
+		if (!Number.isFinite(this.reloj) || Math.abs(o - this.reloj) > 30) { this.reloj = o; this.vaiven = 0; this.visto = f.t - 6; }
+		else if (o - this.reloj > 5) {
+			// Al vaciarse la cola llegan varias fotos juntas. Recuperar el reloj
+			// sin tratar esa ráfaga como si la conexión siguiera inestable.
+			this.reloj = o;
+			this.vaiven = Math.min(this.vaiven, 1);
+		}
 		else { this.vaiven += (Math.abs(o - this.reloj) - this.vaiven) * 0.06; this.reloj += (o - this.reloj) * 0.08; }
 		this.fotos.push(f);
 		if (this.fotos.length > 40) this.fotos.shift();
@@ -248,7 +256,7 @@ export class Linea {
 		this.tics++;
 		const k = Math.exp(-DT * 13);
 		this.desvio.x *= k; this.desvio.y *= k; this.desvio.z *= k;
-		if (this.tics % 120 === 1) { this.w.vaciar(); this.w.u8(TIPO.eco); this.w.u32(Math.floor(performance.now()) >>> 0); this.mandar(this.w.sacar()); }
+		if (this.tics % 60 === 1) { this.w.vaciar(); this.w.u8(TIPO.eco); this.w.u32(Math.floor(performance.now()) >>> 0); this.mandar(this.w.sacar()); }
 		if (this.estado !== 'jugando' && this.estado !== 'volviendo' && (this.estado !== 'fin' || p.fin)) return;
 		p.t++;
 		p.queda = Math.max(0, p.queda - DT);
@@ -257,7 +265,7 @@ export class Linea {
 		if (Number.isFinite(this.reloj)) {
 			const meta = this.tics + this.reloj - Math.min(15, cadaDe(this.p.reglas.plazas) + 1.5 + this.vaiven * 3), f = meta - this.visto;
 			if (Math.abs(f) > 25) this.espera = this.espera.filter((q) => q.t > meta - 20);
-			this.visto = Math.abs(f) > 25 ? meta : this.visto + 1 + Math.max(-0.12, Math.min(0.12, f * 0.05));
+			this.visto = Math.abs(f) > 25 ? meta : f > 6 ? meta - 2 : this.visto + 1 + Math.max(-0.12, Math.min(0.3, (f - 1) * 0.1));
 		}
 
 		if (yo && this.estado === 'jugando') {
@@ -265,7 +273,7 @@ export class Linea {
 			this.pend.push(o);
 			this.porEnviar.push(o);
 			if (this.pend.length > 240) this.pend.shift();
-			if (this.porEnviar.length >= CADA) { this.w.vaciar(); escribirEntradas(this.w, this.porEnviar); this.mandar(this.w.sacar()); this.porEnviar = []; }
+			if (this.porEnviar.length >= CADA || (q.disparar && !this.pend[this.pend.length - 2]?.e.disparar)) { this.w.vaciar(); escribirEntradas(this.w, this.porEnviar); this.mandar(this.w.sacar()); this.porEnviar = []; }
 			if (yo.vivo) actuar(p, yo, q);
 			else yo.vuelve = Math.max(0, yo.vuelve - DT);
 		}
