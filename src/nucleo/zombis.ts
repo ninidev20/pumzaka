@@ -17,7 +17,7 @@ export const ZOMBIS: Record<1 | 2 | 3 | 4 | 5, TipoZombi> = {
 	2: { nombre: 'Desvelado', vida: 0.6, paso: 2.1, dano: 16, talla: 0.94, alcance: 1.45, avisa: 0.3, descansa: 0.7, aspecto: 9 },
 	3: { nombre: 'Pesado', vida: 3.6, paso: 0.86, dano: 38, talla: 1.28, alcance: 1.9, avisa: 0.6, descansa: 1.2, aspecto: 10 },
 	4: { nombre: 'Don Lunes', vida: 15, paso: 1.3, dano: 42, talla: 1.75, alcance: 2.6, avisa: 0.55, descansa: 1.3, aspecto: 11 },
-	5: { nombre: 'Soplado', vida: 0.8, paso: 0.95, dano: 34, talla: 1.14, alcance: 1.7, avisa: 0.7, descansa: 9, aspecto: 16 }
+	5: { nombre: 'Soplado', vida: 0.8, paso: 0.95, dano: 34, talla: 1.14, alcance: 1.7, avisa: 0.7, descansa: 9, aspecto: 24 }
 };
 /** El soplado revienta al caer: a los suyos les pega más que a ti. */
 export const SOPLO = { radio: 3.4, zombis: 1.1 };

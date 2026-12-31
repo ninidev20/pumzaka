@@ -109,7 +109,7 @@ describe('la cuenta', () => {
 	});
 	test('se puede bajar todo lo que se sabe de uno, y no hay secretos', async () => {
 		const { pide, crear } = armar(), a = await crear('Ana'), d = (await pide('datos', {}, a.sesion)).d as Record<string, unknown>;
-		expect(Object.keys(d).sort()).toEqual(['amigos', 'armas', 'aspecto', 'bloqueados', 'castigo', 'codigo', 'compras', 'creada', 'gala', 'ligas', 'llaves', 'nombre', 'pedidos', 'progreso', 'revision', 'ultimaVisita', 'visible']);
+		expect(Object.keys(d).sort()).toEqual(['amigos', 'armas', 'aspecto', 'bloqueados', 'castigo', 'codigo', 'creada', 'gala', 'ligas', 'llaves', 'nombre', 'pedidos', 'progreso', 'revision', 'ultimaVisita', 'visible']);
 		expect(JSON.stringify(d)).not.toContain(a.sesion);
 	});
 });

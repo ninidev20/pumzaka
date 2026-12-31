@@ -28,6 +28,11 @@ describe('lo que hay en la isla', () => {
 		expect(a.botin.length).toBeGreaterThan(95);
 		expect(a.botin.filter((q) => q.que === 'arma').length).toBeGreaterThan(50);
 	});
+	test('nada cae debajo de un carro estacionado', () => {
+		const tapa: string[] = [];
+		for (let s = 1; s <= 60; s++) { const p = armar(1, 'ultimo', s); expect(p.carros.length).toBeGreaterThan(0); for (const q of p.ultimo!.botin) for (const c of p.carros) if (Math.hypot(q.x - c.x, q.z - c.z) < 3.2 && Math.abs(q.y - c.y) < 3) tapa.push(`${s}: ${q.que} con ${c.clase}`); }
+		expect(tapa).toEqual([]);
+	});
 	test('a casi todo se llega caminando; lo demás está en un techo, para quien cae encima', () => {
 		const s = isla.alcanza(isla.cercano(-90, 0, 30)), l = [5, 6, 7].flatMap((k) => armar(1, 'ultimo', k).ultimo!.botin), malos = l.filter((q) => { const n = isla.cercano(q.x, q.y, q.z); return !s.has(n) || Math.hypot(isla.nodos[n].x - q.x, isla.nodos[n].z - q.z) > 2.5; });
 		expect(malos.length / l.length).toBeLessThan(0.09); expect(malos.every((q) => q.y > 2)).toBe(true);

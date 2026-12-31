@@ -24,10 +24,10 @@ import { BORDES, Escenario } from './escenario';
 import { callarMotores, despertar, dormir, motor, oir, ponerVolumen, llover, sonar, tamborera } from './sonido';
 import type { ColaDe } from '../nucleo/ligas';
 import { FRASES, type Cambio } from '../red/cable';
-import type { Recibo } from '../red/cuenta';
 import { cuentas, enchufar, servidor } from '../red/enchufe';
 import { Linea } from '../red/linea';
 import { dondePintar, ESPRAY, G, GENTE, TIPOS, type Gala } from '../nucleo/galas';
+import { enMuestra } from '../nucleo/pase';
 import { Cuaderno, vestible } from '../nucleo/progreso';
 import { Manada } from '../nucleo/manada';
 import { cambio } from '../nucleo/ultimo';
@@ -149,6 +149,7 @@ export class Juego {
 
 	constructor(private lienzo: HTMLCanvasElement) {
 		this.perfil = new Perfil(cuentas(), () => this.ajustes, (a) => { Object.assign(this.ajustes, a); this.abotonar(); this.aplicar(false); });
+		if (this.escaparate) this.perfil.monedero = enMuestra();
 		this.abotonar();
 		void this.perfil.buscarNini();
 		// Volver con «atrás» desde la página de la cuenta trae esta misma página dormida.
@@ -334,7 +335,7 @@ export class Juego {
 	/** Cierra el cuaderno y suma lo hecho, aunque te vayas a mitad de partida. */
 	private pagar() { const c = this.cuaderno; this.cuaderno = null; if (c && this.p) void this.perfil.partida(c.cierra(this.p)); }
 	/** Quita de encima lo que tu nivel todavía no abre. */
-	private abotonar() { const q = vestible(this.perfil?.nivel.nivel ?? 1, this.ajustes.aspecto, $state.snapshot(this.ajustes.gala), this.perfil?.cuenta?.compradas); this.ajustes.aspecto = q.aspecto; this.ajustes.gala = q.gala; }
+	private abotonar() { const q = vestible(this.perfil?.nivel.nivel ?? 1, this.ajustes.aspecto, $state.snapshot(this.ajustes.gala), this.perfil?.compradas); this.ajustes.aspecto = q.aspecto; this.ajustes.gala = q.gala; }
 	/** Suelta la partida en línea, si hay. */
 	private colgar() { this.pagar(); if (this.linea && this.perfil.sesion) setTimeout(() => { void this.perfil.refresca(); if (this.perfil.ligas) void this.perfil.verLigas(); }, 1200); this.linea?.salir(); this.linea = null; this.red = null; this.verFrases = false; this.controles.soloDedos = false; this.deLiga = null; this.cambio = null; document.title = 'Pumzaka'; }
 	private pinto = -9999;
@@ -351,19 +352,31 @@ export class Juego {
 	armario = $state<'' | 'personaje' | 'armas' | 'baile' | 'efecto' | 'espray' | 'carro'>('');
 	verMueble = $state<ClaseCarro>('pickup');
 	verTienda = $state(false);
+	verPase = $state(false);
 	/** La página se armó para enseñar la vitrina, sin servidor y sin vender. */
 	readonly escaparate = (import.meta as { env?: Record<string, string> }).env?.VITE_ESCAPARATE === '1';
-	/** La compra de la que acabas de volver. */
-	recibo = $state.raw<Recibo | null>(null);
+	/** Por dónde abre la tienda y qué decir al abrir. */
+	alAbrir: { paso: 'ver' | 'monedas'; dice: string } = { paso: 'ver', dice: '' };
+	/** Sube cuando llega el arte, para que las pantallas se vuelvan a pintar. */
+	arte = $state(0);
 	abrirTienda() { this.armario = 'armas'; this.verTienda = true; }
-	/** El pago te trae de vuelta con el número de la compra en la dirección. */
+	/** Se vuelve de entrar a la cuenta con `?tienda`, y de pagar monedas con `?monedas`. */
 	private async alVolver() {
-		const u = new URL(location.href), id = u.searchParams.get('compra');
-		if (!id) return;
-		const no = u.searchParams.get('pago') === 'no'; u.searchParams.delete('compra'); u.searchParams.delete('pago'); history.replaceState(null, '', u.pathname + u.search + u.hash);
-		this.nota = 'Revisando tu compra'; await this.perfil.lista;
-		this.recibo = await this.perfil.volvio(id, no ? 1 : 12); this.nota = this.recibo ? '' : 'No pudimos ver esa compra. Mira en Tienda, Mis compras.';
-		if (this.recibo && this.pantalla === 'menu') this.abrirTienda();
+		const u = new URL(location.href), pago = u.searchParams.has('monedas'), tienda = u.searchParams.has('tienda');
+		const trae = this.perfil.traerNini(() => { this.esc?.repintar(); this.arte++; });
+		if (!pago && !tienda) return;
+		// La cuenta siempre devuelve a la tienda; si se salió desde el pase, se vuelve ahí.
+		let pase = false; try { pase = !pago && sessionStorage.getItem('pumzaka.pase') === 'si'; sessionStorage.removeItem('pumzaka.pase'); } catch { /* sin memoria: a la tienda */ }
+		u.searchParams.delete('monedas'); u.searchParams.delete('tienda'); history.replaceState(null, '', u.pathname + u.search + u.hash);
+		this.nota = pago ? 'Revisando tu pago' : pase ? 'Abriendo el pase' : 'Abriendo la tienda';
+		let habia = 0; try { habia = Number(sessionStorage.getItem('pumzaka.pagos') ?? 0) || 0; sessionStorage.removeItem('pumzaka.pagos'); } catch { /* sin memoria: se cuenta desde cero */ }
+		await trae;
+		const n = pago ? await this.perfil.esperarMonedas(habia) : 0, m = this.perfil.monedero;
+		this.nota = '';
+		if (pase && this.perfil.pase && this.pantalla === 'menu') { this.verPase = true; return; }
+		if (!this.perfil.hayTienda || this.pantalla !== 'menu') return;
+		this.alAbrir = { paso: 'ver', dice: !pago ? '' : n ? `Llegaron ${n} ${m!.moneda[1]}` : 'Tu pago todavía no llega. Puede tardar unos minutos: si ya pagaste, no pagues otra vez.' };
+		this.abrirTienda();
 	}
 	pitar(n: number) { despertar(); sonar('bocina' + n, 0.5); }
 	verArma = $state<TipoArma>('metralleta');
@@ -376,6 +389,7 @@ export class Juego {
 		if (!q) this.prueba = null;
 		v.aspecto = a.aspecto; if (this.prueba) v.gala = this.prueba.gala; else if (v.gala[G.efecto] !== a.gala[G.efecto] || v.gala[G.baile] !== a.gala[G.baile]) v.gala = $state.snapshot(this.ajustes.gala);
 		v.giro = Math.PI + (q && this.lienzo.clientWidth > this.lienzo.clientHeight ? -0.34 : 0.3);
+		this.esc.enPase = this.verPase;
 		this.esc.muestra = q === 'armas' ? { arma: this.verArma, pinta: a.gala[TIPOS.indexOf(this.verArma)] } : q === 'espray' ? { espray: a.gala[G.espray] } : q === 'carro' ? { carro: this.verMueble, pinta: a.gala[G.carro] } : null;
 		if (q === 'baile') { if (v.baile <= 0) v.baile = 0.01; } else if (q) v.baile = 0;
 	}
@@ -444,7 +458,9 @@ export class Juego {
 			this.medida.listo = performance.now();
 			performance.mark('pumzaka:listo');
 			this.pantalla = 'menu';
-			if (this.nueva) this.estrenar(); else void this.alVolver();
+			const vuelve = /[?&](tienda|monedas)\b/.test(location.search);
+			void this.alVolver();
+			if (this.nueva && !vuelve) this.estrenar();
 		}
 	}
 
@@ -836,6 +852,7 @@ export class Juego {
 			// Las armas y los espráis, contra el cielo; la persona, a un lado de la hoja.
 			if (this.armario === 'armas' || this.armario === 'espray') Object.assign(c, { x: 1.3, y: 1.5, z: 9, giro: Math.PI + g * 0.6, alza: 0.32, ladeo: 0, fov: 0.72 });
 			else if (this.armario && retrato) Object.assign(c, { x: 1.3 + g * 3, y: 1.15, z: 6.6, giro: g, alza: -0.21, ladeo: 0, fov: 0.82 });
+			else if (this.armario && this.verPase) Object.assign(c, { x: 1.3 - 0.76 * asp + g * 2, y: 1.25, z: 7.5, giro: g, alza: -0.28, ladeo: 0, fov: 0.86 });
 			else if (this.armario) Object.assign(c, { x: 1.3 - 0.376 * asp * 3.9 * 0.5 + g * 2, y: 1.25, z: 6.4, giro: g, alza: -0.07, ladeo: 0, fov: 0.72 });
 			else if (retrato) Object.assign(c, { x: 1.3 + g * 3, y: 1.35, z: 6.9, giro: g, alza: -0.05, ladeo: 0, fov: 0.82 });
 			else Object.assign(c, { x: 0.15 + g * 3, y: 1.3, z: 6, giro: 0.06 + g, alza: -0.03, ladeo: 0, fov: 0.72 });

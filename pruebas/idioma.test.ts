@@ -14,7 +14,7 @@ test('números, nombres y frases metidas dentro de otras', () => {
 	const l: [string, string][] = [
 		['Te faltan 3 partidas para entrar a una liga', '3 matches left to get a rank'], ['Vuelves en 1,4', 'Back in 1.4'], ['Te eliminó Doña Fe', 'Doña Fe took you out'], ['Tú tienes nuestra bandera', 'You have our flag'],
 		['Sala ABCDE, solo con enlace · 32 ms', 'Room ABCDE, link only · 32 ms'], ['cambiar por tu escopeta', 'swap for your shotgun'], ['· 60 cuadros por segundo · dibuja al 100 %', '· 60 frames per second · drawing at 100 %'],
-		['Sí, devolver $1.99', 'Yes, refund $1.99'], ['Te fuiste de una partida. Puedes buscar otra en 5 min.', 'You left a match. You can search again in 5 min.'], [' Vuelves en 2 ', ' Back in 2 '], ['de 7 p. m. a 10 p. m., hora de Panamá', 'from 7 PM to 10 PM, Panama time'],
+		['Te faltan 250 ninarios.', 'You need 250 more ninarios.'], ['Te fuiste de una partida. Puedes buscar otra en 5 min.', 'You left a match. You can search again in 5 min.'], [' Vuelves en 2 ', ' Back in 2 '], ['de 7 p. m. a 10 p. m., hora de Panamá', 'from 7 PM to 10 PM, Panama time'],
 		['Un nombre raro', 'Un nombre raro'], ['12:30', '12:30'], ['', '']
 	];
 	for (const [a, b] of l) expect(decir(a)).toBe(b);

@@ -40,7 +40,7 @@ const PISA = 1.25, ALCANCE = 1.8, TODO = 150;
 
 export function ponerUltimo(p: Partida): Ultimo | null {
 	if (!p.reglas.grupo) return null;
-	const z = new Azar(p.semilla ^ 0x51edc0de), botin = regar(p.mundo, z), u: Ultimo = { grupo: p.reglas.grupo, fase: 0, cierra: false, falta: FASES[0].espera, x: 0, z: 0, r: TODO, dx: 0, dz: 0, dr: TODO, mx: 0, mz: 0, mr: 0, vivos: 0, eran: 0, botin, fijos: botin.length, rumbo: z.n() * Math.PI * 2, sueltos: 0 };
+	const z = new Azar(p.semilla ^ 0x51edc0de), botin = regar(p.mundo, p.carros, z), u: Ultimo = { grupo: p.reglas.grupo, fase: 0, cierra: false, falta: FASES[0].espera, x: 0, z: 0, r: TODO, dx: 0, dz: 0, dr: TODO, mx: 0, mz: 0, mr: 0, vivos: 0, eran: 0, botin, fijos: botin.length, rumbo: z.n() * Math.PI * 2, sueltos: 0 };
 	apuntar(p, u);
 	return u;
 }
@@ -59,7 +59,7 @@ function apuntar(p: Partida, u: Ultimo) {
 
 const NOTAS: [TipoArma, number][] = [['metralleta', 30], ['rifle', 26], ['escopeta', 20], ['sniper', 13], ['bazuca', 9]];
 /** Riega armas y ayudas: más donde hay casas, contenedores y piedras, para que buscar tenga sentido. */
-function regar(m: Mundo, z: Azar): Botin[] {
+function regar(m: Mundo, carros: Punto[], z: Azar): Botin[] {
 	const l: Botin[] = [], [x0, z0, x1, z1] = m.datos.limites, casas = m.datos.bloques.filter((b) => ['estuco', 'contenedor', 'lamina', 'teja', 'concreto', 'madera'].includes(b.mat) && b.y0 < 4 && b.x1 - b.x0 < 30);
 	for (let k = 0; k < 1600 && l.length < 112; k++) {
 		let x = z.entre(x0 + 14, x1 - 14), w = z.entre(z0 + 10, z1 - 10);
@@ -67,7 +67,9 @@ function regar(m: Mundo, z: Azar): Botin[] {
 		// Entero y en metro impar: ahí mismo pasan los caminos de los bots.
 		x = Math.floor(x / 2) * 2 + 1; w = Math.floor(w / 2) * 2 + 1;
 		const y = m.piso(x, z.n() < 0.7 ? 1.2 : 7, w);
-		if (x < x0 + 12 || x > x1 - 12 || w < z0 + 9 || w > z1 - 9 || y < -0.2 || y > 7 || m.ocupado(x, y + 0.03, w, CUERPO.radio + 0.05, CUERPO.alto) || l.some((q) => Math.hypot(q.x - x, q.z - w) < 5.5 && Math.abs(q.y - y) < 3)) continue;
+		if (x < x0 + 12 || x > x1 - 12 || w < z0 + 9 || w > z1 - 9 || y < -0.2 || y > 7 || m.ocupado(x, y + 0.03, w, CUERPO.radio + 0.05, CUERPO.alto)
+			// Debajo de un carro estacionado no se ve ni se puede recoger.
+			|| carros.some((c) => Math.hypot(c.x - x, c.z - w) < 3.2 && Math.abs(c.y - y) < 3) || l.some((q) => Math.hypot(q.x - x, q.z - w) < 5.5 && Math.abs(q.y - y) < 3)) continue;
 		l.push({ id: l.length, x, y, z: w, ...cosa(z), hay: true });
 	}
 	return l;

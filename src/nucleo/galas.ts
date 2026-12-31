@@ -4,14 +4,14 @@ import { ARMAS, CUERPO, type TipoArma } from './datos';
 import type { Mundo } from './mapa';
 
 export const TIPOS = Object.keys(ARMAS) as TipoArma[];
-export const PINTAS = ['De fábrica', 'Diablo rojo', 'Raspao', 'Jaguar', 'Selva', 'Circuito', 'Atardecer', 'Historieta', 'Plátano maduro', 'Noche de estrellas', 'Tucán', 'Casete', 'Volcán', 'Arrecife', 'Arcade', 'Neblina de Boquete', 'Neón', 'Mango con sal', 'Dragón de papel', 'Aurora'] as const;
-/** Desde esta pintura en adelante se compran: jugando no se ganan. */
+export const PINTAS = ['De fábrica', 'Diablo rojo', 'Raspao', 'Jaguar', 'Selva', 'Circuito', 'Atardecer', 'Historieta', 'Plátano maduro', 'Noche de estrellas', 'Tucán', 'Casete', 'Volcán', 'Arrecife', 'Arcade', 'Neblina de Boquete', 'Neón', 'Mango con sal', 'Dragón de papel', 'Aurora', 'Serpentina', 'Fundador', 'Tembleque', 'Murga', 'Carroza', 'Comparsa', 'Última noche'] as const;
+/** Desde esta pintura en adelante no se ganan jugando: las primeras diez son de la tienda y las demás, del pase. */
 export const DE_PAGA = 10;
-export const BAILES = ['El Meneo', 'La Culebra', 'La Lancha', 'El Sueñito', 'La Licuadora'] as const;
-export const EFECTOS = ['Confeti', 'Fuegos', 'Hielo raspao', 'Luciérnagas', 'Pixelazo'] as const;
-export const ESPRAIS = ['Pumzaka', 'Rana dorada', 'Raspao', 'Don Lunes', 'Diablo rojo', 'Buen juego', 'Sancocho', 'Te vi'] as const;
+export const BAILES = ['El Meneo', 'La Culebra', 'La Lancha', 'El Sueñito', 'La Licuadora', 'El Culeco', 'La Reina', 'La Tuna', 'El Trencito'] as const;
+export const EFECTOS = ['Confeti', 'Fuegos', 'Hielo raspao', 'Luciérnagas', 'Pixelazo', 'Serpentinas', 'Culecazo', 'Lentejuelas', 'Espuma'] as const;
+export const ESPRAIS = ['Pumzaka', 'Rana dorada', 'Raspao', 'Don Lunes', 'Diablo rojo', 'Buen juego', 'Sancocho', 'Te vi', 'Corona', 'Trompeta', 'Globo de agua', 'Máscara', 'Tambor', 'Cisterna', 'Sardina', 'Viva la tuna'] as const;
 
-export const BOCINAS = ['Pito', 'Corneta de bus', 'Tamborera', 'Pajarito', 'Desafinada'] as const;
+export const BOCINAS = ['Pito', 'Corneta de bus', 'Tamborera', 'Pajarito', 'Desafinada', 'Silbato', 'Murga', 'Cisterna', 'Cohetes'] as const;
 
 /** Una pintura por arma, en el orden de `TIPOS`, y luego baile, efecto, espray, pintura del carro y bocina.
  * Lo nuevo va al final: las cuentas guardan estos números en orden. */
@@ -19,17 +19,19 @@ export type Gala = number[];
 const TOPES = [...TIPOS.map(() => PINTAS.length), BAILES.length, EFECTOS.length, ESPRAIS.length, PINTAS.length, BOCINAS.length];
 export const G = { baile: TIPOS.length, efecto: TIPOS.length + 1, espray: TIPOS.length + 2, carro: TIPOS.length + 3, bocina: TIPOS.length + 4 } as const;
 export const SENCILLA: Gala = TOPES.map(() => 0);
+/** Cuántas hay de cada cosa sin contar las que se compran, en el orden de una gala. */
+const SUELTAS = [...TIPOS.map(() => DE_PAGA), 5, 5, 8, DE_PAGA, 5];
 /** Convierte lo que venga de afuera en una gala que existe. */
 export function gala(x: unknown): Gala { const l = Array.isArray(x) ? x : []; return TOPES.map((t, i) => (Number.isInteger(l[i]) && l[i] >= 0 && l[i] < t ? l[i] : 0)); }
-/** Los bots también se arreglan, siempre igual para el mismo puesto. */
-export function galaDeBot(id: number): Gala { return TOPES.map((t, i) => { const h = Math.imul(id * 31 + i * 7 + 5, 2654435761) >>> 0; return i < TIPOS.length && h % 5 < 2 ? 0 : (h >>> 8) % (t === PINTAS.length ? DE_PAGA : t); }); }
+/** Los bots también se arreglan, siempre igual para el mismo puesto y sin nada de lo que se compra. */
+export function galaDeBot(id: number): Gala { return SUELTAS.map((t, i) => { const h = Math.imul(id * 31 + i * 7 + 5, 2654435761) >>> 0; return i < TIPOS.length && h % 5 < 2 ? 0 : (h >>> 8) % t; }); }
 export const pintaDe = (g: Gala, t: TipoArma) => g[TIPOS.indexOf(t)] ?? 0;
 
-/** La gente: cuatro personajes con tres mudas cada uno. Los números 8 a 11 son de la horda. */
-export const GENTE = [0, 1, 2, 3, 4, 5, 6, 7, 12, 13, 14, 15];
+/** La gente: cuatro personajes con cinco mudas cada uno; las dos últimas son del pase. Los números 8 a 11 son de la horda. */
+export const GENTE = [0, 1, 2, 3, 4, 5, 6, 7, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23];
 export const esGente = (a: unknown): a is number => GENTE.includes(a as number);
 /** Las mudas de un personaje. */
-export const mudas = (quien: number) => [quien, quien + 4, quien + 12];
+export const mudas = (quien: number) => [quien, quien + 4, quien + 12, quien + 16, quien + 20];
 
 /** Dónde queda un espray: en la pared o el piso que se tiene enfrente, si cabe entero. */
 export interface Pegado { x: number; y: number; z: number; nx: number; ny: number; nz: number; gira: number }
