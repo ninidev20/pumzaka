@@ -94,7 +94,7 @@ export class Juego {
 	/** Veces que el navegador o la app nos quitó un dedo a medio arrastre. */
 	robados = $state(0);
 	/** Lo que hay que saber de la partida en línea; `null` si juegas contra bots en tu aparato. */
-	red = $state<{ estado: Linea['estado']; sala: string; privada: boolean; ping: number; otra: number; hay: number; van: number } | null>(null);
+	red = $state<{ estado: Linea['estado']; sala: string; privada: boolean; ping: number; espera: number; otra: number; hay: number; van: number } | null>(null);
 	/** En qué cola de las ligas se juega; `null` en las partidas de siempre. */
 	deLiga = $state<ColaDe | null>(null);
 	/** Cómo te dejó en la tabla la partida que acaba de terminar. */
@@ -275,7 +275,7 @@ export class Juego {
 		this.inicioJugar = performance.now();
 		this.medida.tiro = 0;
 		this.pantalla = 'entrando';
-		this.red = { estado: 'conectando', sala: '', privada: false, ping: 0, otra: 0, hay: 0, van: 0 };
+		this.red = { estado: 'conectando', sala: '', privada: false, ping: 0, espera: 0, otra: 0, hay: 0, van: 0 };
 		this.deLiga = como.liga ?? null; this.cambio = null;
 		this.callados = []; this.reportados = []; this.dichos = [];
 		// El mouse se pide aquí porque el navegador solo lo presta justo después de un clic.
@@ -451,7 +451,7 @@ export class Juego {
 	private pasar(dt: number) {
 		const yo = this.yo, c = this.controles;
 		let e: Entrada | null = null;
-		if (this.linea && this.red && this.cuadro % 30 === 0) { this.red.ping = Math.round(this.linea.ping); this.red.otra = this.linea.otra; }
+		if (this.linea && this.red && this.cuadro % 30 === 0) { this.red.ping = Math.round(this.linea.ping); this.red.espera = this.linea.sinConfirmarMs; this.red.otra = this.linea.otra; }
 		const l = this.pantalla === 'entrando' ? null : this.linea;
 		if (yo) {
 			if (!this.estreno) this.ayudar(yo, dt);

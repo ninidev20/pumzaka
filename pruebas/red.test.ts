@@ -237,3 +237,19 @@ describe('apodos', () => {
 		expect(apodo('http://x.co/algo-muy-largo', []).length).toBeLessThanOrEqual(14);
 	});
 });
+
+test('tras una descarga de 600 ms vuelve a la demora de 100 ms sin reconectar', () => {
+	const { casa, linea, pasar, red } = armar(50), a = linea('Ana');
+	const jugar = () => { if (lista(a)) a.tic({ ...QUIETO }); };
+	pasar(180, jugar);
+	const sala = [...casa.salas.values()][0];
+	const normal = sala.p.t - a.visto;
+	red.ida = 300;
+	pasar(240, jugar);
+	expect(a.sinConfirmarMs).toBeGreaterThan(450);
+	red.ida = 50;
+	pasar(90, jugar);
+	expect(lista(a)).toBe(true);
+	expect(a.sinConfirmarMs).toBeLessThan(220);
+	expect(Math.abs(sala.p.t - a.visto - normal)).toBeLessThan(3);
+});
