@@ -48,7 +48,7 @@
 			<div class="pintas" role="radiogroup" aria-label="Pintura del carro">{#each PINTAS as n, i}{#if sale('carro', i)}<button role="radio" aria-checked={a.gala[G.carro] === i} onclick={() => pon(G.carro, i)}>{#key j.arte}<Muestra dibujo={() => pinturaPara(i,j.verMueble)} ancho={96} alto={48} completa />{/key}<span>{n}</span>{@render cierre(pide('carro', i))}</button>{/if}{/each}</div>
 			<h3>Bocina</h3>
 			<div class="dos" role="radiogroup" aria-label="Bocina">{#each BOCINAS as n, i}{#if sale('bocina', i)}<button role="radio" aria-checked={a.gala[G.bocina] === i} onclick={() => { pon(G.bocina, i); j.pitar(i); }}>{n}{@render cierre(pide('bocina', i))}</button>{/if}{/each}</div>
-			<p>El carro que manejas se pinta con lo tuyo. Pitas con {j.aparato === 'teclado' ? 'la T' : 'el botón Pito'}.</p>
+			<p>El carro que manejas se pinta con lo tuyo. Toca la bocina con {j.aparato === 'teclado' ? 'la T' : 'el botón Bocina'}.</p>
 		{:else if j.armario === 'espray'}
 			<div class="cuatro" role="radiogroup" aria-label="Espray">{#each ESPRAIS as n, i}{#if sale('espray', i)}<button class="cromo" role="radio" aria-checked={a.gala[G.espray] === i} onclick={() => pon(G.espray, i)}>{#key j.arte}<Muestra dibujo={() => esprayDe(i)} ancho={32} alto={32} />{/key}<span>{n}</span>{@render cierre(pide('espray', i))}</button>{/if}{/each}</div>
 			<p>En la partida, párate frente a una pared y {j.aparato === 'teclado' ? 'toca la X' : j.aparato === 'tactil' && j.ajustes.solo ? 'toca Más y Pintar' : 'toca Pintar'}.</p>
